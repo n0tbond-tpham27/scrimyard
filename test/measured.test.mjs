@@ -1,0 +1,5 @@
+// The numbers in the garage come from a test drive (test/measure.mjs). They must belong to the robot as it is now.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { loadSpecs } from './fuzz-lib.mjs'; import { fingerprint } from './measure.mjs'; import { ratings, numbers } from '../src/ui/specs.js';
+const S = loadSpecs();
+test('every robot has been test-driven since it last changed (else run test/measure.mjs)', () => { for (const id of Object.keys(S)) if (!id.includes('/')) { assert.ok(S[id].measured, id); assert.equal(S[id].measured.of, fingerprint(S[id]), id + ' has changed'); } });
+test('bars and numbers are sensible, with and without a test drive', () => { for (const s of Object.values(S)) for (const x of [s, { ...s, measured: undefined }]) { for (const [k, v, t] of ratings(x)) { assert.ok(v >= .05 && v <= 1, `${s.id} ${k} ${v}`); assert.ok(!/NaN|undefined|null/.test(t), `${s.id} ${k} ${t}`); } for (const [k, t] of numbers(x)) assert.ok(!/NaN|undefined/.test(t), `${s.id} ${k} ${t}`); } });

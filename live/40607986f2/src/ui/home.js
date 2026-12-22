@@ -31,7 +31,8 @@ function fullButton(app) {
 }
 export function home(app) {
   const S = prefs.setup, s = app.mySpec(), line = h('span', {}), name = h('b', {}), team = h('span', {}), play = btn('Play', () => app.launch(), { ic: 'play', cls: 'go big' }), full = fullButton(app);
-  const draw = () => { line.textContent = summary(S); play.lastChild.textContent = S.mode === 'match' ? 'Play' : 'Practice'; lesson.classList.toggle('done', prefs.coached); };
+  const mode = segmented('Mode', [['match', 'Match'], ['practice', 'Practice']], S.mode, v => { S.mode = v; save(); draw(); });
+  const draw = () => { mode.set(S.mode); line.textContent = summary(S); play.lastChild.textContent = S.mode === 'match' ? 'Play' : 'Practice'; lesson.classList.toggle('done', prefs.coached); };
   const lesson = h('button', { type: 'button', class: 'lesson', onclick: () => app.lesson() }, icon('wheel', 18), h('b', {}, 'Learn to drive'), h('span', {}, '40 seconds'));
   const setRobot = sp => { name.textContent = sp.name; const c = creditOf(sp), l = c.links[0]; team.replaceChildren(isOurs(sp) || !l ? isOurs(sp) ? 'Our robot' : teamLine(sp) : h('a', { href: l[1], target: '_blank', rel: 'noopener noreferrer', 'aria-label': `${c.who}: ${l[0]} (opens a new tab)` }, c.who, icon('link', 16))); };
   const chev = (d, label) => h('button', { type: 'button', class: 'chev', 'aria-label': label, onclick: () => app.stepRobot(d) }, icon(d < 0 ? 'back' : 'next', 26));
@@ -39,7 +40,7 @@ export function home(app) {
     h('header', { class: 'brand' }, h('span', { class: 'mark', html: symbolSVG({ size: 120, variant: 'yard' }) }), h('h1', { html: wordmarkSVG({ height: 40, ball: '#fff', title: NAME }) }), h('p', {}, TAGLINE), full),
     h('div', { class: 'stagebox' }, h('div', { 'data-stage': '' }), chev(-1, 'Previous robot'), chev(1, 'Next robot')),
     h('div', { class: 'who' }, name, team),
-    h('div', { class: 'deck' }, lesson, segmented('Mode', [['match', 'Match'], ['practice', 'Practice']], S.mode, v => { S.mode = v; save(); draw(); }),
+    h('div', { class: 'deck' }, lesson, mode,
       h('button', { type: 'button', class: 'sumline', onclick: () => app.openSetup() }, h('span', { class: 'tx' }, line), h('b', {}, 'Change')), play),
     h('p', { class: 'note2' }, NOTE), tabs(app, 'play'));
   root.setRobot = setRobot; root.refresh = () => { draw(); full.sync(); }; if (s) setRobot(s); draw(); return root;

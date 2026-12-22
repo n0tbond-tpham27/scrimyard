@@ -27,7 +27,7 @@ export class Input {
   get active() { return this.on_; }
   set active(v) { v = !!v; if (v === this.on_) return; this.on_ = v; this.binds?.clear(); for (const a in this.padHold) this.padHold[a] = false; this.pads?.guard(); } // what is held now belonged to the other screen
   /** The intake runs from the start; it stops by itself at four balls (prefs.stopFull). */
-  resetToggles() { this.toggles = { intake: true, aim: true, spin: false }; this.rpmTrim = 0; Object.assign(this.touch, { burst: 0, aim: null, shot: null }); }
+  resetToggles() { this.full = false; this.toggles = { intake: true, aim: true, spin: false }; this.rpmTrim = 0; Object.assign(this.touch, { burst: 0, aim: null, shot: null }); }
   on(name, fn) { (this.listeners[name] ||= []).push(fn); }
   fire(name, arg) { for (const f of this.listeners[name] || []) f(arg); this.any?.(name, arg); }
 
@@ -47,7 +47,8 @@ export class Input {
   }
   /** One-shot actions and toggles, from any device. */
   press(a) {
-    if (a in this.toggles) { this.toggles[a] = !this.toggles[a]; this.fire('toggle', a); }
+    if (a === 'intake' && this.toggles.intake && this.full && prefs.stopFull) this.fire('intakefull'); // it stands still because the robot is full: whoever presses now wants it to run, not to switch it off
+    else if (a in this.toggles) { this.toggles[a] = !this.toggles[a]; this.fire('toggle', a); }
     else if (!HOLD.includes(a)) this.fire(a);
   }
   held(a) { return (prefs.kb[a] || []).some(k => this.keys.has(k)) || !!this.touch.hold[a] || !!this.padHold?.[a]; }
@@ -85,7 +86,7 @@ export class Input {
    *   and for touch: rate (yaw speed), held (balls), launch (launcher yaw on the robot), goal (world yaw to the CELL) }
    */
   poll(dt, ctx) {
-    this.readPad(); if (this.active) this.binds.held(this.padHold); else for (const a in this.padHold) this.padHold[a] = false;
+    this.full = !!ctx.full; this.readPad(); if (this.active) this.binds.held(this.padHold); else for (const a in this.padHold) this.padHold[a] = false;
     const h = a => this.held(a) ? 1 : 0, T = this.touch, G = this.padSticks(), bend = v => curve(v, prefs.expo), tm = Math.hypot(T.lx, T.ly), tk = tm ? bend(tm) / tm : 0;
     let x = clamp(h('right') - h('left') + T.lx * tk + G.x), y = clamp(h('up') - h('down') + T.ly * tk + G.y), t = clamp(h('turnR') - h('turnL') + bend(T.rx) + G.t);
     // Keys are on/off; ease them so a tap is a nudge, as on a real stick.
@@ -120,7 +121,7 @@ export class Input {
     const e = face == null ? 0 : wrap(face - ctx.yaw), ft = Math.abs(e) < .03 ? 0 : clamp(2.4 * e - .2 * (ctx.rate || 0));
     const m = Math.max(1, Math.abs(fwd), Math.abs(strafe));
     this.rpmTrim = clamp(this.rpmTrim + (h('rpmUp') - h('rpmDown')) * dt * 400, -800, 800);
-    const slewIn = h('reverse') ? -1 : (this.toggles.intake && !(ctx.full && prefs.stopFull && !h('flower')) || h('intakeHold')) ? 1 : 0;
+    const slewIn = h('reverse') ? -1 : (this.toggles.intake && !(ctx.full && prefs.stopFull) || h('intakeHold')) ? 1 : 0;
     const shoot = !!h('shoot') || !!T.burst; return { fwd: fwd / m, strafe: strafe / m, turn: face == null ? clamp(-t) : ft, intake: slewIn, shoot, spin: this.toggles.spin || shoot || !!T.aim?.r, autoAim: this.toggles.aim && !hand,
       turret: h('turretL') - h('turretR'), hood: h('hoodUp') - h('hoodDown'), flower: !!h('flower'), rpmTrim: clamp(this.rpmTrim + lob, -1200, 1200) };
   }

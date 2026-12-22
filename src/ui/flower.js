@@ -40,14 +40,16 @@ export class FlowerAssist {
     return best;
   }
   /** Any FLOWER close by, useful or not */
-  close(far = REACH) { const p = this.me.pos; return (this.sim.field.flowers || []).some(f => dist2(p.x, p.z, f.pos.x, f.pos.z) < far); }
+  close(far = REACH, ok) { const p = this.me.pos; return (this.sim.field.flowers || []).some(f => dist2(p.x, p.z, f.pos.x, f.pos.z) < far && (!ok || ok(f))); }
+  /** A full robot: the arm goes down, but never into a FLOWER, where it would pull out a fifth ball. */
+  fifth(c) { return c.flower && canEmpty(this.me.spec) && this.held >= LIMIT && !(dropsNectar(this.me.spec) && this.nectar) && this.close(0.65) ? { ...c, flower: false } : c; }
   /** c: the driver's command. Returns the command to send. this.note = something to tell the driver, once. */
   drive(c, dt) {
     this.note = ''; if (!c.flower || this.me.enabled === false || this.me.tipped) { this.job = null; this.done = ''; this.was = !!c.flower; return c; }
     const fresh = !this.was; this.was = true;
     if (!this.job && !this.done) { const j = this.find(); if (j) this.job = { ...j, n0: j.f.column().length, had: this.nectar > 0, t: 0, idle: 0, tries: 0, back: 0, lined: false, I: 0, seen: new Set(), out: new Map() }; else if (this.place && this.early && this.close()) { if (fresh) this.note = 'NECTAR may go into a FLOWER only in the last 60 seconds.'; return { ...c, flower: false }; } }
     if (this.done) return { ...c, flower: false, intake: this.held >= LIMIT ? Math.min(0, c.intake) : c.intake };
-    return this.job ? this.place ? this.put(c, dt) : this.empty(c, dt) : c;
+    return this.job ? this.place ? this.put(c, dt) : this.empty(c, dt) : this.fifth(c);
   }
   end(note = '') { this.job = null; this.done = 'done'; this.note = note; }
 
@@ -133,11 +135,11 @@ export class FlowerAssist {
 export function flowerPrompt(A) {
   const me = A.me; if (me.enabled === false || A.job || A.done) return ''; const nectar = A.nectar > 0;
   if (A.find()) return A.place ? `Hold {flower}: put ${nectar ? 'NECTAR' : 'POLLEN'} in the FLOWER` : 'Hold {flower}: empty FLOWER';
-  return dropsNectar(me.spec) && nectar ? 'Hold {flower}: drop NECTAR' : '';
+  if (dropsNectar(me.spec) && nectar) return 'Hold {flower}: drop NECTAR'; return canEmpty(me.spec) && A.held >= LIMIT && A.close(0.8, f => { const b = f.bottomBall(); return b && !isNectar(b); }) ? 'Full: shoot first, then hold {flower} here' : '';
 }
 /** The button was pressed and there is nothing to do: say why. */
 export function flowerWhy(A) {
-  const s = A.me.spec, near = A.close(); if (A.job || dropsNectar(s) && A.nectar) return ''; if (!A.tools.length) return dropsNectar(s) ? 'No NECTAR on board.' : 'This robot cannot reach into a FLOWER.';
-  if (!near) return 'Drive up to a FLOWER first, then hold this button.'; if (A.place) return A.held ? '' : 'Nothing on board to put into the FLOWER.';
-  return A.held >= LIMIT ? 'You already have 4 on board.' : A.find() ? '' : 'No POLLEN to take at the bottom of this FLOWER.';
+  const s = A.me.spec, near = A.close(); if (A.job || dropsNectar(s) && A.nectar) return ''; if (!A.tools.length) return dropsNectar(s) ? 'No NECTAR on board.' : 'This robot has no match loader, so it cannot empty a FLOWER.';
+  if (!A.place && A.held >= LIMIT) return 'Full: 4 on board. Shoot first, then the match loader takes POLLEN.'; if (!near) return A.place ? 'Drive up to a FLOWER and keep holding.' : 'Match loader down. Drive up to a FLOWER and keep holding.'; if (A.place) return A.held ? '' : 'Nothing on board to put into the FLOWER.';
+  return A.find() ? '' : 'No POLLEN to take at the bottom of this FLOWER.';
 }

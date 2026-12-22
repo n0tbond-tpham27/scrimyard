@@ -5,7 +5,7 @@ import { SOON } from './soon.js';
 import { prefs, save, KB_DEFAULT, GP_DEFAULT, PAD_DEFAULT, ACTIONS, isTouch } from './store.js';
 import { keyName } from './input.js';
 import { padTab } from './pad/panel.js';
-import { ratings, facts, teamLine, provenance, isOurs } from './specs.js';
+import { ratings, numbers, plainKey, plainNotes, facts, teamLine, provenance, isOurs } from './specs.js';
 import { tabs } from './home.js';
 import { mountMark, line, VOICE } from './brand.js';
 import { allSpecs, getSpec, withVariant } from '../render/assets.js';
@@ -21,9 +21,10 @@ export function garage(app) {
     panel.replaceChildren(...[h('div', {}, h('h3', {}, s.name), h('p', { class: 'by' }, isOurs(s) && h('em', {}, 'Our robot'))), creditCard(s), meter,
       (s.simplifiedBody || s.placeholderBody) && h('p', { class: 'note' }, 'Simplified body. Drive, ball path and launcher are the real numbers.'), s.reconstructed && h('p', { class: 'note' }, 'Rebuilt from the published build guide.'),
       h('dl', { class: 'bars' }, ratings(s).map(([k, v, t]) => h('div', {}, h('dt', {}, k), h('dd', {}, comb(v), t)))),
+      s.measured && h('dl', { class: 'nums' }, numbers(s).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))), s.measured && h('p', { class: 'hint' }, 'Measured in this simulator with a full battery. Range is from the middle of the HIVE.'),
       s.blurb && h('p', { class: 'blurb' }, s.blurb), h('p', { class: 'facts' }, facts(s).join(', ')),
       s.variants?.length && segmented('Version', [...(plain ? [] : [['', 'Standard']]), ...s.variants.map(v => [v.id, v.name])], prefs.variant[s.id] || (plain?.id ?? ''), v => { prefs.variant[s.id] = v; save(); show(base); }),
-      h('details', { class: 'prov' }, h('summary', {}, 'Where these numbers come from'), h('div', { class: 'in scroll' }, h('ul', {}, items.map(([k, v]) => h('li', {}, h('b', {}, k + ': '), v.map(x => x[0]).join(', '))), est.map(([k, why]) => h('li', {}, h('b', {}, `Estimated, ${k}: `), why)), (s.notes || []).map(n => h('li', {}, n)))))].filter(Boolean));
+      h('details', { class: 'prov' }, h('summary', {}, 'Where these numbers come from'), h('div', { class: 'in scroll' }, h('ul', {}, items.map(([k, v]) => h('li', {}, h('b', {}, k + ': '), v.map(x => plainKey(x[0])).join(', '))), est.map(([k, why]) => h('li', {}, h('b', {}, `Estimated, ${plainKey(k)}: `), why)), plainNotes(s).map(n => h('li', {}, n)))))].filter(Boolean));
     meter.hidden = false; const i = meter.firstChild; i.style.width = '4%'; app.showRobot(s, p => { i.style.width = p * 100 + '%'; if (p >= 1) meter.hidden = true; }).then(() => { if (prefs.robot === s.id) meter.hidden = true; }); app.layout();
   };
   const fill = v => { prefs.garageFilter = v; save(); wall.replaceChildren(...allSpecs().filter(s => v === 'all' || (s.category === 'team') === (v === 'team')).map(s => {

@@ -1,0 +1,35 @@
+// Test drive: measures what each robot really does in the simulation and writes it into assets/robots/<id>.json as "measured". Run it after every change of a robot or of the physics:
+//   cd app && node --import ./test/loader.mjs test/measure.mjs [--dry] [id ...]
+import fs from 'node:fs'; import { createHash } from 'node:crypto'; import { fileURLToPath } from 'node:url'; import { mk, loadSpecs, DT } from './fuzz-lib.mjs';
+const DIR = new URL('../assets/robots/', import.meta.url), S = loadSpecs(), r2 = (x, n = 2) => +x.toFixed(n);
+/** What the numbers depend on: the robot's own data without words, pictures and the numbers themselves. */
+export const fingerprint = spec => { const { measured, name, blurb, prov, notes, source, glb, glbLo, builder, team, category, nodes, ...rest } = spec; return createHash('sha1').update(JSON.stringify(rest)).digest('hex').slice(0, 10); };
+export async function rig(spec, { x = -1.35, z = 1, yaw = 0, load = false } = {}) {
+  const sim = await mk([{ spec, alliance: 'red', slot: 1 }], { seed: 5 }), r = sim.robots[0]; for (const b of [...sim.balls.list]) if (b.state === 'free') sim.balls.remove(b);
+  if (!load) { for (const b of [...r.held]) sim.balls.release(b, { pos: { x: 1.5, y: .05, z: -1.5 }, vel: { x: 0, y: 0, z: 0 }, angvel: { x: 0, y: 0, z: 0 } }); r.path.clear(); r.syncHeld(); for (const b of [...sim.balls.list]) if (b.state === 'free') sim.balls.remove(b); }
+  const put = (x, z, yaw) => { r.body.setTranslation({ x, y: 0, z }, true); r.body.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true); r.body.setLinvel({ x: 0, y: 0, z: 0 }, true); r.body.setAngvel({ x: 0, y: 0, z: 0 }, true); r.holdYaw = null; };
+  const go = (s, c = {}, f) => { for (let i = 0; i < s / DT; i++) { Object.assign(r.cmd, { fwd: 0, strafe: 0, turn: 0, intake: 0, shoot: false, spin: false, autoAim: false, flower: false }, c); sim.step(); if (f?.(i * DT)) return i * DT; } return null; };
+  put(x, z, yaw); go(.4); return { sim, r, put, go, speed: () => Math.hypot(r.vel.x, r.vel.z) };
+}
+/** From standstill at full stick: top speed, mean acceleration up to 80 % of it, time for 1.5 m, and how far it rolls after letting go. The floor is endless: near the wall the robot is set back and keeps its speed. */
+async function sprint(spec, way) {
+  const side = way === 'strafe', yaw = side ? Math.PI / 2 : 0, w = await rig(spec, { yaw }), b = w.r.body, V = []; w.r.headingHold = true; let gone = 0, last = -1.35, d15 = 0, stick = side ? { strafe: 1 } : { fwd: 1 };
+  w.put(0, 1, yaw); w.go(.35, stick); if (w.r.vel.x < 0) stick = side ? { strafe: -1 } : { fwd: -1 }; w.put(-1.35, 1, yaw); w.go(.4); last = w.r.pos.x;
+  const track = () => { const p = b.translation(); gone += p.x - last; if (p.x > .6 || Math.abs(p.z - 1) > .08) { const x = p.x > .6 ? p.x - 1.6 : p.x; b.setTranslation({ x, y: p.y, z: 1 }, true); last = x; } else last = p.x; };
+  w.go(4, stick, t => { track(); V.push(w.speed()); if (!d15 && gone >= 1.5) d15 = t; }); const top = V.slice(-120).reduce((a, b) => a + b, 0) / 120, i = V.findIndex(v => v >= .8 * top); gone = 0; w.go(3, {}, () => { track(); return w.speed() < .03; }); w.sim.dispose(); return { top, a: V[i] / (i * DT), d15, brake: gone };
+}
+export async function measure(spec) {
+  const m = {}, tank = spec.drive.type === 'tank', f = await sprint(spec, 'fwd'); Object.assign(m, { speed: r2(f.top), accel: r2(f.a), sprint: r2(f.d15), brake: r2(f.brake) }); if (!tank) m.strafe = r2((await sprint(spec, 'strafe')).top);
+  { const w = await rig(spec, { x: -.9 }); let top = 0, turned = 0, half = 0; w.go(2.5, { turn: 1 }, t => { const v = Math.abs(w.r.angvel?.y ?? w.r.w[1]); top = Math.max(top, v); turned += v * DT; if (!half && turned >= Math.PI) half = t; }); m.turn = Math.round(top * 57.2958); m.half = r2(half); w.sim.dispose(); }
+  { const w = await rig(spec, { x: 1.35 }), F = [], s = w.r.drive.step; w.r.drive.step = function (...a) { const p = s.apply(this, a); F.push(Math.hypot(p[0], p[2]) / DT); return p; }; w.go(1.5, { fwd: 1 }); m.push = Math.round(F.slice(-120).reduce((a, b) => a + b, 0) / 120); w.sim.dispose(); }
+  // where it can score from, measured from the middle of the HIVE; then spin-up and four shots from the middle of that range
+  let spot = null; { const w = await rig(spec, { load: true }), ok = []; const h = w.sim.field.hives.red, P = h.pivot || h.pos; for (let k = 4; k < 24; k++) for (let a = 0; a < 16; a++) { const q = a * Math.PI / 8, d = k * .1 + .4, x = P.x + d * Math.cos(q), z = P.z + d * Math.sin(q); if (Math.abs(x) > 1.52 || Math.abs(z) > 1.52 || Math.hypot(x, z) < .8) continue; const yaw = Math.atan2(-(P.z - z), P.x - x) - (spec.shooter.azimuthDeg || 0) / 57.2958; w.put(x, z, yaw); w.go(.12, { autoAim: true, spin: true }); if (w.r.solution?.ok && Math.hypot(w.r.pos.x - x, w.r.pos.z - z) < .1) ok.push({ d, x, z, yaw }); } w.sim.dispose();
+    if (ok.length) { ok.sort((a, b) => a.d - b.d); m.range = [r2(ok[0].d, 1), r2(ok.at(-1).d, 1)]; spot = ok; } }
+  if (spot) { const mid = (spot[0].d + spot.at(-1).d) / 2, at = [...spot].sort((a, b) => Math.abs(a.d - mid) - Math.abs(b.d - mid)), cat = spec.shooter.type === 'catapult'; for (const p of at.slice(0, 6)) { const w = await rig(spec, { ...p, load: true }), T = []; let up = null;
+    if (!cat) w.go(5, { spin: true, autoAim: true }, t => { const q = w.r.telemetry; if (t > .1 && q.targetRPM > 100 && q.flywheelRPM > .97 * q.targetRPM) up = t; return up !== null; }); w.go(.5, { spin: true, autoAim: true }); w.sim.drainEvents(); const n = w.r.held.length;
+    w.go(8, { spin: true, autoAim: true, shoot: true }, () => { for (const e of w.sim.drainEvents()) if (e.type === 'shot') T.push(e.t); return T.length >= n; }); w.sim.dispose(); if (T.length < n) continue; if (!cat) m.spinup = r2(up); m.volley = r2(T.at(-1) - T[0]); m.shots = n; break; } }
+  { const best = []; for (const v of [.3, .5, .75, 1]) { const w = await rig(spec), F = Math.max(...spec.colliders.map(c => Math.abs(c.c[0]) + c.h[0])), sg = spec.intake.side === 'back' ? -1 : 1; for (let k = 0; k < 4; k++) { const p = w.r.toWorld([sg * (F + .15 + k * .072), 0, 0]); w.sim.balls.spawn('pollen', { x: p[0], y: .036, z: p[2] }); } let t0 = null; const t = w.go(6, { fwd: v * sg, intake: 1 }, t => { if (t0 === null && w.r.held.length) t0 = t; return w.r.held.length >= 4; }); if (t !== null) best.push(t - t0); w.sim.dispose(); } if (best.length) m.load = r2(Math.min(...best)); } // four POLLEN in a row, from the first on board to the fourth
+  m.of = fingerprint(spec); return m;
+}
+if (process.argv[1] === fileURLToPath(import.meta.url)) { const dry = process.argv.includes('--dry'), ids = process.argv.slice(2).filter(a => a[0] !== '-');
+  for (const id of ids.length ? ids : Object.keys(S).filter(k => !k.includes('/'))) { const m = await measure(S[id]); console.log(id.padEnd(16), JSON.stringify(m)); if (!dry) { const f = new URL(id + '.json', DIR), t = fs.readFileSync(f, 'utf8'); fs.writeFileSync(f, t.replace(/,\s*"measured": \{[^}]*\}/, '').replace(/\s*\}\s*$/, ',\n "measured": ' + JSON.stringify(m) + '\n}\n')); JSON.parse(fs.readFileSync(f, 'utf8')); } } }

@@ -894,5 +894,6 @@
   "Upper flywheel pulley counts 28 teeth in the CAD (40T motor), so it turns 1.79 x the main wheel and has 0.96 x its surface speed.",
   "Rear linear slides stand behind the chute and never touch the ball path.",
   "The turret axis runs through the ball channel, so turning the turret does not bend the feed."
- ]
+ ],
+ "measured": {"speed":2.19,"accel":3.21,"sprint":1.02,"brake":0.58,"strafe":1.72,"turn":456,"half":0.55,"push":86,"range":[1.4,2.1],"spinup":0.31,"volley":0.9,"shots":4,"load":0.16,"of":"b80958bee5"}
 }

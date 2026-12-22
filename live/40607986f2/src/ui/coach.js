@@ -6,8 +6,8 @@ import { say as rich, forAction } from './pad/glyph.js';
 
 const K = a => keyName(prefs.kb[a]?.[0]);
 const say = { touch: { move: 'Drag on the left. Your robot faces where it goes.', shoot: 'Tap Shoot. It aims and fires the whole load.', collect: 'Drive over the yellow POLLEN. The intake runs by itself.', tip: 'Load up and tap Shoot again until your HIVE tips.' },
-  keyboard: { move: () => `Drive with ${['up', 'left', 'down', 'right'].map(K).join(' ')}.`, shoot: () => `Hold ${K('shoot')}. It aims for you.`, collect: () => `Press ${K('intake')} for the intake, then drive over the yellow POLLEN.`, tip: () => `Load up and hold ${K('shoot')} again until your HIVE tips.` },
-  gamepad: { move: 'Drive with {axY}, turn with {axTurn}.', shoot: 'Hold {shoot}. It aims for you.', collect: 'Hold {intakeHold} and drive over the yellow POLLEN.', tip: 'Load up and hold {shoot} again until your HIVE tips.' } };
+  keyboard: { move: () => `Drive with ${['up', 'left', 'down', 'right'].map(K).join(' ')}.`, shoot: () => `Hold ${K('shoot')}. It aims for you.`, collect: () => `Drive over the yellow POLLEN. The intake runs by itself, ${K('intake')} switches it off and on.`, tip: () => `Load up and hold ${K('shoot')} again until your HIVE tips.` },
+  gamepad: { move: 'Drive with {axY}, turn with {axTurn}.', shoot: 'Hold {shoot}. It aims for you.', collect: 'Drive over the yellow POLLEN. The intake runs by itself, {intake} switches it off and on.', tip: 'Load up and hold {shoot} again until your HIVE tips.' } };
 export class Coach {
   constructor(play) {
     this.play = play; this.i = 0; const s = play.stats.r[play.me.index], x = play.me.pos.x, z = play.me.pos.z;

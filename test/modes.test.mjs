@@ -57,3 +57,6 @@ test('records: boards, personal bests, 50 match limit', () => {
   const d = DRILLS.find(x => x.mode === 'time'); assert.equal(Rec.addDrill(d.id, 'vespa', { value: 30, time: 30 }, better(d)), true); assert.equal(Rec.addDrill(d.id, 'vespa', { value: 40, time: 40 }, better(d)), false); assert.equal(Rec.drillBest(d.id).value, 30); Rec.clearRecords();
 });
 test('medals', () => { const c = DRILLS.find(d => d.mode === 'count'); assert.equal(medalFor(c, c.medals.gold), 'gold'); assert.equal(medalFor(c, 0), null); const t = DRILLS.find(d => d.mode === 'time'); assert.equal(medalFor(t, t.medals.silver), 'silver'); assert.equal(medalFor(t, 999), null); });
+test('draft with three robots: everybody gets one, a robot comes back only after all have been taken', async () => {
+  const D = await import('../src/modes/draft.js'); for (let you = 0; you < 4; you++) for (let seed = 1; seed < 20; seed++) { const d = D.createDraft({ seed, robots: ['lambdabot', 'vespa', 'wxyz-ri3d'], you }); assert.equal(d.stage, 'pick'); while (d.stage === 'pick') D.turn(d) === you ? D.pick(d, D.free(d)[0]) : D.botPick(d); assert.equal(d.picks.length, 4); assert.equal(new Set(d.picks.slice(0, 3)).size, 3); }
+});

@@ -12,8 +12,9 @@ const GIVE = 0.010;          // m, squeeze at which a roller starts to ride up o
 const DEEP = 0.095;          // m behind the entry in which the ramp and the next roller still work on a ball, estimate
 const GRIP = 22;             // m/s^2 max acceleration of a ball on the path belt, estimate
 const GRIPS = { gecko:30, silicone:26, rubber:26, belt:22, foam:16, tpu:18, none:0 }; // per path.zones[].grip, m/s^2 at 3 mm squeeze, estimates
-const ARCH = 0.15;          // chance that two balls meeting at a narrow throat arch across it, estimate
+const ARCH = 0.06;          // chance that two balls meeting at a narrow throat arch across it, estimate
 const SHAKE = 1.2;           // per second: chance that running rollers shake an arch or a tight ball loose without reversing, estimate
+const LOOSE = 6;             // per second: the same for two balls at the mouth, which the running roller keeps knocking about (about 0.2 s), estimate
 const JAM = 0.006;          // chance per ball at a tight spot of risk 1, estimate: a robot with a few such spots jams about once in 20-50 loads
 const COAST = 0.35;          // m/s^2 rolling resistance on plastic/sheet where nothing drives the ball (~0.035 g), estimate
 const ROLL = 0.6;            // a rolling hollow ball accelerates at 1/(1+2/3) of the slope
@@ -145,7 +146,7 @@ export class BallPath {
     // --- free balls in the mouth
     this.contact.length = 0; const wc = rb.toWorld(c);
     if (this.jam > 0) { // two balls arched across the throat: rollers reversing clears it, otherwise it shakes loose now and then
-      if (power < -0.1) this.jamRev += dt; if (this.jamRev > 0.2 || ((power > 0.1 || advance) && sim.rng() < SHAKE*dt)) { this.jam = 0; this.jamRev = 0; this.stuck = null; this.jamCause = null; } else this.jam += dt;
+      if (power < -0.1) this.jamRev += dt; if (this.jamRev > 0.2 || ((power > 0.1 || advance) && sim.rng() < (this.stuck ? SHAKE : LOOSE)*dt)) { this.jam = 0; this.jamRev = 0; this.stuck = null; this.jamCause = null; } else this.jam += dt;
     }
     else if (this.stuck) { this.stuck = null; this.jamCause = null; }
     for (const [b, t] of this.eject) if (sim.time > t) this.eject.delete(b);

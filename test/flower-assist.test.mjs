@@ -30,5 +30,8 @@ test('NECTAR is not placed before the FLOWERS open (G410)', { skip: !get('swyft-
 test('it does not push another robot away from a FLOWER', async () => { const w = await field(get('vespa')); w.sim.robots.push({ pos: { x: w.f.pos.x + w.f.normal.x * .35, z: w.f.pos.z + w.f.normal.z * .35 } }); const c = w.A.drive({ ...newCmd(), flower: true }, DT); w.sim.robots.pop(); assert.ok(Math.hypot(c.fwd, c.strafe) < .02); });
 test('what the driver reads', async () => {
   assert.equal(flowerPrompt((await field(get('vespa'))).A), 'Hold {flower}: empty FLOWER'); assert.equal(flowerPrompt((await field(get('vespa'), { d: 1.4, nectar: 1 })).A), 'Hold {flower}: drop NECTAR'); if (get('swyft-itkan')) assert.equal(flowerPrompt((await field(get('swyft-itkan'), { nectar: 1 })).A), 'Hold {flower}: put NECTAR in the FLOWER');
-  const w = await field(get('wxyz-ri3d')); assert.equal(flowerPrompt(w.A), ''); assert.equal(flowerWhy(w.A), 'This robot cannot reach into a FLOWER.');
+  const w = await field(get('wxyz-ri3d')); assert.equal(flowerPrompt(w.A), ''); assert.equal(flowerWhy(w.A), 'This robot has no match loader, so it cannot empty a FLOWER.');
+});
+test('a full robot: the arm goes down in the open, but never into a FLOWER, and the display says to shoot first', async () => {
+  for (const id of ['vespa', 'lambdabot'].filter(get)) { const far = await field(get(id), { d: 1.4, load: 4 }); far.go(.5, { flower: true }); assert.ok(far.r.flowerArm > .9, id); assert.match(flowerWhy(far.A), /Full.*Shoot first/); const w = await field(get(id), { d: .6, load: 4 }); assert.match(flowerPrompt(w.A), /shoot first/); w.go(5, { flower: true, fwd: .4 }); assert.equal(w.f.column().length, 4, id); assert.equal(w.most, 4, id); }
 });
