@@ -6,11 +6,12 @@ import { creditOf } from './teams.js';
 import { startMap } from './startMap.js';
 import { NAME, TAGLINE, wordmarkSVG, symbolSVG } from './brand.js';
 import { MODULES } from './modules.js';
+import { STATIC } from './contact.js';
 import { sheet } from './screens.js';
 import { isPhone, canFull, isFull, viaHome, toggleFull } from './view.js';
 import { allSpecs, getSpec } from '../render/assets.js';
 
-export const NOTE = 'Unofficial fan-made simulator of the 2026-27 FTC game BIOBUZZ. Not affiliated with or endorsed by FIRST.';
+export const NOTE = (STATIC ? 'Open beta, so expect bugs. ' : '') + 'Unofficial fan-made simulator of the 2026-27 FTC game BIOBUZZ. Not affiliated with or endorsed by FIRST.';
 
 const TABS = [['play', 'Play', 'play'], ['garage', 'Garage', 'wrench'], ['compete', 'Compete', 'cup'], ['you', 'You', 'person']];
 export const tabs = (app, on) => h('nav', { class: 'tabs', 'aria-label': 'Main' }, TABS.map(([id, name, ic]) => h('button', { type: 'button', 'aria-current': id === on ? 'page' : null, onclick: () => app.go(id) }, icon(ic, 24), h('span', {}, name))));

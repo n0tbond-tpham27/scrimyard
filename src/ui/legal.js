@@ -4,7 +4,7 @@
 import { h, btn, icon } from './dom.js';
 import { allSpecs } from '../render/assets.js';
 import { isOurs } from './specs.js';
-import { CONTACT, SERVED } from './contact.js';
+import { CONTACT, SERVED, STATIC } from './contact.js';
 import { creditOf, openAdd, openTeams } from './teams.js';
 
 /** Change this whenever the wording of any page changes. */
@@ -16,6 +16,7 @@ const p = (...k) => h('p', {}, k), ul = (...items) => h('ul', {}, items.filter(B
 const sec = (title, ...k) => h('section', {}, h('h3', {}, title), k);
 const out = (href, text) => h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
 const contact = () => !CONTACT ? h('p', { class: 'lg-contact' }, 'Contact details will be added before public release.')
+  : STATIC ? h('p', { class: 'lg-contact' }, 'Open an issue on ', out(CONTACT, 'our GitHub page'), '. Everyone can read issues, so leave private details out.')
   : h('p', { class: 'lg-contact' }, 'Write to ', /^https:\/\//.test(CONTACT) ? out(CONTACT, CONTACT) : h('a', { href: 'mailto:' + CONTACT }, CONTACT), '.');
 
 // ---- pages ----------------------------------------------------------------------------------------------------------
@@ -25,8 +26,9 @@ const terms = go => [
     p('It is unofficial. ', FIRST(), ' did not make, check or approve it, and neither did the other teams and companies whose robots appear in it.')),
   sec('Who can use it', p('Anyone can play alone. If you are a minor, and the law where you live asks for it, get the OK of a parent, guardian or teacher first.'),
     SERVED ? p('Online play runs on the server that sent you this page. The person or team who runs it decides who may join, and their school or event rules apply too.')
+      : STATIC ? p('This version is single-player: you play alone or with and against AI drivers.')
       : p('Online rooms run on Claude, so everyone in a room needs to be signed in there and to meet its age limit, which is at least 18. If you are younger, play against the AI instead.')),
-  sec('Fair play and chat', p('In online rooms you agree to:'), ul('be kind: no insults, threats, harassment, hate or sexual content', 'keep private details out of names and chat, both yours and other people’s', 'use a name that does not pretend to be another person, team or official', 'leave the software of other players and the service alone: no flooding, breaking in or modified clients'),
+  !STATIC && sec('Fair play and chat', p('In online rooms you agree to:'), ul('be kind: no insults, threats, harassment, hate or sexual content', 'keep private details out of names and chat, both yours and other people’s', 'use a name that does not pretend to be another person, team or official', 'leave the software of other players and the service alone: no flooding, breaking in or modified clients'),
     SERVED ? [p('If someone behaves badly, mute them, leave the room, or report them. Reports go to whoever runs this server. Nobody watches rooms live, so tell an adult or the organiser if something is urgent.'), p('In ranked matches, leaving early or not showing up can cost you the match, and leaving during a match counts as a loss.')]
       : p('Nobody moderates the rooms. If someone behaves badly, leave the room and open a new one that is not listed. The person who shares this page can also withdraw access to it.')),
   sec('Robots and trademarks', p('Each robot design belongs to the team or company that made it. Names and trademarks belong to their owners. Playing the game gives you no rights to any of them, so ask the owner before you reuse a design. ', go('credits', 'See who made what'), '.'),
@@ -60,16 +62,18 @@ const privacy = () => {
   idle();
   return [
     SERVED ? p('The game has no ads, analytics or cookies of its own. What you do alone stays in your browser. Online play keeps a driver, your ratings and your matches on the server that sent you this page.')
+      : STATIC ? p('The game has no accounts, ads, analytics or cookies of its own. What it saves stays in your browser.')
       : p('The game has no accounts, ads, analytics or cookies of its own. What it saves stays in your browser. Online rooms share what you do with the other people in the room.'),
-    sec('Saved on your device', p('The game uses your browser’s local storage for:'), ul('settings, controls, your last match setup, chosen robot and the team number you typed', 'your last 50 matches, best results and drill records', 'your driver licence, feats, robot goals and looks', 'results of the daily drill, daily match and weekly cup, and ghosts, which are recordings of where a robot drove', 'how long you have been driving, so that it can suggest a break after about an hour', 'the event you are playing, if you started one', 'the name you typed for online rooms, and whether you list your room', SERVED && 'a key that signs you in to this server on this device'),
+    sec('Saved on your device', p('The game uses your browser’s local storage for:'), ul('settings, controls, your last match setup, chosen robot and the team number you typed', 'your last 50 matches, best results and drill records', 'your driver licence, feats, robot goals and looks', 'results of the daily drill, daily match and weekly cup, and ghosts, which are recordings of where a robot drove', 'how long you have been driving, so that it can suggest a break after about an hour', 'the event you are playing, if you started one', !STATIC && 'the name you typed for online rooms, and whether you list your room', SERVED && 'a key that signs you in to this server on this device'),
       p(SERVED ? 'Your settings, records and licence are not sent to the server. If' : 'None of this is sent to us. If your browser blocks storage, the game still works and forgets these when you close it.'), p('A ghost code or progress file leaves your device only if you copy, save or share it. A ghost code holds the path, the robot, the drill, the result and the team number you typed.')),
     sec('Delete it', p('You can delete everything the game saved here. The game then reloads with fresh settings. Clearing this site’s data in your browser does the same.'), box, note),
-    ...(SERVED ? served() : [sec('Online rooms', p('Only if you use online play, these go through the host’s servers to the people in your room:'), ul('the name you typed', 'your robot, AUTO routine, seat, and whether you are ready', 'your driving inputs, and the match itself from the player who hosts it', 'your chat messages', 'an ID that the host makes for you, so that you can get your robot back if you reconnect. It is not your name or email address'),
+    ...(SERVED ? served() : STATIC ? [sec('The site that hosts this page', p('The game is hosted on GitHub Pages. GitHub, Inc. sees visits, and says it logs visitors’ IP addresses for security. It has its own privacy statement.'), p(out('https://docs.github.com/site-policy/privacy-policies/github-privacy-statement', 'GitHub privacy statement'))),
+      sec('Add your robot', p('The form sends nothing by itself. If you choose to post your robot on GitHub, your post and your GitHub name are public there.'))] : [sec('Online rooms', p('Only if you use online play, these go through the host’s servers to the people in your room:'), ul('the name you typed', 'your robot, AUTO routine, seat, and whether you are ready', 'your driving inputs, and the match itself from the player who hosts it', 'your chat messages', 'an ID that the host makes for you, so that you can get your robot back if you reconnect. It is not your name or email address'),
       p('If you list your room, everyone who has this page open can see its code, your room name and how many people are driving. The game does not save chat or matches from rooms on a server, but people in the room can copy or record what they see. Do not share private details.'),
       p('If you have this page open next to a chat with Claude, the host may pass what your page shares about you to that chat.')),
     sec('The site that hosts this page', p('The game is hosted on claude.ai, which is run by Anthropic. Like any web host it sees visits, and it has its own terms and privacy policy. Depending on how the page is shared, its owner may be able to see who opened it.'), p(out('https://www.anthropic.com/legal/privacy', 'Anthropic privacy policy')))]),
     !SERVED && sec('Fonts', p('The page asks Google Fonts for its two typefaces. If your browser loads them, Google receives your IP address and browser details. ', out('https://developers.google.com/fonts/faq/privacy', 'Google Fonts and privacy'))),
-    sec('Children', p('The game never asks for a real name, age, email address, photo or location. The two things you can type about yourself are a team number and a room name, and both are optional. Please do not put a child’s full name in either.'), p(SERVED ? 'If you are a minor, ask a parent, guardian or teacher before you play online here. If' : 'Online rooms are for people who meet the host’s age limit. If you think a child has shared private details with us, contact us and we will delete anything we hold.')),
+    sec('Children', p('The game never asks for a real name, age, email address, photo or location. ' + (STATIC ? 'The only thing it asks about you is a team number, and that is optional.' : 'The two things you can type about yourself are a team number and a room name, and both are optional. Please do not put a child’s full name in either.')), p(SERVED ? 'If you are a minor, ask a parent, guardian or teacher before you play online here. If' : (STATIC ? '' : 'Online rooms are for people who meet the host’s age limit. ') + 'If you think a child has shared private details with us, contact us and we will delete anything we hold.')),
     sec('Selling data', p('We do not sell personal data, and we do not share it for advertising.')),
     sec('Questions', contact()),
   ];
@@ -133,7 +137,7 @@ export const LEGAL_PAGES = [
   { id: 'credits', name: 'Credits', title: 'Credits and licences', build: credits },
   { id: 'owners', name: 'Robot owners', title: 'Robot owners', build: owners },
   { id: 'community', name: 'Community rules', title: 'Community rules', build: community },
-];
+].filter(p => !(STATIC && p.id === 'community')); // tournaments need online play
 
 let APP; let css; const styles = () => css ||= new Promise(ok => { const l = h('link', { rel: 'stylesheet', href: new URL('./legal.css', import.meta.url).href }); l.onload = l.onerror = ok; document.head.append(l); });
 

@@ -3,7 +3,7 @@ import { h, btn, icon } from './dom.js';
 import { allSpecs } from '../render/assets.js';
 import { isOurs, teamLine } from './specs.js';
 import { prefs, save } from './store.js';
-import { CONTACT, SERVED } from './contact.js';
+import { CONTACT, SERVED, STATIC, ISSUES } from './contact.js';
 
 const WXYZ = 'https://wxyz19705.xyz/';
 /** by robot id: who designed it, links [label, url] (the first one is their own site or page), and the credit they asked for. ok: they gave permission, with the date. */
@@ -35,7 +35,7 @@ export const FIELDS = [
   ['site', 'Link to show with your robot', 'Your website or social page', 0, 300, { inputmode: 'url', placeholder: 'https://' }],
   ['credit', 'How should we credit you?', 'Leave it empty for your team number and name', 0, 120], ['reply', 'Where can we answer?', 'A team email or team account, not a personal one', 1, 120],
   ['notes', 'Numbers that help', 'Motors and gear ratios, wheel size, shooter speed, how many balls it holds, weight', 0, 1200],
-];
+].filter(([k]) => !(STATIC && k === 'reply')); // posted in public there: we answer under the post
 const url = s => { try { const u = new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s); return /^https?:$/.test(u.protocol) && u.hostname.includes('.') && !/\s/.test(s) ? u.href : null; } catch { return null; } };
 export function check(v) { const bad = {}; for (const [k, , , need, max] of FIELDS) { const x = v[k] = String(v[k] ?? '').trim(); if (need && !x) bad[k] = 'Please fill this in.'; else if (x.length > max) bad[k] = `Keep it under ${max} characters.`; else if (x && (k === 'cad' || k === 'site')) { const u = url(x); if (u) v[k] = u; else bad[k] = 'This does not look like a link.'; } } if (!v.own) bad.own = 'We can only add robots with the team’s permission.'; return Object.keys(bad).length ? bad : null; }
 export const asText = v => ['Add our robot to Scrimyard', '', ...FIELDS.filter(([k]) => v[k]).map(([k, l]) => `${l.replace(/\?$/, '')}: ${v[k]}`), '', 'The team made this robot and agrees that it is shown in Scrimyard, or has permission from whoever made it.', v.posts ? 'It may also be shown in posts and videos about Scrimyard.' : 'Please ask us before you show it in posts or videos.'].join('\n');
@@ -47,10 +47,10 @@ export function openAdd(app, back = () => openTeams(app)) {
   const status = h('p', { class: 'ferr', role: 'alert' });
   const done = (title, ...k) => { box.replaceChildren(h('section', { class: 'tcard' }, h('h3', { tabindex: '-1' }, title), k)); box.scrollTop = 0; box.querySelector('h3').focus(); };
   const copyBox = t => { const a = h('textarea', { class: 'msg', readonly: true, rows: '9', 'aria-label': 'Your message' }); a.value = t; const b = btn('Copy the message', async () => { let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch { a.focus(); a.select(); try { ok = document.execCommand('copy'); } catch {} } b.querySelector('span').textContent = ok ? 'Copied' : 'Select the text and copy it'; }, { cls: 'go' }); return [a, h('div', { class: 'tlinks' }, b, mail(t))]; };
-  const mail = t => CONTACT && !/^https:/.test(CONTACT) ? h('a', { class: 'btn', target: '_blank', href: `mailto:${CONTACT}?subject=${encodeURIComponent('Robot for Scrimyard: ' + v.robot)}&body=${encodeURIComponent(t)}` }, h('span', {}, 'Open in email')) : CONTACT ? ext('Where to send it', CONTACT) : null;
+  const mail = t => STATIC ? h('a', { class: 'btn', target: '_blank', rel: 'noopener noreferrer', href: `${ISSUES}/new?title=${encodeURIComponent('Robot: ' + v.robot + ', ' + v.team)}&body=${encodeURIComponent(t)}` }, h('span', {}, 'Post it on GitHub')) : CONTACT && !/^https:/.test(CONTACT) ? h('a', { class: 'btn', target: '_blank', href: `mailto:${CONTACT}?subject=${encodeURIComponent('Robot for Scrimyard: ' + v.robot)}&body=${encodeURIComponent(t)}` }, h('span', {}, 'Open in email')) : CONTACT ? ext('Where to send it', CONTACT) : null;
   const send = async e => { e.preventDefault(); status.textContent = ''; const bad = check(v); for (const k in err) { err[k].textContent = bad?.[k] || ''; const i = box.querySelector('#add-' + k); if (bad?.[k]) i?.setAttribute('aria-invalid', 'true'); else i?.removeAttribute('aria-invalid'); }
     if (bad) { const i = box.querySelector('#add-' + Object.keys(err).find(k => bad[k])); i?.scrollIntoView({ block: 'center' }); i?.focus({ preventScroll: true }); return; }
-    const t = asText(v); if (!SERVED) return done('Your message is ready', h('p', {}, CONTACT ? 'Send it to us and we will answer you. Nothing has been sent yet.' : 'Copy it and send it to Lambda Robotics, for example as a reply to whoever gave you this link. Nothing has been sent yet.'), copyBox(t));
+    const t = asText(v); if (!SERVED) return done('Your message is ready', h('p', {}, STATIC ? 'Post it on our GitHub page and we will answer under it. You need a GitHub account, and everyone can read the post. Nothing has been sent yet.' : CONTACT ? 'Send it to us and we will answer you. Nothing has been sent yet.' : 'Copy it and send it to Lambda Robotics, for example as a reply to whoever gave you this link. Nothing has been sent yet.'), copyBox(t));
     go.disabled = true; try { const r = await fetch('./api/robots', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(v) }); if (!r.ok) throw new Error(r.status === 429 ? 'You have sent several robots already. Try again in an hour.' : 'It was not saved. Try again, or copy the message instead.'); done('Thank you, we have it', h('p', {}, 'We will check the CAD and write to ', h('b', {}, v.reply), ' before your robot goes in.'), btn('Back to the teams', () => openTeams(app), { cls: 'go' })); }
     catch (x) { status.replaceChildren(/^(You|It)/.test(x.message) ? x.message : 'No connection. Try again, or copy the message instead.', ' ', h('button', { type: 'button', class: 'textlink', onclick: () => done('Your message', copyBox(t)) }, 'Copy the message')); } go.disabled = false; };
   const go = h('button', { type: 'submit', class: 'btn go' }, h('span', {}, SERVED ? 'Send' : 'Write the message'));

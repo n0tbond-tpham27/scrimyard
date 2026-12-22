@@ -2,13 +2,13 @@
 
 # Scrimyard
 
-A free driving sim for FTC teams, season BIOBUZZ 2026-27. Pick a robot, drive it in the browser on a laptop or phone, and play full matches against AI drivers or other people.
+A free driving sim for FTC teams, season BIOBUZZ 2026-27. Pick a robot, drive it in the browser on a laptop or phone, and play full matches with and against AI drivers. Online play works when you run the server below.
 
-**Closed beta.** Expect bugs. Unofficial: not affiliated with or endorsed by *FIRST*.
+**[Play the open beta](https://n0tbond-tpham27.github.io/scrimyard/)**, single-player in your browser. Expect bugs, and tell us about them under Issues. Unofficial: not affiliated with or endorsed by *FIRST*.
 
 Made by FTC 36789 [Lambda Robotics](https://lambda-robotics.vercel.app/), Vietnam.
 
-## Play it on your computer
+## Run it on your computer
 You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```

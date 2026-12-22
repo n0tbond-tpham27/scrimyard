@@ -1,13 +1,14 @@
 // Asset loading: one place that knows how models are packaged.
 // Published pages serve models as `<path>.glb.json` = {"glb":"<base64>"}; local development falls back to the raw .glb.
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { STATIC } from '../ui/contact.js';
 
 const PACKED_SUFFIX = '.json';
 export const assetURL = (path, packed = true) => './' + path.replace(/^\.?\//, '') + (packed ? PACKED_SUFFIX : '');
 
 const loader = new GLTFLoader();
 const cache = new Map();
-let packedKnown = null; // null = not tried yet, then true/false for the rest of the session
+let packedKnown = STATIC ? false : null; // null = not tried yet, then true/false for the rest of the session
 
 /** Fetch with byte progress. onProgress(0..1) */
 export async function fetchBytes(url, onProgress, expected = 3e6) {

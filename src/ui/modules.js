@@ -1,4 +1,5 @@
 // Extra screens live in their own files and load only when opened. tab: which tab lists it. line: what it is, in a driver's words.
+import { STATIC } from './contact.js';
 export const MODULES = [
   { id: 'online', tab: 'compete', name: 'Online', ic: 'link2', line: 'Drive with and against people in a room', load: () => import('./online.js') },
   { id: 'event', tab: 'compete', name: 'Event', ic: 'cup', line: 'Qualification matches, alliance selection, playoffs', load: () => import('./modes/event.js') },
@@ -9,4 +10,4 @@ export const MODULES = [
   { id: 'teams', tab: 'you', name: 'Teams and their CAD', ic: 'link', line: 'Who designed each robot, with links to their pages', load: () => import('./teams.js').then(m => ({ open: m.openTeams })) },
   { id: 'addrobot', tab: 'you', name: 'Add your robot', ic: 'wrench', line: 'A short form to send in your own team’s robot', load: () => import('./teams.js').then(m => ({ open: app => m.openAdd(app, () => app.go('you')) })) },
   { id: 'records', tab: 'you', name: 'Records', ic: 'chart', line: 'Your best matches, by robot', load: () => import('./modes/records.js') },
-];
+].filter(m => !(STATIC && m.id === 'online')); // a static page has no rooms
