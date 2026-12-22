@@ -8,7 +8,7 @@
 // Order of trust: the player's own set-up, the browser's standard mapping, the table here, db.js (1,900 more pads, loaded only when needed), and then the player is asked.
 export const N = 20, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15, BACK = 8, START = 9;
 const HAT = 'Hu Hd Hl Hr';
-// hid: the browser numbers axes by their HID usage, so the right stick is 2 and 5 and the hat is axis 9 (Chrome on Windows and macOS, Firefox on Windows).
+// hid: the browser numbers axes by their HID usage, so the right stick is 2 and 5 and the hat is axis 9 (Chrome and Firefox on Windows and macOS).
 // lin: the kernel's order, and the hat is the last two axes (Chrome and Firefox on Linux).
 const F = {
   std: { any: 'b0 b1 b2 b3 b4 b5 b6 b7 b8 b9 b10 b11 b12 b13 b14 b15 b16 b17 b18 b19 a0 a1 a2 a3' },
@@ -28,7 +28,7 @@ add('057e', '2009', 'Switch Pro Controller', 'nin'); add('057e', '200e', 'Joy-Co
 add('057e', '2006', 'Joy-Con, left', 'gen', null, { no: [7, 12, 13, 14, 15] }); add('057e', '2007', 'Joy-Con, right', 'gen', null, { no: [6, 12, 13, 14, 15] }); // held sideways: one stick, letters turned round
 add('18d1', '9400', 'Stadia controller', 'xbox'); add('0171', '0419', 'Luna controller', 'xbox'); add('1949', '0419', 'Luna controller', 'xbox'); add('0955', '7210 7214', 'Shield controller', 'xbox'); add('28de', '1102 1142', 'Steam Controller', 'xbox'); add('28de', '1205', 'Steam Deck', 'xbox');
 
-/** Vendor and product from what the browser calls the pad. Chrome: "... (STANDARD GAMEPAD Vendor: 046d Product: c216)", Firefox: "046d-c216-Name", Safari: no numbers. */
+/** Vendor and product from what the browser calls the pad. Chrome: "... (STANDARD GAMEPAD Vendor: 046d Product: c216)", Firefox: "046d-c216-Name". Safari: "DualSense Wireless Controller Extended Gamepad", and like Firefox for pads that macOS does not know itself. */
 export function parseId(id = '') {
   let m = /Vendor: ([0-9a-f]{4}) Product: ([0-9a-f]{4})/i.exec(id) || /^([0-9a-f]{1,4})-([0-9a-f]{1,4})-/i.exec(id); if (!m) return { vendor: '', product: '' };
   return { vendor: m[1].toLowerCase().padStart(4, '0'), product: m[2].toLowerCase().padStart(4, '0') };
@@ -48,7 +48,7 @@ export const osOf = (n = globalThis.navigator) => { const u = `${n?.userAgent ||
 export const shapeOf = (gp, os = null) => os === 'lin' ? 'lin' : os || gp.axes.length >= 10 ? 'hid' : 'lin';
 const hatOf = (gp, shape) => shape === 'hid' ? { u: 'h9u', d: 'h9d', l: 'h9l', r: 'h9r' } : gp.axes.length >= 6 ? (n => ({ u: `-a${n - 1}`, d: `+a${n - 1}`, l: `-a${n - 2}`, r: `+a${n - 2}` }))(gp.axes.length) : null;
 /** db.js counts axes in order of the ones that exist, browsers by what they are for. An axis that exists is never exactly 0 once the pad has spoken, not even at rest. */
-function real(gp, need) { const l = []; for (let i = 0; i < Math.min(9, gp.axes.length); i++) if (gp.axes[i] !== 0) l.push(i); return l.length >= need ? l : need <= 4 ? [0, 1, 2, 5] : [0, 1, 2, 3, 4, 5, 6, 7, 8]; }
+function real(gp, need) { if (gp.axes.length <= need) return [0, 1, 2, 3, 4, 5, 6, 7, 8]; /* Safari leaves no gaps */ const l = []; for (let i = 0; i < Math.min(9, gp.axes.length); i++) if (gp.axes[i] !== 0) l.push(i); return l.length >= need ? l : need <= 4 ? [0, 1, 2, 5] : [0, 1, 2, 3, 4, 5, 6, 7, 8]; }
 let table = null, asking = null;
 /** Fetch the big table, once. Resolves to true when it is there. */
 export const loadDb = () => asking ||= import('./db.js').then(m => { table = {}; for (const os in m.default) { const t = table[os] = new Map(); for (const [p, ids] of Object.entries(m.default[os])) for (let i = 0; i < ids.length; i += 8) { const k = ids.slice(i, i + 8); t.has(k) ? t.get(k).push(p) : t.set(k, [p]); } } return true; }).catch(() => { asking = null; return false; });

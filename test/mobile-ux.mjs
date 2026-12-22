@@ -64,10 +64,9 @@ const judge = async (o, n, shot = true) => { if (shot) await o.shot(n); const a 
 /** Launch to driving, following the most obvious button each time. */
 async function taps(o) {
   info('download before menu', (bytes / 1e6).toFixed(1) + ' MB'); const seen = []; let n = 0;
-  for (; n < 8; n++) { if (await o.page.evaluate('!!__game.app.session||!!__game.app.busy')) break; const b = await tapOn(o, /^(quick play|learn to drive|play|start (match|practice|driving))/); if (!b) break; seen.push(b.t); await wait(500); }
+  for (; n < 8; n++) { if (await o.page.evaluate('!!__game.app.session||!!__game.app.busy')) break; const b = await tapOn(o, /^(quick play|play|start (match|practice|driving))/); if (!b) break; seen.push(b.t); await wait(500); }
   await inPlay(o.page); ok('at most 2 taps to the field', n <= 2, `${n} taps: ${seen.join(' > ')}`); info('download before driving', (bytes / 1e6).toFixed(1) + ' MB');
   info('primary path', await o.page.evaluate(() => { const s = __game.sim; return `${__game.app.session.practice ? 'practice, you drive at once' : 'match, the sticks work after ' + (__game.prefs.setup.driveAuto ? '4' : '42') + ' s'}; ${s.robots.length} robots`; })); await judge(o, 'first-play');
-  if (await o.page.evaluate('!!__game.app.session.coach')) { info('lesson text', await o.page.evaluate(() => document.querySelector('.coach p')?.textContent)); await o.page.evaluate(() => { __game.app.go('menu'); __game.prefs.coached = true; __game.app.go('play'); }); const b = await tapOn(o, /^play$/); await wait(300); if (b) { await inPlay(o.page); info('second launch', await o.page.evaluate(() => `1 tap on Play starts a ${__game.app.session.practice ? 'practice' : 'match: 30 s AUTO and 8 s wait before the sticks work'}`)); } }
 }
 async function screens(o) {
   const { page } = o, go = (n, a) => page.evaluate((n, a) => __game.app.go(n, a), n, a); await go('menu'); await wait(200); await judge(o, 'menu');

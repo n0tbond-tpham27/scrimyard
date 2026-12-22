@@ -32,8 +32,11 @@ export class Input {
 
   key(e, down) {
     if (this.capture?.kind === 'kb' && down) { e.preventDefault(); const c = this.capture; this.capture = null; c.done(e.code); return; }
+    // Letting go always counts: also in a pause, under Alt or in a text field, or the robot would drive on by itself. A Mac does not tell about keys let go under Command.
+    if (!down) this.keys.delete(e.code); if (e.key === 'Meta' || e.metaKey) { this.keys.clear(); return; }
     if (!this.active) return;
     if (e.target.closest?.('input,select,textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === '/' || e.key === "'") e.preventDefault(); // Firefox opens its search bar, which would take the keyboard away
     const act = Object.keys(prefs.kb).filter(a => prefs.kb[a].includes(e.code));
     if (!act.length) return;
     // Space / Enter on a focused button would also click it while driving.

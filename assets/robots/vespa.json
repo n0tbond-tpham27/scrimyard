@@ -55,29 +55,55 @@
   },
   {
    "c": [
-    0.163,
+    0.1507,
     0.052,
-    -0.085
+    -0.0812
    ],
    "h": [
     0.012,
     0.044,
-    0.028
+    0.0266
    ],
-   "rotY": -0.35
+   "rotY": -0.447
   },
   {
    "c": [
-    0.163,
+    0.1651,
     0.052,
-    0.085
+    -0.1393
    ],
    "h": [
     0.012,
     0.044,
-    0.028
+    0.0385
    ],
-   "rotY": 0.35
+   "rotY": -0.105
+  },
+  {
+   "c": [
+    0.1507,
+    0.052,
+    0.0812
+   ],
+   "h": [
+    0.012,
+    0.044,
+    0.0266
+   ],
+   "rotY": 0.447
+  },
+  {
+   "c": [
+    0.1651,
+    0.052,
+    0.1393
+   ],
+   "h": [
+    0.012,
+    0.044,
+    0.0385
+   ],
+   "rotY": 0.105
   },
   {
    "c": [
@@ -256,7 +282,13 @@
    "lat": 0.95
   }
  },
- "intake": {"roller":{"x":0.208,"y":0.093,"z0":-0.143,"z1":0.143},
+ "intake": {
+  "roller": {
+   "x": 0.208,
+   "y": 0.093,
+   "z0": -0.143,
+   "z1": 0.143
+  },
   "motor": "gobilda-1",
   "gear": 1.5,
   "rollerR": 0.025,
@@ -552,7 +584,34 @@
     0.0
    ],
    "gateNode": "nectar_gate",
-   "how": "NECTAR (91 mm) is wider than the 74 mm gap between the sorter rails, so it rides over the sorter wheel into its own channel, held by nectar_gate; opening the gate rolls it out of the front."
+   "how": "NECTAR (91 mm) is wider than the 74 mm gap between the sorter rails, so it rides over the sorter wheel into its own channel, held by nectar_gate; opening the gate rolls it out of the front.",
+   "out": [
+    [
+     0.2,
+     0.235,
+     0
+    ],
+    [
+     0.24,
+     0.177,
+     0
+    ],
+    [
+     0.29,
+     0.146,
+     0
+    ],
+    [
+     0.335,
+     0.14,
+     0
+    ],
+    [
+     0.385,
+     0.113,
+     0
+    ]
+   ]
   },
   "zones": [
    {
@@ -765,14 +824,16 @@
   "wrapDeg": 13
  },
  "flower": {
-  "extract": false,
-  "how": "Not counted as an ability: possible in CAD, marginal and undocumented. Servo flap (the nectar_gate part) swings forward over the intake. At 78-81 deg, with the bumper about 12 mm short of the FLOWER, its hooked edge fits through the retrieval opening and over the bottom POLLEN, ending about 20 mm behind the ball centre; backing off drags the ball over the 9 mm ring, then lift the flap and drive in. Marginal: it needs some friction between flap and ball, the window is about 4 deg, and the team does not document this use.",
+  "extract": true,
+  "how": "Match loader: the servo flap that also holds back the NECTAR swings forward over the bumper (79 deg). With the bumper close to the FLOWER its hooked edge goes through the retrieval opening and over the bottom POLLEN, pulls it across the 9 mm ring and the running intake takes it, about one ball per second. The way through is free in the CAD, but tight: about 4 deg of flap angle and some friction between flap and ball. The team does not write about this use; an FTC team that built its own robot from this CAD uses the arm as a match loader. NECTAR on board rolls out as soon as the flap goes down. POLLEN only.",
   "tip": [
    0.305,
    0.04,
    0
   ],
-  "reach": 0.06
+  "reach": 0.06,
+  "node": "nectar_gate",
+  "cycleS": 1.0
  },
  "nodes": [
   {
@@ -1013,9 +1074,9 @@
     -1
    ],
    "source": "nectar",
-   "ratio": 1.6,
+   "ratio": 1.38,
    "min": 0,
-   "max": 1.6
+   "max": 1.38
   }
  ],
  "prov": {
@@ -1023,7 +1084,7 @@
   "dims": "cad (published: 41 x 35 x 40 cm)",
   "com": "estimate: CAD part volumes x assumed densities + typical motor/battery/hub weights (raw sum 10.4 kg), scaled to the published mass; wiring not in CAD",
   "inertia": "estimate: same part-mass model as com",
-  "colliders": "cad (boxes simplified by hand from the CAD)",
+  "colliders": "cad (boxes simplified by hand from the CAD; funnel plates in front of the wheels follow a cut 36 mm above the tile)",
   "drive.wheels": "cad",
   "drive.gear": "cad: 16T:80T GT2 x 20T:52T HTD = 13.0; matches the published 461 rpm with a 6000 rpm motor",
   "drive.motors": "cad: bare (gearless) motors; published \"bare-motor drivetrain\"",
@@ -1049,9 +1110,9 @@
   "shooter.turret.rateDps": "estimate: Axon Max no-load speed, 1:1",
   "shooter.maxRPM": "estimate: 5900 rpm / gear",
   "shooter.feedInterval": "published launch speed 0.2 s/set, read as 4 POLLEN",
-  "flower.extract": "estimate: a free pose exists in CAD against the field geometry and a force sketch needs flap friction above about 0.14; not documented by the team, so left off; set true to try it (about 1 s per ball would be realistic)",
+  "flower.extract": "estimate: possible in CAD (a free pose exists against the field geometry; a force sketch needs flap friction above about 0.14) and used as a match loader by an FTC team whose robot comes from this CAD; not documented by the team itself",
   "nodes": "cad; ratios relative to the intake shaft (motor/1.5), path shaft (motor/3)",
-  "nodes.nectar_gate.max": "estimate",
+  "nodes.nectar_gate.max": "cad: 78 to 81 deg is the free pose at a FLOWER",
   "intake.reachesWall": "cad: with the bumper tubes on the wall a wall POLLEN is centred within 1 mm of the roller axis; in a corner it is still under the last vane",
   "intake.floating": "cad: the side plates carrying the roller are only held on the idler shaft, so the roller can lift; no stop seen",
   "path.zones.speed": "cad ratios at 5900 rpm free speed; ball centre = mean of the two surfaces touching it (half where one side is fixed). Loaded speed about 75 %: estimate",
@@ -1065,7 +1126,9 @@
   "path.nectar.points": "cad: 91 mm ball on the two 74 mm spaced rails round the sorter wheel",
   "shooter.squeeze": "cad: 70.1 mm between belt tyres",
   "shooter.wrapDeg": "cad: per wheel, 17 mm of travel",
-  "shooter.spin": "estimate: light backspin from rubbing up the deflector"
+  "shooter.spin": "estimate: light backspin from rubbing up the deflector",
+  "flower.cycleS": "estimate: hook over the ball, pull it across the ring, next one drops",
+  "path.nectar.out": "cad: over the bumper tube and the lowered flap, 91 mm ball; rolling speed estimate"
  },
  "notes": [
   "Hood angle is fixed: only turret yaw and wheel speed are adjustable, as on the real robot.",

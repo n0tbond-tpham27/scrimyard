@@ -17,7 +17,7 @@ export const PAD_DEFAULT = { dzL: null, dzR: null, curveD: null, curveT: null, s
 export const ACTIONS = {
   up: 'Drive away from you', down: 'Drive towards you', left: 'Strafe left', right: 'Strafe right', turnL: 'Turn left', turnR: 'Turn right',
   slow: 'Slow mode (hold)', intake: 'Intake on / off', intakeHold: 'Intake (hold)', reverse: 'Reverse intake (hold)', shoot: 'Shoot (hold)', aim: 'Auto-aim on / off', spin: 'Pre-spin flywheel on / off',
-  flower: 'Flower mechanism (hold)', hoodUp: 'Hood up', hoodDown: 'Hood down', turretL: 'Turret left', turretR: 'Turret right', rpmUp: 'Flywheel faster', rpmDown: 'Flywheel slower',
+  flower: 'FLOWER: empty it, place or drop NECTAR (hold)', hoodUp: 'Hood up', hoodDown: 'Hood down', turretL: 'Turret left', turretR: 'Turret right', rpmUp: 'Flywheel faster', rpmDown: 'Flywheel slower',
   nectar: 'Ask for a NECTAR', camera: 'Next camera', hud: 'Hide the display (for recording)', centric: 'Field / robot centric', map: 'Minimap', telemetry: 'Telemetry', path: 'Shot preview', pause: 'Pause', reset: 'Reset robot (practice)', skip: 'Skip AUTO or the lesson',
   axX: 'Strafe axis', axY: 'Drive axis', axTurn: 'Turn axis',
 };
@@ -26,7 +26,7 @@ const DEF = {
   setup: { mode: 'match', practiceBots: false, alliance: 'red', slot: 1, start: null, turn: 0, auto: '', driveAuto: false, partner: 'auto', partnerLevel: 'regional', opp1: 'auto', opp2: 'auto', oppLevel: 'regional', defence: 'none', calibration: 'official' },
   view: { camera: 'driver', centric: 'field', map: !(matchMedia('(pointer: coarse)').matches || innerWidth < 760), telemetry: false, path: true, fov: 66, seat: 'auto', fps: false },
   audio: { volume: 0.6, mute: false, music: true, musicVolume: 0.5 },
-  coached: false, quality: 'auto', fpsCap: 0, flipAB: false, flipXY: false, number: '', expo: 0.35, deadzone: 0.08, rumble: true, turnRate: 0.8, stickSize: 1, swapSticks: false,
+  flowerAssist: true, coached: false, quality: 'auto', fpsCap: 0, flipAB: false, flipXY: false, number: '', expo: 0.35, deadzone: 0.08, rumble: true, turnRate: 0.8, stickSize: 1, swapSticks: false,
   screen: 'landscape', autoFull: true, autoFace: true, stopFull: true, allButtons: false, turnHint: true, layout: {}, // phones
   kb: KB_DEFAULT, gp: GP_DEFAULT, pad: PAD_DEFAULT,
 };
@@ -35,4 +35,4 @@ let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } cat
 export const prefs = merge(structuredClone(DEF), saved); // a copy: changing a setting must not change the defaults that Restore goes back to
 let t; export function save() { clearTimeout(t); t = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {} }, 200); }
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-export const isTouch = () => matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1 && innerWidth < 1100;
+export const isTouch = () => matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1 && innerWidth < 1100 && matchMedia('(any-pointer: coarse)').matches; // LibreWolf claims 5 touch points on every computer

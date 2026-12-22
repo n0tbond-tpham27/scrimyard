@@ -5,6 +5,7 @@ import { Nav } from './nav.js';
 import { forAction, stick } from './glyph.js';
 import { openSetup } from './setup.js';
 import { loadDb, dbReady } from './layouts.js';
+import { buttonName } from '../flower.js';
 
 export class PadUI {
   constructor(app) {
@@ -46,7 +47,7 @@ export class PadUI {
   hints() {
     const s = this.app.session, m = s?.sim?.match, on = !!s && this.app.screen === 'play' && this.input.device === 'gamepad' && !!this.input.pads.cur && prefs.pad.hints && !s.cfg?.watch && !s.bare && !this.app.overlay && (s.practice || m.phase === 'pre' || m.phase === 'auto' || m.phase === 'transition' || m.phase === 'teleop' && m.clock > 100);
     if (!on) { if (this.box) { this.box.remove(); this.box = null; this.key = ''; } return; } if (this.box && this.box.parentElement === s.hud.root && this.key && ((this.n = (this.n || 0) + 1) % 15 || this.key === this.sig())) return;
-    this.key = this.sig(); this.box?.remove(); const f = s.me.spec.flower, L = [['shoot', 'Shoot'], ['intakeHold', 'Intake'], ['reverse', 'Reverse intake'], ['slow', 'Slow'], (f?.extract || f?.score) && ['flower', 'Flower'], ['nectar', 'Ask for NECTAR'], ['pause', 'Pause']].filter(Boolean), B = this.input.gp, side = b => (+(b || 'a0').slice(1) > 1) !== prefs.pad.swap ? 'R' : 'L';
+    this.key = this.sig(); this.box?.remove(); const f = buttonName(s.me.spec), L = [['shoot', 'Shoot'], ['intakeHold', 'Intake'], ['reverse', 'Reverse intake'], ['slow', 'Slow'], f && ['flower', f === 'FLOWER' ? 'FLOWER (hold)' : f], ['nectar', 'Ask for NECTAR'], ['pause', 'Pause']].filter(Boolean), B = this.input.gp, side = b => (+(b || 'a0').slice(1) > 1) !== prefs.pad.swap ? 'R' : 'L';
     this.box = h('dl', { class: 'padhints' }, h('div', {}, h('dt', {}, stick(side(B.axY))), h('dd', {}, 'Drive')), h('div', {}, h('dt', {}, stick(side(B.axTurn))), h('dd', {}, 'Turn')), L.map(([a, t]) => { const g = forAction(a, this.input); return g && h('div', {}, h('dt', {}, g), h('dd', {}, t)); })); s.hud.root.append(this.box);
   }
   sig() { const p = this.input.pads.cur; let k = (p?.brand || '') + prefs.pad.names + prefs.flipAB + prefs.flipXY + prefs.pad.swap; const B = this.input.gp; for (const a in B) k += B[a]; return k; }

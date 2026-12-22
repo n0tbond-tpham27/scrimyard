@@ -259,7 +259,12 @@ input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:0}
 .who{grid-area:who;display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px;font-weight:600;pointer-events:none!important}.who b{font:400 clamp(23px,calc(6.4*var(--vw)),32px)/1.05 var(--disp)}
 .deck{grid-area:deck;display:grid;gap:9px;padding-top:9px}.deck .lab{display:none}.deck .btn{width:100%}
 .sumline{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:0 13px;background:var(--wax);text-align:left;font-weight:600;font-size:17px;line-height:1.15}.sumline b{text-decoration:underline;text-underline-offset:3px;font-weight:700}
-.first{font-weight:700;font-size:18px;text-align:center}.textlink{min-height:44px;font-weight:700;font-size:16px;text-decoration:underline;text-underline-offset:3px}
+.textlink{min-height:44px;font-weight:700;font-size:16px;text-decoration:underline;text-underline-offset:3px}
+/* The lesson: a thin cell above Match | Practice. 44 px to touch, 32 px to look at; quieter once it has been done. */
+.lesson{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin:-4px 0;padding:0 18px;font-weight:700;font-size:16px;line-height:1}
+.lesson::before{content:"";position:absolute;inset:6px 0;z-index:-1;background:var(--wax);clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,9px 100%,0 50%)}
+.lesson span{font-weight:500;font-size:14px}.lesson.done b{font-weight:600}.lesson.done::before{background:rgba(35,22,11,.1)}
+.lesson:hover::before{background:rgba(35,22,11,.2)}.lesson:active::before{transform:scale(.98)}
 .note2{display:none}
 .tabbed{grid-template:auto minmax(0,1fr)/minmax(0,1fr);gap:8px}.tabbed .topbar h2{font-size:32px}
 .opaque{background:var(--honey)}
@@ -390,6 +395,7 @@ textarea{border:0;border-radius:0;padding:11px 13px;background:var(--wax);color:
 .padtag .gk{box-shadow:0 0 0 2px #fff}
 .gk{display:inline-grid;place-items:center;vertical-align:middle;min-width:28px;height:28px;padding:0 7px;border-radius:14px;background:var(--ink);color:var(--honey);font:700 16px/1 var(--num);white-space:nowrap}.gk.face,.gk.dpad{padding:0;width:28px}.gk svg{width:26px;height:26px;display:block}.gk.stk{width:28px;padding:0;box-shadow:inset 0 0 0 3px var(--deep)}
 .gks{display:inline-flex;gap:3px;align-items:center;vertical-align:middle}
+.fprompt{position:absolute;left:50%;bottom:calc(112px + var(--sab));transform:translateX(-50%);padding:7px 14px;background:rgba(27,16,7,.86);color:var(--wax);font-weight:700;font-size:18px;line-height:1.3;white-space:nowrap;pointer-events:none}.touchui .fprompt{bottom:auto;top:calc(300px + var(--sat));font-size:16px}@media (orientation:landscape){.touchui .fprompt{top:calc(150px + var(--sat))}}@media (orientation:landscape) and (max-height:520px){.touchui .fprompt{top:calc(88px + var(--sat));padding:4px 12px}}.hud:has(.coach) .fprompt{display:none}.fprompt b{color:var(--honey)}.fprompt .gk{background:var(--wax);color:var(--ink)}.fprompt[hidden],.hud:is(.bare,.busy) .fprompt{display:none}
 .hud .padhints .gk{background:var(--wax);color:var(--ink)}
 .autobar button .gks,.coach button .gks{margin-left:8px}
 .padhints{position:absolute;right:calc(12px + var(--sar));bottom:calc(14px + var(--sab));display:grid;gap:5px;padding:9px 13px 9px 9px;background:rgba(27,16,7,.82);font-size:16px;line-height:1.1}.padhints div{display:grid;grid-template-columns:minmax(38px,max-content) auto;align-items:center;gap:9px}.padhints dt{text-align:center}

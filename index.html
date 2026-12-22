@@ -23,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gasoek+One&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./live/8489c690c8/src/ui/style.css">
+<link rel="stylesheet" href="./live/7c50a3b04b/src/ui/style.css">
 <style>
   :root{--vw:1vw;--vh:1vh}html,body{margin:0;background:#F7B718;color:#23160B}
   #boot{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:22px;padding:24px;background:#F7B718;z-index:50;font:600 17px/1.4 "Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;text-align:center}
@@ -51,6 +51,14 @@ function __heal(e) { if (window.__game?.ready || !/export|import|module|fetch/i.
   <p id="boot-msg">Loading the simulator</p>
 </div>
 <noscript>Scrimyard needs JavaScript to run.</noscript>
-<script type="module" src="./live/8489c690c8/src/main.js"></script>
+<script id="old">
+// Written for old browsers on purpose: without import maps nothing below would load and the page would stay on "Loading". Safari 16.4, Firefox 108, Chrome 98 and later are fine.
+(function () {
+  var S = window.HTMLScriptElement; if (S && S.supports && S.supports('importmap') && window.WebAssembly && window.structuredClone) return;
+  window.__old = true; document.getElementById('boot-bar').style.display = 'none';
+  document.getElementById('boot-msg').innerHTML = 'This browser is too old for the game. Update it, or use a current Safari (16.4 or later), Firefox, Chrome or Edge. On an older Mac, Firefox often still gets updates when Safari does not.';
+})();
+</script>
+<script type="module" src="./live/7c50a3b04b/src/main.js"></script>
 </body>
 </html>

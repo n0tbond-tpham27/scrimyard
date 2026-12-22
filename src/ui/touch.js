@@ -3,6 +3,7 @@
 import { h, icon } from './dom.js';
 import { prefs, save } from './store.js';
 import { pt, rect, view } from './view.js';
+import { buttonName } from './flower.js';
 
 const LABEL = { ready: 'Shoot', wait: 'Shoot', empty: 'Empty', wrong: 'Wrong side', far: 'Too far', angle: 'Bad angle', tipping: 'Tipping', jam: 'Jammed', over: 'Shoot' }, FIRES = ['ready', 'wait', 'over'];
 const TAP = 260, DRAG = 20, CANCEL = 15; // ms, px, px
@@ -31,11 +32,11 @@ export function buildTouch(input, me = null) {
     (e, clean) => { T.hold.shoot = false; shoot.classList.remove('down'); const quick = performance.now() - t0 < TAP, go = clean && (far ? T.aim?.r > 0 : quick); if (go) { T.shot = far ? T.aim : null; T.burst = performance.now(); } drop(); });
   shoot.addEventListener('click', e => { if (!e.detail) { T.shot = null; T.burst = performance.now(); } }); // keyboard or switch access
 
-  const spec = me?.spec, all = prefs.allButtons, fl = spec?.flower, flower = !me || fl?.extract || fl?.score ? hold('e4', 'flower', 'Flower', 'flower') : null, nectar = tap('e5', 'nectar', 'Nectar', 'nectar'), badge = h('em', { 'aria-hidden': 'true' }); nectar.append(badge);
+  const spec = me?.spec, all = prefs.allButtons, does = !me ? 'FLOWER' : buttonName(spec), flower = does ? hold('e4', 'flower', 'Flower', 'flower') : null, nectar = tap('e5', 'nectar', 'Nectar', 'nectar'), badge = h('em', { 'aria-hidden': 'true' }); nectar.append(badge);
   const drive = (x, y) => { T.lx = x; T.ly = y; }, turn = (x, y) => { T.fx = x; T.fy = y; };
   const root = h('div', { class: 'touch' + (prefs.swapSticks ? ' swap' : ''), style: { '--k': prefs.stickSize } }, zone('L', 'Move: drag here', drive), zone('R', 'Turn: drag here', turn),
     all && tap('e1', 'intake', 'Intake', 'intake'), all && tap('e3', 'aim', 'Aim', 'aim'), hold('e2', 'reverse', 'Out', 'reverse'), flower, nectar, shoot);
-  root.addEventListener('contextmenu', e => e.preventDefault()); for (const t of ['touchstart', 'touchmove']) root.addEventListener(t, e => { if (e.cancelable && !e.target.closest('.padbar')) e.preventDefault(); }, { passive: false });
+  flower?.setAttribute('aria-label', does); root.addEventListener('contextmenu', e => e.preventDefault()); for (const t of ['touchstart', 'touchmove']) root.addEventListener(t, e => { if (e.cancelable && !e.target.closest('.padbar')) e.preventDefault(); }, { passive: false });
   const q = a => root.querySelector(`[data-act=${a}]`), I = q('intake'), A = q('aim'), flag = (b, c, v) => { if (b && b.classList.contains(c) !== !!v) b.classList.toggle(c, !!v); };
 
   // ---- your own layout: every control can be dragged where your thumbs are
@@ -53,6 +54,6 @@ export function buildTouch(input, me = null) {
     if (T.burst && !FIRES.includes(why) && why !== 'empty' && !T.shot) { T.burst = 0; if (ctx.held) input.fire('refused', why); }
     flag(shoot, 'ready', why === 'ready'); flag(shoot, 'armed', FIRES.includes(why)); flag(shoot, 'burst', T.burst); const p = Math.max(0, Math.min(1, ctx.spin || 0)).toFixed(2); if (p !== shoot._p) shoot.style.setProperty('--p', shoot._p = p);
     flag(I, 'on', input.toggles.intake); flag(A, 'on', input.toggles.aim); I?.setAttribute('aria-pressed', input.toggles.intake); A?.setAttribute('aria-pressed', input.toggles.aim);
-    flag(flower, 'hot', ctx.flower); flag(nectar, 'hot', ctx.nectar); flag(nectar, 'none', !ctx.nectar); const n = String(ctx.nectarLeft ?? ''); if (badge.textContent !== n) badge.textContent = n;
+    flag(flower, 'hot', ctx.flower); if (flower && ctx.drop !== undefined) { const n = ctx.drop || does === 'Drop NECTAR' ? 'Drop NECTAR' : 'Flower', t = flower.querySelector('span'); if (t.textContent !== n) t.textContent = n; } flag(nectar, 'hot', ctx.nectar); flag(nectar, 'none', !ctx.nectar); const n = String(ctx.nectarLeft ?? ''); if (badge.textContent !== n) badge.textContent = n;
   } };
 }

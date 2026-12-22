@@ -1,0 +1,25 @@
+// Per-robot driver statistics gathered from the public sim state and events.
+export class DriverStats {
+  constructor(sim, me) { this.sim = sim; this.meIndex = me.index; this.r = sim.robots.map(robot => ({ robot, shots: 0, makes: 0, got: 0, volleys: [], last: -9, dist: 0, top: 0, fouls: 0, counted: new Map() })); }
+  get shots() { return this.r[this.meIndex].shots; } get makes() { return this.r[this.meIndex].makes; } get intakes() { return this.r[this.meIndex].got; }
+  event(e) {
+    const s = this.r[e.robot ?? -1]; if (!s) return;
+    if (e.type === 'shot') { s.shots++; if (e.t - s.last > 3) s.volleys.push(e.t); s.last = e.t; }
+    if (e.type === 'intake') s.got++;
+    if (e.type === 'foul') s.fouls++;
+  }
+  /** ~20 Hz. A make is a ball this robot launched that is now inside its own HIVE's upward CELL. */
+  sample(dt) {
+    const { sim } = this, inside = { red: new Set(sim.field.hives.red.contents()), blue: new Set(sim.field.hives.blue.contents()) };
+    for (const s of this.r) { const v = Math.hypot(s.robot.vel.x, s.robot.vel.z); if (s.robot.enabled && v > .03) s.dist += v * dt; s.top = Math.max(s.top, v); }
+    for (const b of sim.balls.list) { const s = this.r[b.launchedBy ?? -1]; if (!s || b.state !== 'free' || s.counted.get(b.id) === b.launchTime) continue; if (inside[s.robot.alliance].has(b)) { s.makes++; s.counted.set(b.id, b.launchTime); } }
+  }
+  /** One card per robot, yours first: {name, station, alliance, me, rows}. */
+  cards() {
+    return [...this.r].sort((a, b) => (b.robot.index === this.meIndex) - (a.robot.index === this.meIndex) || (b.robot.alliance === this.r[this.meIndex].robot.alliance) - (a.robot.alliance === this.r[this.meIndex].robot.alliance)).map(s => {
+      const c = s.volleys.slice(1).map((t, i) => t - s.volleys[i]), avg = c.length ? c.reduce((a, b) => a + b, 0) / c.length : 0;
+      return { name: s.robot.spec.name, station: stationName(s.robot), alliance: s.robot.alliance, me: s.robot.index === this.meIndex, acc: s.shots ? Math.min(1, s.makes / s.shots) : 0, rows: [['In the CELL', `${s.makes} of ${s.shots}`], ['Collected', String(s.got)], ['Average cycle', avg ? avg.toFixed(1) + ' s' : 'none'], ['Best cycle', c.length ? Math.min(...c).toFixed(1) + ' s' : 'none'], ['Driven', s.dist.toFixed(0) + ' m'], ['Top speed', s.top.toFixed(1) + ' m/s'], ['Fouls', String(s.fouls)]] };
+    });
+  }
+}
+export const stationName = r => `${r.alliance === 'red' ? 'Red' : 'Blue'} ${r.slot}`;

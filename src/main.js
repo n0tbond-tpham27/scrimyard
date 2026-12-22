@@ -3,6 +3,7 @@ import { h } from './ui/dom.js';
 import { mountMark, line, VOICE } from './ui/brand.js';
 import { prefs, save, isTouch, reducedMotion } from './ui/store.js';
 import { view, pt, rect, refresh, isPhone, goFull, toggleFull } from './ui/view.js';
+import { FrameClock } from './ui/clock.js';
 refresh(); // before the first frame of the loading screen
 
 const $ = id => document.getElementById(id), boot = $('boot'), msg = $('boot-msg'), ui = $('ui'), canvas = $('gl');
@@ -13,7 +14,7 @@ const parts = {}; let shown = 0;
 const progress = (k, w, v, text) => { parts[k] = [w, v]; let a = 0, b = 0; for (const [ww, vv] of Object.values(parts)) { a += ww * vv; b += ww; } shown = Math.max(shown, a / b); barFill.style.transform = `scaleX(${shown})`; boot.setAttribute('aria-valuenow', Math.round(shown * 100)); if (text) msg.textContent = text; };
 const showBoot = text => { shown = 0; for (const k in parts) delete parts[k]; boot.hidden = false; boot.style.display = ''; wake(); progress('x', 1, 0, text); };
 const hideBoot = () => { bot?.stop(); boot.hidden = true; boot.style.display = 'none'; };
-const fail = e => { console.error(e); if (globalThis.__heal?.(e)) return; /* index.html loads itself afresh once */ bot?.play('loss'); boot.hidden = false; boot.style.display = ''; msg.textContent = `Could not start: ${e.message}. Reload the page to try again; a browser with WebGL 2 is needed.`; };
+const fail = e => { console.error(e); if (globalThis.__heal?.(e)) return; /* index.html loads itself afresh once */ bot?.play('loss'); boot.hidden = false; boot.style.display = ''; msg.textContent = /webgl context/i.test(e.message) ? 'This browser gives the game no 3D graphics (WebGL). LibreWolf and some others keep it switched off: allow WebGL in the settings, then reload the page. Otherwise update the browser or try another one.' : `Could not start: ${e.message}. Reload the page to try again; a browser with WebGL 2 is needed.`; };
 
 const flags = location.hash;
 const app = {
@@ -30,8 +31,9 @@ const app = {
   /** The chosen robot changed: update whatever shows it. */
   robotChanged() { const s = this.mySpec(); if (!s) return; this.el?.setRobot?.(s); this.showRobot(s).then(() => this.layout()); this.layout(); },
   stepRobot(d) { const all = this.assets.allSpecs(), i = all.findIndex(s => s.id === prefs.robot), n = all[(i + d + all.length) % all.length]; prefs.robot = n.id; save(); if (this.el?.select) this.el.select(n.id); else this.robotChanged(); },
-  /** Play button: the lesson the first time, then whatever the settings say. */
-  launch() { if (!prefs.coached) this.coaching = true; return this.play(); },
+  /** Play button: whatever the settings say. The lesson only starts when asked for. */
+  launch() { return this.play(); },
+  lesson() { if (this.busy) return; this.coaching = true; return this.play(); },
   async toRoom() { (await import('./ui/online.js')).open(this); },
   async legal(page) { try { const { mountLegal } = await import('./ui/legal.js'); const el = h('main', { class: 'screen opaque' }); this.leave(); this.screen = 'mode'; mountLegal(el, this, page); this.mount(el); } catch (e) { console.error(e); this.notice('That page did not load. Try again in a moment.'); } },
   mySpec() { return this.assets.withVariant(this.getSpec(prefs.robot), prefs.variant[prefs.robot]); },
@@ -84,8 +86,12 @@ const app = {
   },
   adapt(ms) { // average frame time decides resolution, then shadows
     if (document.hidden) return; this.acc = (this.acc || 0) + ms; this.cnt = (this.cnt || 0) + 1; if (this.cnt < 90) return; const avg = this.acc / this.cnt; this.acc = this.cnt = 0; if (this.session) this.session.fps = Math.round(1000 / avg);
-    if (prefs.quality === 'auto' && avg > Math.max(20, 1000 / (prefs.fpsCap || 60) + 4) && this.ql < 4 && !(this.session?.simMs > 12)) this.setQuality(this.ql + 1);
+    if (prefs.quality !== 'auto' || this.held || avg <= Math.max(20, 1000 / (prefs.fpsCap || 60) + 4)) return;
+    if (this.ql < 4) { if (!(this.session?.simMs > 12)) { this.before ||= [this.ql, avg]; this.setQuality(this.ql + 1); } }
+    else if (this.before && avg > this.before[1] * .92) { this.held = true; this.setQuality(this.before[0]); } // it did not help at all: the browser itself holds the rate, as Safari does at 30 on a Mac or iPhone saving power
   },
+  /** The browser hides the clock, and with it Shift and controllers (clock.js): give slow mode a key that arrives. */
+  guarded() { this.input.guarded = true; const k = prefs.kb; if (k.slow.every(c => /^Shift/.test(c)) && !Object.values(k).some(l => l.includes('Digit1'))) k.slow = ['Digit1', ...k.slow]; },
 };
 
 async function start() {
@@ -110,9 +116,9 @@ async function start() {
   document.addEventListener('gesturestart', e => e.preventDefault()); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); app.pause(); fail(new Error('the graphics context was lost')); });
   try { (await import('./ui/progress/index.js')).install(app); } catch (e) { console.warn('progress', e); } // the game works without it
   app.go('menu'); hideBoot(); if (view.turned && prefs.turnHint && !app.testMode) { prefs.turnHint = false; save(); app.notice('Turn your phone sideways. Rather hold it upright? You, Settings, Touch.'); } if (document.querySelector('meta[name=scrimyard-server]')) import('./ui/online.js').then(m => m.boot(app)).catch(e => { console.error(e); app.notice('Online play did not load. Reload the page to try again.'); });
-  let last = performance.now();
-  const loop = now => { if (!app.stopped) requestAnimationFrame(loop); const ms = now - last; if (prefs.fpsCap && ms < 1000 / prefs.fpsCap - 2) return; last = now; try { app.frame(Math.min(.1, Math.max(0, ms / 1000))); } catch (e) { console.error(e); if ((app.errs = (app.errs || 0) + 1) > 5) { app.stopped = true; fail(e); } } if (ms < 250) app.adapt(ms); };
+  const clock = app.clock = new FrameClock(); let ms = 0;
+  const loop = now => { if (!app.stopped) requestAnimationFrame(loop); ms += clock.tick(now); if (clock.n === 60 && clock.blurred) app.guarded(); if (prefs.fpsCap && ms < 1000 / prefs.fpsCap - 2) return; try { app.frame(Math.min(.1, Math.max(0, ms / 1000))); } catch (e) { console.error(e); if ((app.errs = (app.errs || 0) + 1) > 5) { app.stopped = true; fail(e); } } if (ms < 250) app.adapt(ms); ms = 0; };
   if (!flags.includes('test-noloop')) requestAnimationFrame(loop);
 }
 window.__game = { app, get sim() { return app.session?.sim; }, setCmd(c) { if (app.session) app.session.manual = c; }, frame: dt => app.frame(dt), step(n = 1) { const s = app.session; for (let i = 0; i < n; i++) { if (s.manual) Object.assign(s.me.cmd, s.manual); s.sim.step(); for (const e of s.sim.drainEvents()) s.event(e); if (i % 12 === 11) s.stats.sample(.05); } s.snap(); s.acc = 0; }, prefs };
-start().then(() => { window.__game.ready = true; }).catch(fail);
+if (!window.__old) start().then(() => { window.__game.ready = true; }).catch(fail); // __old: index.html found the browser too old and says so

@@ -31,21 +31,30 @@ function segments(pts) { const seg = []; let L = 0;
 function pointAt(seg, s, o) { let g = seg[0]; for (const x of seg) if (s >= x.s0) g = x; const u = s - g.s0; for (let i = 0; i < 3; i++) o[i] = g.a[i] + g.d[i]*u; return o; }
 
 /** Separate storage channel for NECTAR (size-sorting robots, spec.path.nectar). Loaded by the intake, emptied through a gate: cmd.flower opens it.
- *  With n.shooter the channel ends at a second launcher (robot.shooter2) and NECTAR is launched once the main path is empty. */
+ *  With n.shooter the channel ends at a second launcher (robot.shooter2) and NECTAR is launched once the main path is empty.
+ *  n.out: the way from the gate over the front edge to where the ball drops free, so it never lands on the bumper. */
 export class NectarLane {
-  constructor(robot, n, speed) { this.robot = robot; this.n = n; Object.assign(this, segments(n.points)); this.items = []; this.speed = Math.min(1.2, speed || 1); this.open = 0; }
+  constructor(robot, n, speed) { this.robot = robot; this.n = n; this.L = segments(n.points).L; this.seg = segments(n.out ? n.points.concat(n.out) : n.points).seg; this.end = this.L + (n.out ? segments([n.points.at(-1), ...n.out]).L : 0); this.items = []; this.speed = Math.min(1.2, speed || 1); this.open = 0; }
   get full() { return this.items.length >= (this.n.capacity || 1); }
   entryFree(b) { const t = this.items.at(-1); return !this.full && (!t || t.s > 2*b.r); }
   at(s, o = [0,0,0]) { return pointAt(this.seg, s, o); }
   take(b, l) { const rb = this.robot, p = pointAt(this.seg, 0, [0,0,0]); rb.sim.balls.capture(b, rb.index); this.items.push({ ball:b, s:0, v:0.3, off:[l[0]-p[0], l[1]-p[1], l[2]-p[2]], roll:0, local:l.slice(), lane:this }); rb.syncHeld(); rb.sim.emit('intake', { robot:rb.index, alliance:rb.alliance, kind:b.kind, ball:b.id }); }
+  /** Room for the ball at s, outside the robot? A wall, a FLOWER, a robot or another ball in front stops it on its way over the edge. */
+  clear(b, s) { const rb = this.robot, w = rb.toWorld(this.at(s)), S = rb.sim.RAPIER; return !rb.sim.world.intersectionWithShape({ x:w[0], y:w[1], z:w[2] }, { x:0, y:0, z:0, w:1 }, new S.Ball(b.r - 0.008), S.QueryFilterFlags?.EXCLUDE_SENSORS, (4 << 16) | 7, undefined, rb.body); }
   step(dt, power, gate) {
-    this.open = clamp(this.open + (gate ? dt : -dt)*5, 0, 1); let lim = this.open > 0.8 ? Infinity : this.L; const rb = this.robot;
+    const past = this.items.some(x => x.s > this.L + 0.002); this.open = clamp(this.open + (gate || past ? dt : -dt)*5, 0, 1); let lim = (gate || !this.n.out) && this.open > 0.8 ? Infinity : this.L; const rb = this.robot; // a ball already on the lowered flap keeps it down
     for (const x of this.items) {
+      if (x.s > this.L + 0.002) { let g = this.seg[0]; for (const q of this.seg) if (x.s >= q.s0) g = q; x.v = Math.max(0.3, x.v - ROLL*9.81*g.d[1]*dt); const s = Math.min(this.end, x.s + x.v*dt); if (this.clear(x.ball, s)) x.s = s; else x.v = 0; lim = x.s - 2*x.ball.r; const f = Math.exp(-dt*18); for (let i = 0; i < 3; i++) x.off[i] *= f; continue; } // rolls down over the edge by itself
       const v = this.open > 0.8 ? Math.max(0.5, power*this.speed) : power*this.speed; x.v += clamp(v - x.v, -GRIP*dt, GRIP*dt); x.s = Math.min(lim, Math.max(x.s, 0) + Math.max(0, x.v)*dt); if (x.s === lim) x.v = 0; lim = x.s - 2*x.ball.r;
       const f = Math.exp(-dt*18); for (let i = 0; i < 3; i++) x.off[i] *= f;
     }
-    if (this.items.length && this.items[0].s >= this.L + 0.002) {
+    if (this.items.length && this.items[0].s >= this.end + (this.n.out ? -1e-6 : 0.002)) {
       const s2 = rb.shooter2; if (s2 && !rb.active.flower) { s2.shootBall(this.items.shift().ball); rb.syncHeld(); return; }
+      if (this.n.out) { // clear of the robot: it drops there, unless something stands in the way. Then it waits on the flap until the robot backs off
+        const x = this.items[0], b = x.ball, w = rb.toWorld(this.at(this.end)); if (!this.clear(b, this.end)) { x.v = 0; return; }
+        this.items.shift(); const v0 = rb.velAt(w), u = rot(rb.R, this.seg.at(-1).d.map(q => q*x.v)); rb.sim.balls.release(b, { pos:{ x:w[0], y:w[1], z:w[2] }, vel:{ x:v0[0]+u[0], y:v0[1]+u[1], z:v0[2]+u[2] }, angvel:{ x:0, y:0, z:0 }, launched:false });
+        rb.path.eject.set(b, rb.sim.time + 1); rb.syncHeld(); rb.sim.emit('eject', { robot:rb.index, alliance:rb.alliance, kind:b.kind, ball:b.id }); return;
+      }
       const b = this.items.shift().ball, R = rb.R, d = this.seg.at(-1).d, w = rb.toWorld(this.n.exit || this.n.points.at(-1)), v0 = rb.velAt(w), u = rot(R, [d[0]*0.9, 0, d[2]*0.9]);
       rb.sim.balls.release(b, { pos:{ x:w[0], y:Math.max(w[1], b.r+0.002), z:w[2] }, vel:{ x:v0[0]+u[0], y:v0[1], z:v0[2]+u[2] }, angvel:{ x:0, y:0, z:0 }, launched:false }); rb.passThrough(b, 0.35); rb.path.eject.set(b, rb.sim.time + 1); rb.syncHeld();
       rb.sim.emit('eject', { robot:rb.index, alliance:rb.alliance, kind:b.kind, ball:b.id });
@@ -119,7 +128,7 @@ export class BallPath {
   clear() { this.items.length = 0; this.gripped.clear(); this.rub.clear(); this.stuck = null; this.jam = 0; this.jamRev = 0; if (this.lane) this.lane.items.length = 0; }
   /** balls on board plus those the running intake holds (the CONTROL limit is 4, G407) */
   get count() { let n = this.items.length + (this.lane ? this.lane.items.length : 0); for (const t of this.gripped.values()) if (t > HELD) n++; return n; }
-  get full() { return this.items.length + (this.lane ? this.lane.items.length : 0) >= this.p.capacity; }
+  get full() { return this.items.length + (this.lane?.n.shooter ? this.lane.items.length : 0) >= this.p.capacity; } // a separate NECTAR channel has room of its own; more than 4 on board is a rules matter (G407), not a mechanical one. A second launch channel shares the tray
   entryFree(ball) { const t = this.items[this.items.length-1]; return !this.full && this.jam <= 0 && (!t || t.s >= this.gap(t.ball, ball, 0)); }
 
   /** power: roller command; feed: 0 hold at gate, 1 feed the wheel; advance: run the belt until the front ball is at the gate; returns balls that reached the wheel */
@@ -157,7 +166,7 @@ export class BallPath {
       const { b, l } = m; b.lastTouched = rb.index;
       const wp = [b.pos.x, b.pos.y, b.pos.z], vp = rb.velAt(wp), bv = b.body.linvel();
       const rel = rotT(R, [bv.x - vp[0], bv.y - vp[1], bv.z - vp[2]]);
-      const lane = this.lane && isNectar(b) ? this.lane : null, okKind = !!lane || this.accept(b), free = lane ? lane.entryFree(b) && this.items.length + lane.items.length < 4 : okKind && this.entryFree(b), { n, pen, inside } = m.k;
+      const lane = this.lane && isNectar(b) ? this.lane : null, okKind = !!lane || this.accept(b), turn = lane && mouth.some(o => o !== m && isNectar(o.b) && o.b.state === 'free' && this.inFront(o.l, l, P0)), free = lane ? !turn && lane.entryFree(b) && (!lane.n.shooter || !this.full) : okKind && this.entryFree(b), { n, pen, inside } = m.k;
       // a ball the roller has hold of: it goes where the robot goes, although it is not on board (robot full, or NECTAR that does not fit)
       if (inward && !free && (okKind ? pen > -0.002 || inside : this.touches(l, b.r))) { if (Math.hypot(rel[0], rel[2]) < 0.3) grip.set(b, (grip.get(b) || 0) + dt); } else grip.delete(b);
       if (shut !== 'open' && (l[0] - rb.gateX)*this.sx > 0) { if (shut === 'closing') this.wall(b, l, rel); this.rub.delete(b); continue; } // roller at rest: the gate holds it, no pull and no grip
@@ -177,6 +186,7 @@ export class BallPath {
       if (Math.abs(vr) > 0.05 && (inside || pen > 0)) {
         const drive = (d, sp, most) => { const dv = d.map((x, i) => x === null ? 0 : x*sp - rel[i]), v = Math.hypot(...dv), k = v > most ? most/v : 1, J = rot(R, dv.map(x => x*k*b.m)); b.body.applyImpulse({ x:J[0], y:J[1], z:J[2] }, true); }, most = MU_ROLLER*SQUEEZE*dt/b.m;
         if (vr < 0) { if (inside) drive([this.out[0], 0.05, this.out[2]], -vr*0.85, most); }
+        else if (turn) drive([null, null, Math.sign(l[2] - P0[2]) || 1], 0.4, 2*most);        // out of the way of the other one
         else if (!free) { if (inside) drive([0, 0, 0], 0, most); }                            // no room behind it: the ball is scrubbed in place
         else if (inside) drive(dist > 1e-4 ? to.map(x => x/dist) : [0, 0, 0], vr*0.6, most);  // past the roller: ramp, side plates and the next roller bring it to the path
         else if (side) drive([null, null, Math.sign(side)], vr*0.35, most*0.4);               // under the roller but beside the channel: the funnel leads it in (estimate)
@@ -254,6 +264,8 @@ export class BallPath {
     if (s === 'shut' && mouth.some(m => { const g = (m.l[0] - rb.gateX)*this.sx - m.b.r; return g > -0.02 && g < 0.004; })) { const w = rb.body.angvel(), v = rb.body.linvel(), k = 0.72; rb.body.setAngvel({ x:w.x*k, y:w.y, z:w.z*k }, true); if (v.y > 0) rb.body.setLinvel({ x:v.x, y:v.y*k, z:v.z }, true); }
     return s;
   }
+  /** Two NECTAR side by side do not fit the throat: the one closer to it goes first (the sorter arms shake them out of step), the other waits. */
+  inFront(o, l, P) { const d = Math.hypot(l[0]-P[0], l[2]-P[2]) - Math.hypot(o[0]-P[0], o[2]-P[2]); return Math.hypot(o[0]-l[0], o[2]-l[2]) < 0.1 && Math.abs(l[2] - P[2]) < 0.07 && (d > 0.002 || d > -0.002 && o[2] < l[2]); }
   wall(b, l, rel) { const gap = (l[0] - this.robot.gateX)*this.sx - b.r, v = rel[0]*this.sx, want = gap < 0 ? Math.min(0.6, -gap*30) : 0; if (gap < 0.004 && v < want) { const J = rot(this.robot.R, [(want - v)*b.m*this.sx, 0, 0]); b.body.applyImpulse({ x:J[0], y:J[1], z:J[2] }, true); } }
   /** A ball that cannot go under the roller stops where it meets it (4 mm of rubber give), like at a wall across the mouth; the turning surface keeps hold of it there. */
   stop(b, l, rel, vr, dt) {

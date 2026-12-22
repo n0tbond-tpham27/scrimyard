@@ -216,7 +216,7 @@ export class Robot {
     for (const fl of this.sim.field.flowers) {
       const d = Math.min(...tips.map(t => Math.hypot(fl.pos.x - t[0], fl.pos.z - t[2]))); if (d > reach) continue;
       const b = fl.bottomBall ? fl.bottomBall() : null; if (!b || b.kind !== 'pollen') continue;
-      if (f.cycleS) { if (this.hooked !== b) { this.hooked = b; this.hookT = 0; } if ((this.hookT += dt) < f.cycleS - 0.2) { b.lastTouched = this.index; this.flowerBusy = true; continue; } } // slow mechanisms: time to get hold of each ball before it comes
+      if (this.hooked !== b) { this.hooked = b; this.hookT = 0; } if ((this.hookT += dt) < (f.cycleS || 0.5) - 0.2) { b.lastTouched = this.index; this.flowerBusy = true; continue; } // time to get hold of each ball before it comes; one after another, so that they do not crowd at the roller (0.5 s, estimate)
       const w = this.toWorld(this.path.pts[0]); let dx = w[0]-b.pos.x, dz = w[2]-b.pos.z; if (side) { dx = this.R[0] + 0.5*fl.normal.x; dz = this.R[6] + 0.5*fl.normal.z; } // side wheel rolls it out along the robot
       const n = Math.hypot(dx, dz) || 1, v = b.body.linvel(), F = 3.5*dt; // N, estimate: compliant wheel on the ball
       const jx = clamp((dx/n*0.9 - v.x)*b.m, -F, F), jz = clamp((dz/n*0.9 - v.z)*b.m, -F, F), jy = b.pos.y < b.r + 0.014 ? clamp((0.35 - v.y)*b.m, 0, F) : 0; // lift over the 1 cm ring

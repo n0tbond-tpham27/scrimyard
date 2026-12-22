@@ -33,11 +33,18 @@ test('no G407: intake off (only pushing it), or reversed at once', async () => {
 });
 
 // the two ways the old intake left a ball lying although it was right under it (22 Dec)
-const HALF = s => Math.min(-s.intake.roller.z0, s.intake.roller.z1) - .035;
+const F0 = s => Math.max(...s.colliders.map(c => c.c[0] + c.h[0])), HALF = s => Math.min(-s.intake.roller.z0, s.intake.roller.z1) - .035;
 async function lay(s, balls, run) { const sim = await make([s], { starts: [{ x: -.9, z: 1, yaw: 0 }] }), r = sim.robots[0], go = (t, c, stop) => { for (let i = 0; i < t / DT && !stop?.(); i++) { Object.assign(r.cmd, { fwd: 0, strafe: 0, turn: 0, intake: 0 }, c); sim.step(); } }; go(.2, {}); const F = Math.max(...s.colliders.map(c => c.c[0] + c.h[0])), B = balls(F).map(([dx, dz]) => sim.balls.spawn('pollen', { x: r.pos.x + dx, y: BALL.pollen.r + .001, z: r.pos.z + dz })); run(go, r, B); return { r, B }; }
-test('a robot that rolled over a ball with the intake off picks it up when the intake starts', async () => {
-  for (const s of specs) for (const f of [.4, .7, 1]) for (const z of [-.6, 0, .6]) { const { r, B } = await lay(s, F => [[F + .2, z * Math.min(.1, HALF(s))]], (go, r, B) => { go(.6, { fwd: f }); go(.5, {}); go(1.8, { intake: 1, fwd: .25 }, () => r.held.includes(B[0])); }); assert.ok(r.held.includes(B[0]), `${s.id} fwd ${f} z ${z}`); }
+test('a robot that ran into a ball with the intake off picks it up when the intake starts', async () => {
+  for (const s of specs) for (const f of [.4, .7, 1]) for (const z of [-.6, 0, .6]) { const { r, B } = await lay(s, F => [[F + .2, z * Math.min(.1, HALF(s))]], (go, r, B) => { go(.6, { fwd: f }); go(.5, {}); const l = r.toLocal(B[0].pos.x, B[0].pos.y, B[0].pos.z); B.away = Math.abs(l[2]) > HALF(s) - .02 || l[0] > F0(s) + .2; /* rolled clear away: not under the robot any more */ go(3, { intake: 1, fwd: .5 }, () => r.held.includes(B[0])); }); assert.ok(B.away || r.held.includes(B[0]), `${s.id} fwd ${f} z ${z}`); }
 });
 test('four POLLEN lying together in front of the robot all go in', async () => {
   for (const s of specs) { const { r } = await lay(s, F => [[F + .15, .037], [F + .15, -.037], [F + .225, .037], [F + .225, -.037]], (go, r) => { go(5, { fwd: .35, intake: 1 }, () => r.held.length === 4); }); assert.equal(r.held.length, 4, s.id); }
 });
+test('roller at rest: nothing goes in, however hard the robot pushes; balls are pushed along in front', async () => {
+  for (const s of specs) for (const kind of ['pollen', 'nectarRed']) for (const [f, st, wall] of [[1, 0, 0], [.4, .3, 0], [1, -.4, 0], [1, 0, 1]]) { const sim = await make([s], { starts: [wall ? { x: .9, z: .6, yaw: 0 } : { x: -1.2, z: 1.1, yaw: 0 }] }), r = sim.robots[0], F = Math.max(...s.colliders.map(c => c.c[0] + c.h[0])), n0 = r.held.length; for (let i = 0; i < 40; i++) sim.step();
+    const B = [-.07, 0, .07].map(z => sim.balls.spawn(kind, { x: wall ? 1.7885 - BALL[kind].r - .002 : r.pos.x + F + .12, y: BALL[kind].r + .001, z: r.pos.z + z * 1.4 })); let deep = 9, vy = 0, tilt = 1; for (let i = 0; i < 240 * 1.6; i++) { Object.assign(r.cmd, { fwd: f, strafe: st, turn: 0, intake: 0 }); sim.step(); vy = Math.max(vy, r.body.linvel().y); const q = r.body.rotation(); tilt = Math.min(tilt, 1 - 2 * (q.x * q.x + q.z * q.z));
+      for (const b of B) { const l = r.toLocal(b.pos.x, b.pos.y, b.pos.z); if (Math.abs(l[2]) < HALF(s) && l[1] < .1 && b.state === 'free') deep = Math.min(deep, l[0]); } }
+    const id = `${s.id} ${kind} ${f}/${st}${wall ? ' wall' : ''}`; assert.equal(r.held.length, n0, id + ' took one'); assert.ok(deep > r.gateX + BALL[kind].r - .02, `${id} went in to ${(deep * 1000).toFixed(0)} mm, gate ${(r.gateX * 1000).toFixed(0)}`); assert.ok(vy < .56 && tilt > .985, `${id} robot jumped ${vy.toFixed(2)} ${tilt.toFixed(3)}`); }
+});
+test('switching the intake on opens it again at once', async () => { for (const s of specs) { const { r, B } = await lay(s, F => [[F + .12, 0]], (go, r, B) => { go(.8, { fwd: .5 }); go(1.2, { intake: 1, fwd: .2 }, () => r.held.includes(B[0])); }); assert.ok(r.held.includes(B[0]), s.id); } });

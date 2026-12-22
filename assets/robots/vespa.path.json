@@ -446,7 +446,34 @@
      0
     ]
    ],
-   "capacity": 3
+   "capacity": 3,
+   "out": [
+    [
+     0.2,
+     0.235,
+     0
+    ],
+    [
+     0.24,
+     0.177,
+     0
+    ],
+    [
+     0.29,
+     0.146,
+     0
+    ],
+    [
+     0.335,
+     0.14,
+     0
+    ],
+    [
+     0.385,
+     0.113,
+     0
+    ]
+   ]
   }
  },
  "shooter": {
@@ -467,14 +494,16 @@
   "spin": "back"
  },
  "flower": {
-  "extract": false,
+  "extract": true,
   "tip": [
    0.305,
    0.04,
    0
   ],
   "reach": 0.06,
-  "how": "Not counted as an ability: possible in CAD, marginal and undocumented. Servo flap (the nectar_gate part) swings forward over the intake. At 78-81 deg, with the bumper about 12 mm short of the FLOWER, its hooked edge fits through the retrieval opening and over the bottom POLLEN, ending about 20 mm behind the ball centre; backing off drags the ball over the 9 mm ring, then lift the flap and drive in. Marginal: it needs some friction between flap and ball, the window is about 4 deg, and the team does not document this use."
+  "how": "Match loader: the servo flap that also holds back the NECTAR swings forward over the bumper (79 deg). With the bumper close to the FLOWER its hooked edge goes through the retrieval opening and over the bottom POLLEN, pulls it across the 9 mm ring and the running intake takes it, about one ball per second. The way through is free in the CAD, but tight: about 4 deg of flap angle and some friction between flap and ball. The team does not write about this use; an FTC team that built its own robot from this CAD uses the arm as a match loader. NECTAR on board rolls out as soon as the flap goes down. POLLEN only.",
+  "node": "nectar_gate",
+  "cycleS": 1.0
  },
  "prov": {
   "intake.mouth": "cad: 304 mm roller axle at 93 mm height, outermost vane 140.5 mm from centre; box depth widened to the hand-over to feed roller 1",
@@ -499,7 +528,10 @@
   "shooter.wrapDeg": "cad: per wheel, 17 mm of travel",
   "shooter.spin": "estimate: light backspin from rubbing up the deflector",
   "shooter.feedInterval": "published launch speed 0.2 s/set, read as 4 POLLEN",
-  "flower.extract": "estimate: a free pose exists in CAD against the field geometry and a force sketch needs flap friction above about 0.14; not documented by the team, so left off; set true to try it (about 1 s per ball would be realistic)"
+  "flower.extract": "estimate: possible in CAD (a free pose exists against the field geometry; a force sketch needs flap friction above about 0.14) and used as a match loader by an FTC team whose robot comes from this CAD; not documented by the team itself",
+  "flower.cycleS": "estimate: hook over the ball, pull it across the ring, next one drops",
+  "path.nectar.out": "cad: over the bumper tube and the lowered flap, 91 mm ball; rolling speed estimate",
+  "nodes.nectar_gate.max": "cad: 78 to 81 deg is the free pose at a FLOWER"
  },
  "notes": [
   "Ball path has two bare motors: the intake motor turns intake roller, sorter wheel and feed rollers 1-2; the path motor turns the lift and pre-shooter rollers.",
