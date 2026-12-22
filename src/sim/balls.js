@@ -116,15 +116,16 @@ export class Balls {
    * through a 25 g body (it lets both sink in by tens of mm), so the shell's stiffness acts on the robot directly.
    */
   _squeeze(b, dt) {
-    const W = this.sim.world, S = this._solids; let robots = null, solids = null;
-    W.contactPairsWith(b.collider, c => {
-      const g = c.collisionGroups() >>> 16; if (!(g & 5) || g & 4 && g & b._ignore) return; // 1 = static, 4 = robot; not one that the ball is passing through
-      const q = c.projectPoint(b.pos, false); if (!q) return;
-      let x = q.point.x - b.pos.x, y = q.point.y - b.pos.y, z = q.point.z - b.pos.z; const d = Math.hypot(x, y, z); if (d < 1e-6) return;
-      const depth = q.isInside ? b.r + d : b.r - d; if (depth < 0.0005) return;
+    const W = this.sim.world, S = this._solids, seen = this._seen ||= []; let robots = null, solids = null, some = 0; seen.length = 0;
+    W.contactPairsWith(b.collider, c => { const g = c.collisionGroups() >>> 16; if (!(g & 5) || g & 4 && g & b._ignore) return; seen.push(c, g); some |= g & 4 ? 1 : 2; }); // 1 = static, 4 = robot; not one that the ball is passing through
+    if (some !== 3) return;                                      // needs a robot on one side and something solid on the other
+    for (let i = 0; i < seen.length; i += 2) {
+      const c = seen[i], g = seen[i + 1], q = c.projectPoint(b.pos, false); if (!q) continue;
+      let x = q.point.x - b.pos.x, y = q.point.y - b.pos.y, z = q.point.z - b.pos.z; const d = Math.hypot(x, y, z); if (d < 1e-6) continue;
+      const depth = q.isInside ? b.r + d : b.r - d; if (depth < 0.0005) continue;
       const k = (q.isInside ? -1 : 1) / d, o = { c, depth, x: x * k, y: y * k, z: z * k };
       if (g & 4) (robots ||= []).push(o); else (solids ||= []).push(o);
-    });
+    }
     if (!robots || !solids) return;
     for (const r of robots) {
       let deep = 0; for (const s of solids) if (r.x * s.x + r.y * s.y + r.z * s.z < -0.4) deep = Math.max(deep, s.depth);

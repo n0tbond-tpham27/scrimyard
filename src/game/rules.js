@@ -170,7 +170,7 @@ export class Rules {
     return n;
   }
   watchContacts(h) {
-    const { robots } = this.sim, polys = robots.map(parts);
+    const { robots } = this.sim, polys = [], poly = i => polys[i] ||= parts(robots[i]); // most of the time nobody is near anybody
     for (const r of robots) {
       const c = r.cmd || {}, wants = r.enabled && Math.hypot(c.fwd || 0, c.strafe || 0) > 0.15;
       this.trying.set(r, wants ? 0.4 : Math.max(0, (this.trying.get(r) || 0) - h));
@@ -179,13 +179,13 @@ export class Rules {
     for (let i = 0; i < robots.length; i++) for (let j = i + 1; j < robots.length; j++) {
       const A = robots[i], B = robots[j]; if (A.alliance === B.alliance) continue;
       const near = dist2(A.pos.x, A.pos.z, B.pos.x, B.pos.z) < extents(A.spec).radius + extents(B.spec).radius + 0.7;
-      const g = near ? partsGap(polys[i], polys[j]) : { d: 9 }, touch = g.d < TOUCH, key = i + '-' + j;
+      const g = near ? partsGap(poly(i), poly(j)) : { d: 9 }, touch = g.d < TOUCH, key = i + '-' + j;
       if (touch) {
         this.lastHit.set(A, { by: B, t: this.sim.time }); this.lastHit.set(B, { by: A, t: this.sim.time });
         if (!this.contactPrev.get(key)) this.impact(A, B);
-        if (this.match.phase === 'auto') this.autoContact(A, B, polys[i].flat(), polys[j].flat());
+        if (this.match.phase === 'auto') this.autoContact(A, B, poly(i).flat(), poly(j).flat());
         const n = contactNormal(g.A, g.B);
-        for (const [p, q, push, P] of [[A, B, n, polys[j]], [B, A, [-n[0], -n[1]], polys[i]]]) {
+        for (const [p, q, push, P] of [[A, B, n, poly(j)], [B, A, [-n[0], -n[1]], poly(i)]]) {
           // q cannot get away: it is slow, wants to move, and something on its far side holds it against the push.
           if (speed(q) > 0.25 || !this.trying.get(q)) continue;
           if (this.supports(q, P, p).some(s => s[0] * push[0] + s[1] * push[1] < -0.5)) pinnedBy.push([p, q]);

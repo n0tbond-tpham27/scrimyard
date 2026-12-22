@@ -23,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gasoek+One&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./live/9e911866dc/src/ui/style.css">
+<link rel="stylesheet" href="./live/18f979b725/src/ui/style.css">
 <style>
   :root{--vw:1vw;--vh:1vh}html,body{margin:0;background:#F7B718;color:#23160B}
   #boot{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:22px;padding:24px;background:#F7B718;z-index:50;font:600 17px/1.4 "Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;text-align:center}
@@ -38,8 +38,112 @@ addEventListener('error', e => e.message && __heal(e)); addEventListener('unhand
 function __heal(e) { if (window.__game?.ready || !/export|import|module|fetch/i.test(e?.message || '')) return false; try { if (sessionStorage.healed) return false; sessionStorage.healed = 1; } catch { return false; } fetch(location.pathname, { cache: 'reload' }).catch(() => {}).then(() => location.reload()); return true; }
 </script>
 <script type="importmap">
-{"imports":{"three":"./vendor/three.module.js?v=6396ccd6","three/addons/":"./vendor/addons/","rapier":"./vendor/rapier.mjs?v=4175819e"}}
+{"imports":{"three":"./live/lib-4c8020f9/three.module.js","three/addons/":"./live/lib-4c8020f9/addons/","rapier":"./live/lib-4c8020f9/rapier.mjs"}}
 </script>
+<!-- early -->
+<link rel="modulepreload" href="./live/lib-4c8020f9/three.module.js">
+<link rel="modulepreload" href="./live/lib-4c8020f9/rapier.mjs">
+<link rel="modulepreload" href="./live/18f979b725/src/main.js">
+<link rel="modulepreload" href="./live/18f979b725/src/render/assets.js">
+<link rel="modulepreload" href="./live/18f979b725/src/render/garageStage.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/screens.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/input.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/audio.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/home.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/pad/index.js">
+<link rel="modulepreload" href="./live/18f979b725/src/game/autos.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/play.js">
+<link rel="modulepreload" href="./live/18f979b725/src/sim/placeholderSpec.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/progress/index.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/dom.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/brand.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/store.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/view.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/clock.js">
+<link rel="modulepreload" href="./live/lib-4c8020f9/addons/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="./live/lib-4c8020f9/addons/libs/meshopt_decoder.module.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/contact.js">
+<link rel="modulepreload" href="./live/18f979b725/src/render/robotView.js">
+<link rel="modulepreload" href="./live/18f979b725/src/render/arena.js">
+<link rel="modulepreload" href="./live/18f979b725/src/render/paint.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/teams.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/soon.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/stats.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/saved.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/pad/panel.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/specs.js">
+<link rel="modulepreload" href="./live/18f979b725/src/shared/constants.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/pad/pads.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/pad/feel.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/pad/layouts.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/sound/cues.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/sound/robot.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/startMap.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/modules.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/pad/nav.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/pad/glyph.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/pad/setup.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/flower.js">
+<link rel="modulepreload" href="./live/18f979b725/src/game/pilot.js">
+<link rel="modulepreload" href="./live/18f979b725/src/game/geom.js">
+<link rel="modulepreload" href="./live/18f979b725/src/game/scoring.js">
+<link rel="modulepreload" href="./live/18f979b725/src/sim/engine.js">
+<link rel="modulepreload" href="./live/18f979b725/src/sim/aim.js">
+<link rel="modulepreload" href="./live/18f979b725/src/render/fieldView.js">
+<link rel="modulepreload" href="./live/18f979b725/src/render/cameras.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/hud.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/touch.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/coach.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/startSpots.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/progress/run.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/progress/kit.js">
+<link rel="modulepreload" href="./live/18f979b725/src/progress/index.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/progress/results.js">
+<link rel="modulepreload" href="./live/18f979b725/src/modes/records.js">
+<link rel="modulepreload" href="./live/18f979b725/src/modes/drills.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/progress/today.js">
+<link rel="modulepreload" href="./live/18f979b725/src/shared/merge3.js">
+<link rel="modulepreload" href="./live/lib-4c8020f9/addons/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="./live/18f979b725/src/render/bake.js">
+<link rel="modulepreload" href="./live/18f979b725/src/modes/summary.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/pad/diagram.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/pad/db.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/pad/pop.js">
+<link rel="modulepreload" href="./live/18f979b725/src/game/nav.js">
+<link rel="modulepreload" href="./live/18f979b725/src/sim/balls.js">
+<link rel="modulepreload" href="./live/18f979b725/src/sim/field.js">
+<link rel="modulepreload" href="./live/18f979b725/src/sim/robot.js">
+<link rel="modulepreload" href="./live/18f979b725/src/game/match.js">
+<link rel="modulepreload" href="./live/18f979b725/src/sim/robot/mathx.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/progress/effects.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/progress/replayer.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/modes/common.js">
+<link rel="modulepreload" href="./live/18f979b725/src/progress/store.js">
+<link rel="modulepreload" href="./live/18f979b725/src/progress/skills.js">
+<link rel="modulepreload" href="./live/18f979b725/src/progress/feats.js">
+<link rel="modulepreload" href="./live/18f979b725/src/progress/mastery.js">
+<link rel="modulepreload" href="./live/18f979b725/src/progress/nudge.js">
+<link rel="modulepreload" href="./live/18f979b725/src/progress/looks.js">
+<link rel="modulepreload" href="./live/18f979b725/src/progress/observer.js">
+<link rel="modulepreload" href="./live/18f979b725/src/modes/event.js">
+<link rel="modulepreload" href="./live/18f979b725/src/game/bots.js">
+<link rel="modulepreload" href="./live/18f979b725/src/ui/progress/drillRun.js">
+<link rel="modulepreload" href="./live/18f979b725/src/sim/robot/drivetrain.js">
+<link rel="modulepreload" href="./live/18f979b725/src/sim/robot/motor.js">
+<link rel="modulepreload" href="./live/18f979b725/src/sim/robot/intake.js">
+<link rel="modulepreload" href="./live/18f979b725/src/sim/robot/shooter.js">
+<link rel="modulepreload" href="./live/18f979b725/src/sim/robot/spec.js">
+<link rel="modulepreload" href="./live/18f979b725/src/game/rules.js">
+<link rel="modulepreload" href="./live/18f979b725/src/game/human.js">
+<link rel="modulepreload" href="./live/18f979b725/src/progress/replay.js">
+<link rel="modulepreload" href="./live/18f979b725/src/modes/rng.js">
+<link rel="modulepreload" href="./live/18f979b725/src/modes/model.js">
+<link rel="modulepreload" href="./live/18f979b725/src/modes/calibration.js">
+<link rel="preload" as="fetch" crossorigin href="./live/lib-4c8020f9/rapier-ff7c98c9.wasm">
+<link rel="preload" as="fetch" crossorigin href="./live/models/field.fa53c7ee.json">
+<link rel="preload" as="fetch" crossorigin href="./live/18f979b725/robots/index.json">
+<link rel="preload" as="fetch" crossorigin href="./live/models/field.95eff62b.glb" fetchpriority="low">
+<!-- /early -->
 </head>
 <body>
 <canvas id="gl" aria-label="3D view"></canvas>
@@ -59,7 +163,7 @@ function __heal(e) { if (window.__game?.ready || !/export|import|module|fetch/i.
   document.getElementById('boot-msg').innerHTML = 'This browser is too old for the game. Update it, or use a current Safari (16.4 or later), Firefox, Chrome or Edge. On an older Mac, Firefox often still gets updates when Safari does not.';
 })();
 </script>
-<script id="robots">window.__robots = "live/9e911866dc/robots/";</script>
-<script type="module" src="./live/9e911866dc/src/main.js"></script>
+<script id="robots">window.__robots = "live/18f979b725/robots/"; window.__files = {"assets/field/field.glb": "live/models/field.95eff62b.glb", "assets/field/field.json": "live/models/field.fa53c7ee.json"};</script>
+<script type="module" src="./live/18f979b725/src/main.js"></script>
 </body>
 </html>

@@ -40,14 +40,13 @@ export function extents(spec) {
 }
 /** Four plan-view corners of the robot footprint, optionally at another pose. */
 export function footprint(robot, x = robot.pos.x, z = robot.pos.z, yaw = robot.yaw, grow = 0) {
-  const e = extents(robot.spec), f = forward(yaw), r = right(yaw);
-  return [[e.x1 + grow, e.z0 - grow], [e.x1 + grow, e.z1 + grow], [e.x0 - grow, e.z1 + grow], [e.x0 - grow, e.z0 - grow]]
-    .map(([a, b]) => ({ x: x + a * f.x + b * r.x, z: z + a * f.z + b * r.z }));
+  const e = extents(robot.spec), c = Math.cos(yaw), s = Math.sin(yaw), at = (a, b) => ({ x: x + a * c + b * s, z: z + a * -s + b * c }), x1 = e.x1 + grow, x0 = e.x0 - grow, z1 = e.z1 + grow, z0 = e.z0 - grow;
+  return [at(x1, z0), at(x1, z1), at(x0, z1), at(x0, z0)];
 }
 export const rectPoly = r => [{ x: r.minX, z: r.minZ }, { x: r.maxX, z: r.minZ }, { x: r.maxX, z: r.maxZ }, { x: r.minX, z: r.maxZ }];
 
 function separated(A, B) {
-  for (const P of [A, B]) for (let i = 0; i < P.length; i++) {
+  for (let k = 0; k < 2; k++) for (let P = k ? B : A, i = 0; i < P.length; i++) {
     const a = P[i], b = P[(i + 1) % P.length], nx = b.z - a.z, nz = a.x - b.x;
     let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
     for (const p of A) { const d = p.x * nx + p.z * nz; if (d < a0) a0 = d; if (d > a1) a1 = d; }
@@ -62,16 +61,18 @@ export function closestOnSeg(p, a, b) {
   const t = L ? clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / L, 0, 1) : 0;
   return { x: a.x + t * dx, z: a.z + t * dz };
 }
-/** Closest approach of two convex polygons: {d, p (on A), q (on B)}; d = 0 when they overlap. */
+/** Closest approach of two convex polygons: {d, p (on A), q (on B)}; d = 0 when they overlap. Hot: called for every pair of robot parts, so nothing is allocated on the way. */
+const G = { d: 0, far: 0, p: null, x: 0, z: 0, flip: false };
+function scan(P, Q, flip) {
+  for (const p of P) for (let i = 0, n = Q.length; i < n; i++) {
+    const a = Q[i], b = Q[(i + 1) % n], dx = b.x - a.x, dz = b.z - a.z, L = dx * dx + dz * dz, t = L ? clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / L, 0, 1) : 0; // closestOnSeg(p, a, b)
+    const x = a.x + t * dx, z = a.z + t * dz, u = p.x - x, w = p.z - z; if (u * u + w * w > G.far) continue; const d = Math.hypot(u, w);
+    if (d < G.d) { G.d = d; G.far = d * d * (1 + 1e-9); G.p = p; G.x = x; G.z = z; G.flip = flip; }
+  }
+}
 export function polyGap(A, B) {
-  let best = { d: Infinity, p: A[0], q: B[0] };
-  const scan = (P, Q, flip) => {
-    for (const p of P) for (let i = 0; i < Q.length; i++) {
-      const c = closestOnSeg(p, Q[i], Q[(i + 1) % Q.length]), d = Math.hypot(p.x - c.x, p.z - c.z);
-      if (d < best.d) best = flip ? { d, p: c, q: p } : { d, p, q: c };
-    }
-  };
-  scan(A, B, false); scan(B, A, true);
+  G.d = G.far = Infinity; G.p = null; scan(A, B, false); scan(B, A, true);
+  const c = { x: G.x, z: G.z }, best = !G.p ? { d: Infinity, p: A[0], q: B[0] } : G.flip ? { d: G.d, p: c, q: G.p } : { d: G.d, p: G.p, q: c };
   if (overlaps(A, B)) best.d = 0;
   return best;
 }
@@ -99,13 +100,14 @@ export function parts(robot) {
     try { Object.defineProperty(sp, '__parts', { value: L, enumerable: false }); } catch { /* frozen spec */ }
   }
   const f = forward(robot.yaw), r = right(robot.yaw), { x, z } = robot.pos;
-  return L.map(p => { const P = p.pts.map(([a, b]) => ({ x: x + a * f.x + b * r.x, z: z + a * f.z + b * r.z })); P.y0 = p.y0; P.y1 = p.y1; return P; });
+  return L.map(p => { const P = p.pts.map(([a, b]) => ({ x: x + a * f.x + b * r.x, z: z + a * f.z + b * r.z })); P.y0 = p.y0; P.y1 = p.y1; const a = P[0], c = P[2]; P.cx = (a.x + c.x) / 2; P.cz = (a.z + c.z) / 2; P.r = Math.hypot(a.x - c.x, a.z - c.z) / 2; return P; }); // cx, cz, r: circle around the four corners
 }
 /** Closest approach of two robots part by part (only parts that share a height): {d, A, B} with the two nearest parts. */
 export function partsGap(PA, PB, stop = 0) {
   let best = { d: Infinity, A: PA[0], B: PB[0] };
   for (const a of PA) for (const b of PB) {
     if (a.y1 < b.y0 || b.y1 < a.y0) continue;
+    if (best.d < Infinity && Math.hypot(a.cx - b.cx, a.cz - b.cz) - a.r - b.r > best.d + 1e-9) continue; // too far apart to be the nearest pair
     const g = polyGap(a, b); if (g.d < best.d) { best = { d: g.d, A: a, B: b }; if (g.d <= stop) return best; }
   }
   return best;

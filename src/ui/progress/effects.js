@@ -22,9 +22,9 @@ export function paintPlate(canvas, { text, alliance = 'red', style = 'plain' }) 
   const room = { champion: 160, stencil: 206, comb: 152 }[style] || 224; let s = { hazard: 66, frame: 70, blueprint: 70, night: 72 }[style] || 78; g.textAlign = 'center'; g.textBaseline = 'middle'; do { g.font = `700 ${s}px ${FACE}`; s -= 4; } while (g.measureText(text).width > room && s > 20);
   g.fillStyle = '#fff'; g.fillText(text, W / 2, H / 2 + 4 - (style === 'blueprint' ? 7 : 0)); if (style === 'stencil') { g.fillStyle = c; g.fillRect(0, H / 2 - 1, W, 4); } return canvas;
 }
-/** Restyle the plates RobotView has put on. Returns how many it found (0 for robots whose CAD carries its own number sign). */
+/** Restyle the plates RobotView has put on. Returns 1, or 0 for robots whose CAD carries its own number sign. */
 export function dressPlates(view, { text, alliance, style }) {
-  let n = 0, tex = null; for (const m of view.group.children) if (m.isMesh && m.geometry?.type === 'PlaneGeometry' && m.material?.map?.isCanvasTexture) { if (!tex) { const old = m.material.map; tex = new THREE.CanvasTexture(paintPlate(document.createElement('canvas'), { text, alliance, style })); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; m.material.map = tex; old.dispose(); } n++; } return n;
+  let n = 0, tex = null; for (const m of view.group.children) if (m.userData.plate) { if (!tex) { const old = m.material.map; tex = new THREE.CanvasTexture(paintPlate(document.createElement('canvas'), { text, alliance, style })); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; m.material.map = tex; old.dispose(); } n++; } return n;
 }
 const soft = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 26, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,.95)'); r.addColorStop(.45, 'rgba(255,255,255,.42)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); };
 const Z = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), M = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
@@ -65,6 +65,6 @@ export class Effects {
 
 /** A see-through copy of a robot for ghosts. It has no body in the simulation. */
 export async function ghostRobot(scene, spec, RobotView, { alliance = 'red', color = 0xffffff } = {}) {
-  const v = new RobotView(spec, { alliance, lo: true, simple: true, shadows: false }), mats = new Map(); await v.load().catch(() => {}); const paint = o => { if (!o.isMesh) return; const f = m => { if (!mats.has(m)) { const c = m.clone(); c.transparent = true; c.opacity = .3; c.depthWrite = false; c.color?.lerp(new THREE.Color(color), .55); mats.set(m, c); } return mats.get(m); }; o.material = Array.isArray(o.material) ? o.material.map(f) : f(o.material); o.castShadow = o.receiveShadow = false; o.renderOrder = 3; }; v.group.traverse(paint); scene.add(v.group);
+  const v = new RobotView(spec, { alliance, lo: true, simple: true, shadows: false, plain: true }), mats = new Map(); await v.load().catch(() => {}); const paint = o => { if (!o.isMesh) return; const f = m => { if (!mats.has(m)) { const c = m.clone(); c.transparent = true; c.opacity = .3; c.depthWrite = false; c.color?.lerp(new THREE.Color(color), .55); mats.set(m, c); } return mats.get(m); }; o.material = Array.isArray(o.material) ? o.material.map(f) : f(o.material); o.castShadow = o.receiveShadow = false; o.renderOrder = 3; }; v.group.traverse(paint); scene.add(v.group);
   return { group: v.group, set(p) { v.group.visible = !!p; if (!p) return; v.group.position.set(p.x, 0, p.z); v.group.rotation.set(0, p.yaw, 0); const o = p.done ? .13 : .3; if (o !== this.o) { this.o = o; for (const m of mats.values()) m.opacity = o; } }, dispose() { for (const m of mats.values()) m.dispose(); v.dispose(); } };
 }

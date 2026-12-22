@@ -1,0 +1,1266 @@
+{
+ "units": "m, world frame of src/shared/constants.js",
+ "source": "FIRST/AndyMark am-5850 BIOBUZZ official field CAD (STEP), Competition Manual TU14 sec 9-10",
+ "perimeter": {
+  "inner": 1.7938,
+  "panelInner": 1.7953,
+  "outer": 1.8202,
+  "top": 0.2964,
+  "panelTop": 0.279,
+  "railH": 0.03
+ },
+ "floorOutsideY": -0.015,
+ "tiles": {
+  "n": 6,
+  "pitch": 0.5978,
+  "first": -1.7934,
+  "thickness": 0.015
+ },
+ "zones": {
+  "loading": {
+   "red": {
+    "minX": -1.7953,
+    "maxX": -1.5013,
+    "minZ": -1.1836,
+    "maxZ": -0.6072
+   },
+   "blue": {
+    "minX": 1.5013,
+    "maxX": 1.7953,
+    "minZ": 0.6072,
+    "maxZ": 1.1836
+   }
+  },
+  "garden": {
+   "red": {
+    "minX": -1.781,
+    "maxX": -1.204,
+    "minZ": 1.73,
+    "maxZ": 1.7953
+   },
+   "blue": {
+    "minX": 1.204,
+    "maxX": 1.781,
+    "minZ": -1.7953,
+    "maxZ": -1.73
+   }
+  }
+ },
+ "allianceAreas": {
+  "red": {
+   "minX": -3.192,
+   "maxX": -1.8202,
+   "minZ": -1.23,
+   "maxZ": 1.23
+  },
+  "blue": {
+   "minX": 1.8202,
+   "maxX": 3.192,
+   "minZ": -1.23,
+   "maxZ": 1.23
+  }
+ },
+ "frame": {
+  "legs": [
+   {
+    "c": [
+     -0.464,
+     0.5285,
+     -0.2422
+    ],
+    "h": [
+     0.0152,
+     0.5816,
+     0.0128
+    ],
+    "axisX": [
+     0.97,
+     -0.22,
+     -0.1
+    ],
+    "down": [
+     -0.2438,
+     -0.8877,
+     -0.3906
+    ]
+   },
+   {
+    "c": [
+     -0.464,
+     0.5285,
+     0.2422
+    ],
+    "h": [
+     0.0152,
+     0.5816,
+     0.0128
+    ],
+    "axisX": [
+     0.97,
+     -0.22,
+     0.1
+    ],
+    "down": [
+     -0.2438,
+     -0.8877,
+     0.3906
+    ]
+   },
+   {
+    "c": [
+     0.464,
+     0.5285,
+     -0.2422
+    ],
+    "h": [
+     0.0152,
+     0.5816,
+     0.0128
+    ],
+    "axisX": [
+     0.97,
+     0.22,
+     0.1
+    ],
+    "down": [
+     0.2438,
+     -0.8877,
+     -0.3906
+    ]
+   },
+   {
+    "c": [
+     0.464,
+     0.5285,
+     0.2422
+    ],
+    "h": [
+     0.0152,
+     0.5816,
+     0.0128
+    ],
+    "axisX": [
+     0.97,
+     0.22,
+     -0.1
+    ],
+    "down": [
+     0.2438,
+     -0.8877,
+     0.3906
+    ]
+   }
+  ],
+  "footBars": [
+   {
+    "c": [
+     -0.603,
+     0.0275,
+     0
+    ],
+    "h": [
+     0.0251,
+     0.0275,
+     0.4946
+    ]
+   },
+   {
+    "c": [
+     0.603,
+     0.0275,
+     0
+    ],
+    "h": [
+     0.0251,
+     0.0275,
+     0.4946
+    ]
+   }
+  ],
+  "topBar": {
+   "c": [
+    0,
+    1.0528,
+    0
+   ],
+   "h": [
+    0.3048,
+    0.0127,
+    0.0127
+   ]
+  },
+  "topCorners": [
+   {
+    "c": [
+     -0.3,
+     1.04,
+     0
+    ],
+    "h": [
+     0.024,
+     0.04,
+     0.03
+    ]
+   },
+   {
+    "c": [
+     0.3,
+     1.04,
+     0
+    ],
+    "h": [
+     0.024,
+     0.04,
+     0.03
+    ]
+   }
+  ],
+  "panels": [
+   {
+    "c": [
+     0,
+     0.941,
+     -0.0741
+    ],
+    "h": [
+     0.383,
+     0.0819,
+     0.0019
+    ],
+    "tiltDeg": 24.3
+   },
+   {
+    "c": [
+     0,
+     0.941,
+     0.0741
+    ],
+    "h": [
+     0.383,
+     0.0819,
+     0.0019
+    ],
+    "tiltDeg": -24.3
+   }
+  ]
+ },
+ "hive": {
+  "pivot": {
+   "red": [
+    -0.32365,
+    1.11632,
+    0
+   ],
+   "blue": [
+    0.32365,
+    1.11632,
+    0
+   ]
+  },
+  "stopDeg": 30,
+  "cell": {
+   "zBack": 0.2397,
+   "zOpen": 0.545,
+   "yFloor": -0.0373,
+   "xHalf": 0.256,
+   "yWallTop": 0.16,
+   "yRidge": 0.322,
+   "cornerR": 0.027,
+   "wall": 0.01
+  },
+  "opening": {
+   "width": 0.508,
+   "height": 0.356
+  },
+  "mass": 2.505,
+  "ixxPivot": 0.3817,
+  "iyy": 0.3909,
+  "izz": 0.0984,
+  "comYcadEstimate": 0.0497,
+  "balance": {
+   "official": 0.046,
+   "loose": 0.0391,
+   "varied": [
+    0.042,
+    0.048
+   ]
+  },
+  "damper": {
+   "contactDeg": 22,
+   "cNmsPerRad": 1.6
+  },
+  "bearing": {
+   "coulombNm": 0.0012,
+   "viscousNms": 0.6
+  },
+  "start": {
+   "red": 1,
+   "blue": -1
+  }
+ },
+ "flower": {
+  "axisToWall": 0.0656,
+  "pipes": {
+   "offset": 0.044,
+   "r": 0.01335,
+   "y0": 0.108,
+   "y1": 0.54
+  },
+  "bottomRing": {
+   "rInner": 0.0384,
+   "rInnerTop": 0.0413,
+   "yTop": 0.009
+  },
+  "middleRing": {
+   "rPlate": 0.0443,
+   "rSim": 0.0432,
+   "yPlate": [
+    0.099,
+    0.108
+   ],
+   "rSocket": 0.0486,
+   "yTop": 0.133
+  },
+  "topRing": {
+   "r": 0.0504,
+   "y": [
+    0.514,
+    0.544
+   ]
+  },
+  "backstop": {
+   "r": 0.0485,
+   "y": [
+    0.544,
+    0.575
+   ]
+  },
+  "retrieval": {
+   "y": [
+    0.009,
+    0.099
+   ]
+  },
+  "outline": [
+   0.0755,
+   0.0607,
+   0.0655
+  ],
+  "scoring": {
+   "y": [
+    0.108,
+    0.544
+   ],
+   "r": 0.0504
+  }
+ },
+ "flowers": [
+  {
+   "id": "F_rear",
+   "pos": [
+    -0.5942,
+    0,
+    -1.7282
+   ],
+   "wall": "rear"
+  },
+  {
+   "id": "F_red",
+   "pos": [
+    -1.7282,
+    0,
+    0.5942
+   ],
+   "wall": "red"
+  },
+  {
+   "id": "F_blue",
+   "pos": [
+    1.7282,
+    0,
+    -0.5942
+   ],
+   "wall": "blue"
+  },
+  {
+   "id": "F_audience",
+   "pos": [
+    0.5942,
+    0,
+    1.7282
+   ],
+   "wall": "audience"
+  }
+ ],
+ "aprilTags": {
+  "family": "36h11",
+  "size": 0.08255,
+  "tags": [
+   {
+    "id": 30,
+    "hive": "red",
+    "side": -1,
+    "size": 0.08255,
+    "local": [
+     0.1651,
+     -0.0381,
+     -0.3624
+    ],
+    "normalLocal": [
+     0,
+     -1,
+     0
+    ],
+    "upLocal": [
+     0,
+     0,
+     -1
+    ],
+    "startPos": [
+     -0.1585,
+     0.9021,
+     -0.2948
+    ]
+   },
+   {
+    "id": 31,
+    "hive": "red",
+    "side": -1,
+    "size": 0.08255,
+    "local": [
+     0.06985,
+     -0.0381,
+     -0.3624
+    ],
+    "normalLocal": [
+     0,
+     -1,
+     0
+    ],
+    "upLocal": [
+     0,
+     0,
+     -1
+    ],
+    "startPos": [
+     -0.2538,
+     0.9021,
+     -0.2948
+    ]
+   },
+   {
+    "id": 32,
+    "hive": "red",
+    "side": -1,
+    "size": 0.08255,
+    "local": [
+     -0.06985,
+     -0.0381,
+     -0.3624
+    ],
+    "normalLocal": [
+     0,
+     -1,
+     0
+    ],
+    "upLocal": [
+     0,
+     0,
+     -1
+    ],
+    "startPos": [
+     -0.3935,
+     0.9021,
+     -0.2948
+    ]
+   },
+   {
+    "id": 33,
+    "hive": "red",
+    "side": -1,
+    "size": 0.08255,
+    "local": [
+     -0.1651,
+     -0.0381,
+     -0.3624
+    ],
+    "normalLocal": [
+     0,
+     -1,
+     0
+    ],
+    "upLocal": [
+     0,
+     0,
+     -1
+    ],
+    "startPos": [
+     -0.4888,
+     0.9021,
+     -0.2948
+    ]
+   },
+   {
+    "id": 34,
+    "hive": "red",
+    "side": 1,
+    "size": 0.08255,
+    "local": [
+     -0.1651,
+     -0.0381,
+     0.3624
+    ],
+    "normalLocal": [
+     0,
+     -1,
+     0
+    ],
+    "upLocal": [
+     0,
+     0,
+     1
+    ],
+    "startPos": [
+     -0.4888,
+     1.2645,
+     0.3329
+    ]
+   },
+   {
+    "id": 35,
+    "hive": "red",
+    "side": 1,
+    "size": 0.08255,
+    "local": [
+     -0.06985,
+     -0.0381,
+     0.3624
+    ],
+    "normalLocal": [
+     0,
+     -1,
+     0
+    ],
+    "upLocal": [
+     0,
+     0,
+     1
+    ],
+    "startPos": [
+     -0.3935,
+     1.2645,
+     0.3329
+    ]
+   },
+   {
+    "id": 36,
+    "hive": "red",
+    "side": 1,
+    "size": 0.08255,
+    "local": [
+     0.06985,
+     -0.0381,
+     0.3624
+    ],
+    "normalLocal": [
+     0,
+     -1,
+     0
+    ],
+    "upLocal": [
+     0,
+     0,
+     1
+    ],
+    "startPos": [
+     -0.2538,
+     1.2645,
+     0.3329
+    ]
+   },
+   {
+    "id": 37,
+    "hive": "red",
+    "side": 1,
+    "size": 0.08255,
+    "local": [
+     0.1651,
+     -0.0381,
+     0.3624
+    ],
+    "normalLocal": [
+     0,
+     -1,
+     0
+    ],
+    "upLocal": [
+     0,
+     0,
+     1
+    ],
+    "startPos": [
+     -0.1585,
+     1.2645,
+     0.3329
+    ]
+   },
+   {
+    "id": 38,
+    "hive": "blue",
+    "side": 1,
+    "size": 0.08255,
+    "local": [
+     -0.1651,
+     -0.0381,
+     0.3624
+    ],
+    "normalLocal": [
+     0,
+     -1,
+     0
+    ],
+    "upLocal": [
+     0,
+     0,
+     1
+    ],
+    "startPos": [
+     0.1585,
+     0.9021,
+     0.2948
+    ]
+   },
+   {
+    "id": 39,
+    "hive": "blue",
+    "side": 1,
+    "size": 0.08255,
+    "local": [
+     -0.06985,
+     -0.0381,
+     0.3624
+    ],
+    "normalLocal": [
+     0,
+     -1,
+     0
+    ],
+    "upLocal": [
+     0,
+     0,
+     1
+    ],
+    "startPos": [
+     0.2538,
+     0.9021,
+     0.2948
+    ]
+   },
+   {
+    "id": 40,
+    "hive": "blue",
+    "side": 1,
+    "size": 0.08255,
+    "local": [
+     0.06985,
+     -0.0381,
+     0.3624
+    ],
+    "normalLocal": [
+     0,
+     -1,
+     0
+    ],
+    "upLocal": [
+     0,
+     0,
+     1
+    ],
+    "startPos": [
+     0.3935,
+     0.9021,
+     0.2948
+    ]
+   },
+   {
+    "id": 41,
+    "hive": "blue",
+    "side": 1,
+    "size": 0.08255,
+    "local": [
+     0.1651,
+     -0.0381,
+     0.3624
+    ],
+    "normalLocal": [
+     0,
+     -1,
+     0
+    ],
+    "upLocal": [
+     0,
+     0,
+     1
+    ],
+    "startPos": [
+     0.4888,
+     0.9021,
+     0.2948
+    ]
+   },
+   {
+    "id": 42,
+    "hive": "blue",
+    "side": -1,
+    "size": 0.08255,
+    "local": [
+     0.1651,
+     -0.0381,
+     -0.3624
+    ],
+    "normalLocal": [
+     0,
+     -1,
+     0
+    ],
+    "upLocal": [
+     0,
+     0,
+     -1
+    ],
+    "startPos": [
+     0.4888,
+     1.2645,
+     -0.3329
+    ]
+   },
+   {
+    "id": 43,
+    "hive": "blue",
+    "side": -1,
+    "size": 0.08255,
+    "local": [
+     0.06985,
+     -0.0381,
+     -0.3624
+    ],
+    "normalLocal": [
+     0,
+     -1,
+     0
+    ],
+    "upLocal": [
+     0,
+     0,
+     -1
+    ],
+    "startPos": [
+     0.3935,
+     1.2645,
+     -0.3329
+    ]
+   },
+   {
+    "id": 44,
+    "hive": "blue",
+    "side": -1,
+    "size": 0.08255,
+    "local": [
+     -0.06985,
+     -0.0381,
+     -0.3624
+    ],
+    "normalLocal": [
+     0,
+     -1,
+     0
+    ],
+    "upLocal": [
+     0,
+     0,
+     -1
+    ],
+    "startPos": [
+     0.2538,
+     1.2645,
+     -0.3329
+    ]
+   },
+   {
+    "id": 45,
+    "hive": "blue",
+    "side": -1,
+    "size": 0.08255,
+    "local": [
+     -0.1651,
+     -0.0381,
+     -0.3624
+    ],
+    "normalLocal": [
+     0,
+     -1,
+     0
+    ],
+    "upLocal": [
+     0,
+     0,
+     -1
+    ],
+    "startPos": [
+     0.1585,
+     1.2645,
+     -0.3329
+    ]
+   }
+  ]
+ },
+ "staging": {
+  "pollen": [
+   {
+    "pos": [
+     -0.5942,
+     0.0356,
+     -1.7282
+    ],
+    "where": "flower:F_rear"
+   },
+   {
+    "pos": [
+     -0.5942,
+     0.1072,
+     -1.7282
+    ],
+    "where": "flower:F_rear"
+   },
+   {
+    "pos": [
+     -0.5942,
+     0.1788,
+     -1.7282
+    ],
+    "where": "flower:F_rear"
+   },
+   {
+    "pos": [
+     -0.5942,
+     0.2504,
+     -1.7282
+    ],
+    "where": "flower:F_rear"
+   },
+   {
+    "pos": [
+     -1.7282,
+     0.0356,
+     0.5942
+    ],
+    "where": "flower:F_red"
+   },
+   {
+    "pos": [
+     -1.7282,
+     0.1072,
+     0.5942
+    ],
+    "where": "flower:F_red"
+   },
+   {
+    "pos": [
+     -1.7282,
+     0.1788,
+     0.5942
+    ],
+    "where": "flower:F_red"
+   },
+   {
+    "pos": [
+     -1.7282,
+     0.2504,
+     0.5942
+    ],
+    "where": "flower:F_red"
+   },
+   {
+    "pos": [
+     1.7282,
+     0.0356,
+     -0.5942
+    ],
+    "where": "flower:F_blue"
+   },
+   {
+    "pos": [
+     1.7282,
+     0.1072,
+     -0.5942
+    ],
+    "where": "flower:F_blue"
+   },
+   {
+    "pos": [
+     1.7282,
+     0.1788,
+     -0.5942
+    ],
+    "where": "flower:F_blue"
+   },
+   {
+    "pos": [
+     1.7282,
+     0.2504,
+     -0.5942
+    ],
+    "where": "flower:F_blue"
+   },
+   {
+    "pos": [
+     0.5942,
+     0.0356,
+     1.7282
+    ],
+    "where": "flower:F_audience"
+   },
+   {
+    "pos": [
+     0.5942,
+     0.1072,
+     1.7282
+    ],
+    "where": "flower:F_audience"
+   },
+   {
+    "pos": [
+     0.5942,
+     0.1788,
+     1.7282
+    ],
+    "where": "flower:F_audience"
+   },
+   {
+    "pos": [
+     0.5942,
+     0.2504,
+     1.7282
+    ],
+    "where": "flower:F_audience"
+   },
+   {
+    "pos": [
+     -1.7575,
+     0.0356,
+     1.7575
+    ],
+    "where": "garden:red"
+   },
+   {
+    "pos": [
+     -1.6841,
+     0.0356,
+     1.7575
+    ],
+    "where": "garden:red"
+   },
+   {
+    "pos": [
+     -1.6107,
+     0.0356,
+     1.7575
+    ],
+    "where": "garden:red"
+   },
+   {
+    "pos": [
+     -1.5373,
+     0.0356,
+     1.7575
+    ],
+    "where": "garden:red"
+   },
+   {
+    "pos": [
+     1.7575,
+     0.0356,
+     -1.7575
+    ],
+    "where": "garden:blue"
+   },
+   {
+    "pos": [
+     1.6841,
+     0.0356,
+     -1.7575
+    ],
+    "where": "garden:blue"
+   },
+   {
+    "pos": [
+     1.6107,
+     0.0356,
+     -1.7575
+    ],
+    "where": "garden:blue"
+   },
+   {
+    "pos": [
+     1.5373,
+     0.0356,
+     -1.7575
+    ],
+    "where": "garden:blue"
+   }
+  ],
+  "preloadPollenPerRobot": 4,
+  "noShowPreload": {
+   "red": [
+    [
+     -1.757,
+     0.0356,
+     -0.9918
+    ],
+    [
+     -1.757,
+     0.0356,
+     -0.9193
+    ],
+    [
+     -1.757,
+     0.0356,
+     -0.8468
+    ],
+    [
+     -1.757,
+     0.0356,
+     -0.7742
+    ]
+   ],
+   "blue": [
+    [
+     1.757,
+     0.0356,
+     0.9918
+    ],
+    [
+     1.757,
+     0.0356,
+     0.9193
+    ],
+    [
+     1.757,
+     0.0356,
+     0.8468
+    ],
+    [
+     1.757,
+     0.0356,
+     0.7742
+    ]
+   ]
+  },
+  "nectarCell": {
+   "red": [
+    [
+     -0.5332,
+     1.2685,
+     0.2413
+    ],
+    [
+     -0.4412,
+     1.2685,
+     0.2413
+    ],
+    [
+     -0.3493,
+     1.2685,
+     0.2413
+    ]
+   ],
+   "blue": [
+    [
+     0.5336,
+     1.2685,
+     -0.2414
+    ],
+    [
+     0.4416,
+     1.2685,
+     -0.2414
+    ],
+    [
+     0.3497,
+     1.2685,
+     -0.2414
+    ]
+   ]
+  },
+  "nectarAlliance": {
+   "red": [
+    [
+     -1.8688,
+     0.0339,
+     -0.0919
+    ],
+    [
+     -1.8688,
+     0.0339,
+     0
+    ],
+    [
+     -1.8688,
+     0.0339,
+     0.092
+    ],
+    [
+     -1.9484,
+     0.0339,
+     -0.0459
+    ],
+    [
+     -1.9484,
+     0.0339,
+     0.046
+    ]
+   ],
+   "blue": [
+    [
+     1.8688,
+     0.0339,
+     -0.0919
+    ],
+    [
+     1.8688,
+     0.0339,
+     0
+    ],
+    [
+     1.8688,
+     0.0339,
+     0.092
+    ],
+    [
+     1.9484,
+     0.0339,
+     -0.0459
+    ],
+    [
+     1.9484,
+     0.0339,
+     0.046
+    ]
+   ]
+  }
+ },
+ "startPoses": [
+  {
+   "alliance": "red",
+   "slot": 1,
+   "x": -0.3,
+   "z": 1.5652,
+   "yaw": 1.5708,
+   "wall": "audience",
+   "forRobotHalfLength": 0.2286
+  },
+  {
+   "alliance": "red",
+   "slot": 2,
+   "x": -1.5652,
+   "z": -0.05,
+   "yaw": 0.0,
+   "wall": "red",
+   "forRobotHalfLength": 0.2286
+  },
+  {
+   "alliance": "blue",
+   "slot": 1,
+   "x": 0.3,
+   "z": -1.5652,
+   "yaw": -1.5708,
+   "wall": "rear",
+   "forRobotHalfLength": 0.2286
+  },
+  {
+   "alliance": "blue",
+   "slot": 2,
+   "x": 1.5652,
+   "z": 0.05,
+   "yaw": 3.14159,
+   "wall": "blue",
+   "forRobotHalfLength": 0.2286
+  }
+ ],
+ "startPoseAlternatives": [
+  {
+   "alliance": "red",
+   "slot": 0,
+   "x": -0.26,
+   "z": -1.5652,
+   "yaw": -1.5708,
+   "wall": "rear",
+   "forRobotHalfLength": 0.2286
+  },
+  {
+   "alliance": "red",
+   "slot": 0,
+   "x": -0.92,
+   "z": 1.5652,
+   "yaw": 1.5708,
+   "wall": "audience",
+   "forRobotHalfLength": 0.2286
+  },
+  {
+   "alliance": "red",
+   "slot": 0,
+   "x": -1.3,
+   "z": -1.5652,
+   "yaw": -1.5708,
+   "wall": "rear",
+   "forRobotHalfLength": 0.2286
+  },
+  {
+   "alliance": "blue",
+   "slot": 0,
+   "x": 0.26,
+   "z": 1.5652,
+   "yaw": 1.5708,
+   "wall": "audience",
+   "forRobotHalfLength": 0.2286
+  },
+  {
+   "alliance": "blue",
+   "slot": 0,
+   "x": 0.92,
+   "z": -1.5652,
+   "yaw": -1.5708,
+   "wall": "rear",
+   "forRobotHalfLength": 0.2286
+  },
+  {
+   "alliance": "blue",
+   "slot": 0,
+   "x": 1.3,
+   "z": 1.5652,
+   "yaw": 1.5708,
+   "wall": "audience",
+   "forRobotHalfLength": 0.2286
+  }
+ ],
+ "prov": {
+  "perimeter": "cad",
+  "zones": "cad (outer tape edges, extended to the wall)",
+  "frame": "cad",
+  "hive.pivot": "cad",
+  "hive.cell": "cad (inner skin faces); wall is a collider thickness, skins are 0.5 mm",
+  "hive.mass": "estimate: CAD volumes x typical densities (PC 1.20, ABS-like ribs 1.05, Al 2.70, steel 7.85)",
+  "hive.ixxPivot": "estimate: same basis as mass",
+  "hive.comYcadEstimate": "estimate: same basis as mass; not used by the physics",
+  "hive.balance.official": "calibrated so that the simulated HIVE passes field-check 2.3-2.6 / Mitigation Guide Appendix A",
+  "hive.balance.loose": "estimate: chosen so 7 POLLEN tips slowly (user assumption, NOT the official calibration)",
+  "hive.damper": "estimate: contact angle from the CAD damper position and a ~12 mm stroke; damping tuned for no bounce",
+  "hive.bearing": "estimate: viscousNms is an effective value fitted to filmed TIP lags (Mona Shores team repo, timing-terms.md); the source of the drag is unknown. Coulomb part: small shielded 608 bearings",
+  "flower": "cad",
+  "flower.middleRing.rSim": "estimate: 1.1 mm under the CAD plate radius so solver softness cannot let NECTAR through",
+  "flower.scoring": "cad ring heights + manual 10.5.2",
+  "staging": "cad / manual Figure 10-2",
+  "startPoses": "choice: legal under G304 for an 18 in robot",
+  "aprilTags": "cad sticker position + manual Figures 9-15..9-17"
+ }
+}

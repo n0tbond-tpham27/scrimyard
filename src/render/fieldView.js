@@ -1,5 +1,6 @@
 // Draws the FIELD from assets/field/field.glb: tiles, perimeter, frame, two moving HIVES, FLOWERS and all SCORING ELEMENTS.
 import { BALL } from '../shared/constants.js';
+import { Painted, plan, SHADOW_LAYER } from './paint.js';
 
 const MAX_BALLS = 60;
 // Hole directions of the am-5851 / am-5852 balls, measured from the official CAD (26 round holes), and their angular radius.
@@ -54,6 +55,14 @@ export async function createFieldView({ THREE, fieldData, loadGLB, scene, mobile
     if (n === 'banner' && m.map) m.map.anisotropy = 4;
   });
   const hive = { red: root.getObjectByName('hive_red'), blue: root.getObjectByName('hive_blue') };
+  // Everything plain is one mesh (paint.js). What stays by itself: glass, pictures, the tiles, and what lies flat on them.
+  const cell = mobile ? .006 : 0; // on a phone one point of the shadow map covers 5 mm
+  const small = new Set(['steel', 'tie_red', 'tie_blue', 'nylon']), sides = ['red', 'blue'].filter(a => hive[a]), P1 = plan(root, sides.map(a => ({ o: hive[a], axis: new THREE.Vector3(1, 0, 0) })), { skip: o => flat.has(o.material.name) && o.material.name !== 'tagback', late: o => small.has(o.material.name) }), solid = P1 && new Painted(P1, { order: -4, cell }), P2 = plan(root, [], { skip: o => !o.material.name.startsWith('tape') }), tape = P2 && new Painted(P2, { cast: false, order: -2, look: { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 } });
+  for (const [p, v] of [[P1, solid], [P2, tape]]) if (p) { for (const o of p.gone) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); } root.add(v.group); }
+  root.traverse(o => { if (o.isMesh && !o.renderOrder) o.renderOrder = -2; });
+  // Glass is drawn back sides first, then front sides. As two meshes, or three would rebuild the material twice in every frame.
+  const glass = []; root.traverse(o => { if (o.isMesh && see.has(o.material.name)) glass.push(o); });
+  for (const o of glass) { const front = o.clone(); front.material = o.material.clone(); front.material.side = THREE.FrontSide; o.material.side = THREE.BackSide; o.parent.add(front); } // same place, made later: three draws it second
 
   // SCORING ELEMENTS ------------------------------------------------------------------------------------------------------
   const tw = mobile ? 256 : 512, tex = { pollen: holeTexture(THREE, HOLES.pollen, tw), nectar: holeTexture(THREE, HOLES.nectar, tw) }, inst = {};
@@ -62,7 +71,10 @@ export async function createFieldView({ THREE, fieldData, loadGLB, scene, mobile
     const mat = new THREE.MeshStandardMaterial({ color: BALL[kind].color, roughness: .42, map: tex[kind === 'pollen' ? 'pollen' : 'nectar'], alphaTest: .5, side: THREE.DoubleSide });
     mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n if(!gl_FrontFacing) diffuseColor.rgb *= .42;'); };
     const im = inst[kind] = new THREE.InstancedMesh(new THREE.SphereGeometry(BALL[kind].r, ...seg), mat, MAX_BALLS);
-    im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.name = 'balls_' + kind; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(im);
+    im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.name = 'balls_' + kind; im.renderOrder = -3; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(im);
+    if (mobile) { // the shadow of a ball is 14 points wide on a phone: a coarser ball casts it, at the same places
+      const c = im.shade = new THREE.InstancedMesh(new THREE.SphereGeometry(BALL[kind].r, 12, 8), mat, MAX_BALLS); c.instanceMatrix = im.instanceMatrix; c.layers.set(SHADOW_LAYER); c.castShadow = true; c.frustumCulled = false; im.castShadow = false; group.add(c);
+    }
   }
   const m4 = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1);
 
@@ -70,21 +82,21 @@ export async function createFieldView({ THREE, fieldData, loadGLB, scene, mobile
     group, hives: hive, balls: inst,
     /** Draw the current state of `sim` (the caller interpolates positions beforehand if it wants to). */
     update(sim) {
-      for (const a in hive) if (hive[a] && sim.field?.hives?.[a]) hive[a].rotation.x = -sim.field.hives[a].angle;
+      sides.forEach((a, i) => { const v = sim.field?.hives?.[a]; if (v) { hive[a].rotation.x = -v.angle; solid?.turn(i, -v.angle); } });
       for (const k in inst) inst[k].count = 0;
       for (const b of sim.balls.list) {
         const im = inst[b.kind]; if (!im || im.count >= MAX_BALLS) continue;
         if (b.state === 'out' && b.body && !b.body.isEnabled()) continue;                 // picked up by FIELD STAFF
         m4.compose(P.set(b.pos.x, b.pos.y, b.pos.z), Q.set(b.quat.x, b.quat.y, b.quat.z, b.quat.w), S); im.setMatrixAt(im.count++, m4);
       }
-      for (const k in inst) inst[k].instanceMatrix.needsUpdate = true;
+      for (const k in inst) { const im = inst[k]; im.instanceMatrix.needsUpdate = true; if (im.shade) im.shade.count = im.count; }
     },
     reset(sim) { if (sim) view.update(sim); },
     setQuality(q) {                                                                      // 'low' | 'high'
-      const lo = q === 'low'; for (const k in inst) inst[k].castShadow = !lo;
-      root.traverse(o => { if (o.isMesh && ['steel', 'tie_red', 'tie_blue', 'nylon'].includes(o.material.name)) o.visible = !lo; });
+      const lo = q === 'low'; for (const k in inst) (inst[k].shade || inst[k]).castShadow = !lo;
+      if (solid) solid.trim(lo); else root.traverse(o => { if (o.isMesh && small.has(o.material.name)) o.visible = !lo; });
     },
-    dispose() { group.removeFromParent(); root.traverse(o => { if (o.isMesh) o.material.dispose(); }); for (const k in inst) { inst[k].geometry.dispose(); inst[k].material.dispose(); } tex.pollen.dispose(); tex.nectar.dispose(); },
+    dispose() { group.removeFromParent(); for (const x of [solid, tape]) x?.dispose(); for (const x of [P1, P2]) x?.free(); root.traverse(o => { if (o.isMesh) o.material.dispose(); }); for (const k in inst) { inst[k].shade?.geometry.dispose(); inst[k].geometry.dispose(); inst[k].material.dispose(); } tex.pollen.dispose(); tex.nectar.dispose(); },
   };
   scene?.add(group); return view;
 }

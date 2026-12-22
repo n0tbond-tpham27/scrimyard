@@ -3,12 +3,13 @@ import * as THREE from 'three';
 import { RobotView } from './robotView.js';
 import { studioEnv } from './arena.js';
 import { robotModelPath } from './assets.js';
+import { SHADOW_LAYER } from './paint.js';
 
 export class GarageStage {
   constructor(renderer, { mobile, still }) {
     this.still = still; const s = this.scene = new THREE.Scene(); s.background = new THREE.Color(0xf7b718); s.environment = studioEnv(renderer, true); s.environmentIntensity = .75;
     this.camera = new THREE.PerspectiveCamera(30, 1, .05, 30); this.angle = -.6; this.pitch = .3; this.frame = null; this.view = null; this.t = 0; this.zoom = 1;
-    const key = new THREE.DirectionalLight(0xffffff, 2.6); key.position.set(1.4, 2.6, 2.2); key.castShadow = true; const c = key.shadow.camera; c.left = c.bottom = -.9; c.right = c.top = .9; c.near = .5; c.far = 7; key.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048); key.shadow.bias = -.0003; key.shadow.normalBias = .006; key.shadow.radius = 4; s.add(key, new THREE.HemisphereLight(0xfff5dc, 0xb87a10, .8));
+    const key = this.key = new THREE.DirectionalLight(0xffffff, 2.6); key.position.set(1.4, 2.6, 2.2); key.castShadow = true; const c = key.shadow.camera; c.left = c.bottom = -.9; c.right = c.top = .9; c.near = .5; c.far = 7; key.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048); key.shadow.bias = -.0003; key.shadow.normalBias = .006; key.shadow.radius = 4; key.shadow.camera.layers.enable(SHADOW_LAYER); s.add(key, new THREE.HemisphereLight(0xfff5dc, 0xb87a10, .8));
     // honeycomb wall: cells of slightly different depth
     const R = .34, dx = R * Math.sqrt(3), dy = R * 1.5, n = [], d = new THREE.Object3D(), col = new THREE.Color();
     for (let r = -5; r < 9; r++) for (let q = -12; q <= 12; q++) { const v = Math.sin(q * 12.99 + r * 78.23) * 43758.5, f = v - Math.floor(v); n.push([(q + (r & 1) * .5) * dx, r * dy + .3, f]); }

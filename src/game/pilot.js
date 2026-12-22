@@ -206,8 +206,10 @@ export class Pilot {
   fits(q, slack = 0.03) {
     const P = footprint(this.robot, q.x, q.z, q.yaw);
     if (P.some(c => Math.abs(c.x) > this.half + slack || Math.abs(c.z) > this.half + slack)) return false;
-    if (this.nav.rails.some(r => overlaps(P, rectPoly(r)))) return false;
-    return !this.sim.field.flowers.some(f => overlaps(P, rectPoly({ minX: f.pos.x - 0.045, maxX: f.pos.x + 0.045, minZ: f.pos.z - 0.045, maxZ: f.pos.z + 0.045 })));
+    const S = this.solid ||= [...this.nav.rails, ...this.sim.field.flowers.map(f => ({ minX: f.pos.x - 0.045, maxX: f.pos.x + 0.045, minZ: f.pos.z - 0.045, maxZ: f.pos.z + 0.045 }))].map(r => ({ r, poly: rectPoly(r) })); // rails and FLOWERS never move
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const c of P) { if (c.x < x0) x0 = c.x; if (c.x > x1) x1 = c.x; if (c.z < z0) z0 = c.z; if (c.z > z1) z1 = c.z; } const e = 1e-9;
+    for (const { r, poly } of S) if (x1 > r.minX - e && x0 < r.maxX + e && z1 > r.minZ - e && z0 < r.maxZ + e && overlaps(P, poly)) return false;
+    return true;
   }
   approach(b) {
     const p = { x: b.pos.x + clamp((b.vx || 0) * 0.3, -0.3, 0.3), z: b.pos.z + clamp((b.vz || 0) * 0.3, -0.3, 0.3) }, r = this.robot;

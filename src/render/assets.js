@@ -1,14 +1,15 @@
 // Asset loading: one place that knows how models are packaged.
 // Published pages serve models as `<path>.glb.json` = {"glb":"<base64>"}; local development falls back to the raw .glb.
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { STATIC } from '../ui/contact.js';
 
 const PACKED_SUFFIX = '.json';
 // Robot data can lie beside the scripts of a version, so that new code never meets an old robot.
-const DATA = globalThis.__robots || 'assets/robots/';
-export const assetURL = (path, packed = true) => './' + path.replace(/^\.?\//, '') + (packed ? PACKED_SUFFIX : '');
+const DATA = globalThis.__robots || 'assets/robots/', real = path => globalThis.__files?.[path] || path; // the same for the field: the page says where this version's file is
+export const assetURL = (path, packed = true) => './' + real(path).replace(/^\.?\//, '') + (packed ? PACKED_SUFFIX : '');
 
-const loader = new GLTFLoader();
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // models are packed by src/lean-models.mjs; unpacked ones load as well
 const cache = new Map();
 let packedKnown = STATIC ? false : null; // null = not tried yet, then true/false for the rest of the session
 
@@ -34,7 +35,7 @@ async function readBytes(res, url, onProgress, expected, soon) {
   const out = new Uint8Array(got); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
   onProgress?.(1); return out;
 }
-export async function fetchJSON(path, onProgress) { return JSON.parse(new TextDecoder().decode(await fetchBytes('./' + path, onProgress, 2e5))); }
+export async function fetchJSON(path, onProgress) { return JSON.parse(new TextDecoder().decode(await fetchBytes('./' + real(path), onProgress, 2e5))); }
 
 function fromBase64(s) {
   if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s);

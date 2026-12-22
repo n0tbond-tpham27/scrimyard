@@ -11,6 +11,8 @@ export async function createSim({ RAPIER, fieldData, robots, mode='match', seed=
   if (RAPIER.init && !RAPIER.__ready) { await RAPIER.init(); try { RAPIER.__ready = true; } catch {} }
   const world = new RAPIER.World({ x:0, y:-G, z:0 });
   world.timestep = DT;
+  // world.step() also walks through every collider and body afterwards, in case the step made new ones out of a torn soft body. We have none: straight to the physics.
+  const P = world.physicsPipeline, stepWorld = P && world.multibodyJoints ? () => P.step(world.gravity, world.integrationParameters, world.islands, world.broadPhase, world.narrowPhase, world.bodies, world.colliders, world.softBodies, world.impulseJoints, world.multibodyJoints, world.ccdSolver) : () => world.step();
   const sim = {
     RAPIER, world, mode, options, time:0, steps:0, rng:mulberry32(seed), events:[], paused:false, _acc:0,
     emit(type, data={}) { this.events.push({ type, t:this.time, ...data }); if (this.events.length > 500) this.events.shift(); },
@@ -20,7 +22,7 @@ export async function createSim({ RAPIER, fieldData, robots, mode='match', seed=
       if (this.steps % 4 === 0) this.match.updateBots?.(DT*4);
       for (const r of this.robots) r.preStep(DT);
       this.field.preStep(DT); this.balls.preStep(DT);
-      world.step();
+      stepWorld();
       for (const r of this.robots) r.postStep(DT);
       this.balls.postStep(DT); this.field.postStep(DT); this.match.postStep(DT);
       this.time += DT; this.steps++;

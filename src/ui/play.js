@@ -27,7 +27,13 @@ export async function buildVenue(renderer, fieldData, mobile, onProgress) {
   if (!arena) arena = buildArena(renderer, fieldData, { mobile });
   if (!fieldView) await (building ||= createFieldView({ THREE, fieldData, loadGLB, onProgress, mobile, scene: arena.scene }).then(v => { fieldView = v; if (v.group && !v.group.parent) arena.scene.add(v.group); }).finally(() => { building = null; }));
 }
-export const venue = () => arena?.scene;
+export const venue = () => arena?.scene, keyLight = () => arena?.key;
+/** On a phone one point of the shadow map covers 5 mm: finer detail casts no shadow of its own. */
+const cellOf = mobile => mobile ? .006 : 0;
+/** A robot as the others in a match are drawn: once made, its model stays ready. */
+export const warmRobot = (spec, mobile) => new RobotView(spec, { lo: true, simple: true, cell: cellOf(mobile) });
+/** Sees the whole hall at once: for getting it ready (main.js, warm). */
+export const warmCamera = () => { const c = new THREE.PerspectiveCamera(110, 2, .03, 40); c.position.set(-3.4, 2, 1); c.lookAt(0, .5, 0); c.updateMatrixWorld(); return c; };
 /** After a lost graphics context: the light of the room was drawn on the card and is gone. */
 export const relight = renderer => { if (arena) arena.scene.environment = studioEnv(renderer, false); };
 
@@ -49,7 +55,7 @@ export class Play {
     this.me = this.sim.robots[0]; this.flower = cfg?.watch ? null : new FlowerAssist(this.sim, this.me); this.tank = me.drive?.type === 'tank'; this.stats = new DriverStats(this.sim, this.me);
     this.scene = arena.scene; this.rig = new CameraRig(); this.rig.set(cfg?.watch ? 'broadcast' : prefs.view.camera); arena.stand[S.alliance].visible = false; arena.stand[other(S.alliance)].visible = true;
     const lo = app.mobile || app.quality === 'low', part = robots.map(() => 0), prog = (i, v) => { part[i] = v; onProgress?.(part.reduce((a, b) => a + b, 0) / part.length); };
-    this.views = robots.map((r, i) => { const v = new RobotView(r.spec, { alliance: r.alliance, lo: i > 0 || lo, simple: i > 0, plate: r.plate ? r.plate : SIGNED.has(r.spec.id) && r.alliance === 'red' && !(i === 0 && prefs.number) ? null : i === 0 && prefs.number || plateNumber(r.spec, (r.alliance === 'red' ? 'R' : 'B') + r.slot) }); this.scene.add(v.group); return v; });
+    this.views = robots.map((r, i) => { const v = new RobotView(r.spec, { alliance: r.alliance, lo: i > 0 || lo, simple: i > 0, cell: cellOf(app.mobile), plate: r.plate ? r.plate : SIGNED.has(r.spec.id) && r.alliance === 'red' && !(i === 0 && prefs.number) ? null : i === 0 && prefs.number || plateNumber(r.spec, (r.alliance === 'red' ? 'R' : 'B') + r.slot) }); this.scene.add(v.group); return v; });
     await wait(Promise.all(this.views.map((v, i) => v.load(p => prog(i, p)).finally(() => prog(i, 1)))));
     this.extras(); fieldView.reset?.(this.sim);
     this.touch = isTouch() || app.forceTouch ? buildTouch(app.input, me && { spec: me }) : null;
@@ -203,8 +209,8 @@ export class Play {
   }
   skipAuto() { const m = this.sim.match; if (!this.solo || !['auto', 'transition'].includes(m.phase)) return; this.skipped = true; m.scoring.assessAuto(); m.setPhase('teleop', MATCH.TELEOP); }
   preview() {
-    const { me, sim, dots } = this; dots.count = 0; if (!prefs.view.path || !me.held.length || this.noAmmo || !me.enabled || sim.match.phase === 'auto') return;
-    let pts; try { pts = predictPath(sim, me); } catch { return; } if (!pts?.length) return; const n = Math.min(60, pts.length); for (let i = 0; i < n; i++) { const p = pts[i]; this.dm.makeTranslation(p.x, p.y, p.z); dots.setMatrixAt(i, this.dm); } dots.count = n; dots.instanceMatrix.needsUpdate = true; dots.material.color.set(this.whyNow === 'ready' ? 0x3fe0a0 : 0xf7b718);
+    const { me, sim, dots } = this; dots.count = 0; dots.visible = false; if (!prefs.view.path || !me.held.length || this.noAmmo || !me.enabled || sim.match.phase === 'auto') return;
+    let pts; try { pts = predictPath(sim, me); } catch { return; } if (!pts?.length) return; const n = Math.min(60, pts.length); for (let i = 0; i < n; i++) { const p = pts[i]; this.dm.makeTranslation(p.x, p.y, p.z); dots.setMatrixAt(i, this.dm); } dots.count = n; dots.visible = n > 0; dots.instanceMatrix.needsUpdate = true; dots.material.color.set(this.whyNow === 'ready' ? 0x3fe0a0 : 0xf7b718);
   }
   hiveTop() { const o = this.sim.field.hives[this.me.alliance].opening().center; return this._ht = this._ht ? [this._ht[0], lerp(this._ht[1], o.y ?? o[1], .05), lerp(this._ht[2], o.z ?? o[2], .05)] : [o.x ?? o[0], o.y ?? o[1], o.z ?? o[2]]; }
   /** Where to stand for a shot: on the floor in front of the open CELL. */

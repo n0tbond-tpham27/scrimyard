@@ -18,3 +18,13 @@ export class FrameClock {
     const was = this.t; this.t += this.per; const e = now - this.t; this.t += Math.abs(e) > JUMP ? e : e * SOFT; return Math.max(0, this.t - was);
   }
 }
+
+/** Which screen refreshes get a frame. A limit counts whole refreshes, so that frames come evenly: 60 on a 120 Hz phone is every second one, on a 90 Hz phone every one (45 would be under the limit, a mix would judder). */
+export class Pace {
+  constructor() { this.hz = 60; this.low = Infinity; this.n = 0; this.skip = 0; }
+  /** ms: since the refresh before; limit: frames a second, 0 = none. True when a frame should be drawn now. */
+  due(ms, limit) {
+    if (ms > 3 && ms < this.low) this.low = ms; if (++this.n >= 40) { if (this.low < 200) this.hz = 1000 / this.low; this.n = 0; this.low = Infinity; } // the shortest gap is the screen's own pace: a slow frame only makes gaps longer
+    if (!limit) { this.skip = 0; return true; } const k = Math.max(1, Math.floor(this.hz / limit + .15)), late = this.late = (this.late || 0) + ms; if (++this.skip < k && late < 1000 / limit) return false; this.skip = 0; this.late = 0; return true;
+  }
+}

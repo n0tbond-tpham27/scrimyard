@@ -3,7 +3,7 @@ import { h, btn } from './ui/dom.js';
 import { mountMark, line, VOICE } from './ui/brand.js';
 import { prefs, save, isTouch, reducedMotion } from './ui/store.js';
 import { view, pt, rect, refresh, isPhone, goFull, toggleFull } from './ui/view.js';
-import { FrameClock } from './ui/clock.js';
+import { FrameClock, Pace } from './ui/clock.js';
 refresh(); // before the first frame of the loading screen
 
 const $ = id => document.getElementById(id), boot = $('boot'), msg = $('boot-msg'), ui = $('ui'), canvas = $('gl');
@@ -23,7 +23,7 @@ const fail = e => { console.error(e); if (globalThis.__heal?.(e)) return; /* ind
 
 const flags = location.hash;
 const app = {
-  testMode: flags.includes('test-'), forceTouch: flags.includes('test-touch'), autos: [], session: null, screen: null, mobile: isTouch() || Math.min(innerWidth, innerHeight) < 560, quality: 'high',
+  testMode: flags.includes('test-'), forceTouch: flags.includes('test-touch'), autos: [], session: null, screen: null, mobile: isTouch() || Math.min(innerWidth, innerHeight) < 560, quality: 'high', work: 0, /* ms of physics and display per frame, without the drawing */
   // ---- navigation
   mount(el, dark) { this.overlay?.remove(); this.overlay = null; this.el?.remove(); this.el = el; ui.append(el); document.body.classList.toggle('dark', !!dark); el.querySelector('h1,h2')?.setAttribute('tabindex', '-1'); this.layout(); },
   go(name, arg) {
@@ -46,15 +46,21 @@ const app = {
   showRobot(spec, onProgress) { return this.stage.show(spec, { onProgress, lo: this.mobile }); },
   preload(id) { const s = this.getSpec(id); if (s) this.assets.loadGLB(this.assets.robotModelPath(s, this.mobile)).catch(() => {}); },
   async play(cfg) { cfg = cfg?.robots || cfg?.online ? cfg : null; // a mode's session, see docs/MODES.md
-    if (this.busy) return; if (prefs.autoFull && isPhone() && !this.testMode) goFull(); /* must run inside the tap */ this.busy = true; this.audio.unlock(); this.leave(); this.el?.remove(); this.el = null; this.overlay?.remove(); this.overlay = null; showBoot(line(VOICE.loading)); const G = this.gate = gate(); offer('Cancel', G.stop); await new Promise(r => setTimeout(r, 30));
+    if (this.busy) return; if (this.steady && this.tries < 2) this.steady = false; /* maybe only that match was slow */ if (prefs.autoFull && isPhone() && !this.testMode) goFull(); /* must run inside the tap */ this.busy = true; this.audio.unlock(); this.leave(); this.el?.remove(); this.el = null; this.overlay?.remove(); this.overlay = null; showBoot(line(VOICE.loading)); const G = this.gate = gate(); offer('Cancel', G.stop); await new Promise(r => setTimeout(r, 30));
     try {
       if (cfg?.online) this.net = await import('./ui/online.js'); const { Play, buildVenue } = this.playMod; await G.wait(buildVenue(this.renderer, this.fieldData, this.mobile, p => progress('field', 2, p))); progress('field', 2, 1);
-      const s = this.session = await Play.create(this, p => progress('robots', 2, p), cfg); s.cfg?.onReady?.(s); this.screen = 'play'; this.setupEl?.remove(); this.setupEl = null; this.mount(s.hud.root, true); s.paused = false; this.input.active = true; this.compile(s); hideBoot(); document.activeElement?.blur?.(); if (document.hidden) this.pause(); /* the player is in another tab: wait for them */ if (s.views.some(v => v.isBox && this.assets.robotModelPath(v.spec, v.lo))) s.hud.toast('Not every robot model arrived, so you see simple bodies. The next match tries again.', '', 6000);
+      const s = this.session = await Play.create(this, p => progress('robots', 2, p), cfg); s.cfg?.onReady?.(s); this.screen = 'play'; this.setupEl?.remove(); this.setupEl = null; this.mount(s.hud.root, true); await G.wait(this.compile(s)); s.paused = false; this.input.active = true; hideBoot(); document.activeElement?.blur?.(); if (document.hidden) this.pause(); /* the player is in another tab: wait for them */ if (s.views.some(v => v.isBox && this.assets.robotModelPath(v.spec, v.lo))) s.hud.toast('Not every robot model arrived, so you see simple bodies. The next match tries again.', '', 6000);
       if (this.testMode) return s; if (cfg && !s.online && s.practice) return s; if (s.online && (s.practice || s.online.counted || s.sim.match.phase !== 'pre')) { /* a server counts down itself; no countdown over a match that already runs */ s.sim.match.start(); return s; } if (s.coach) return s; if (s.practice) s.hud.say('Practice', this.touch ? null : 'Balls stay in play. Reset whenever you like.', 1800);
       else { let n = 3; const tick = () => { if (this.session !== s) return; if (s.paused) return setTimeout(tick, 300); if (n) { s.hud.say(String(n--), null, 0); this.audio.sfx.tick(); setTimeout(tick, 800); } else s.sim.match.start(); }; setTimeout(tick, 500); }
     } catch (e) { this.coaching = false; this.leave(); this.busy = false; if (!e.cancelled) return fail(e); hideBoot(); if (cfg?.onLeave) cfg.onLeave(); else this.go('menu'); } finally { this.busy = false; this.gate = null; }
   },
-  compile(s) { try { const d = s.draw(0, view.W, view.H); this.renderer.compile(d.scene, d.camera); } catch (e) { console.warn(e); } },
+  /** Shaders, buffers and textures of a match, made ready behind the loading screen: the card builds the shaders side by side while the loading screen goes on, then one frame is drawn that nobody sees. */
+  async compile(s) { try { const d = s.draw(0, view.W, view.H); if (this.renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.race([this.renderer.compileAsync(d.scene, d.camera), new Promise(r => setTimeout(r, 8000))]); if (this.session === s) { this.renderer.shadowMap.needsUpdate = true; this.renderer.render(d.scene, d.camera); } } catch (e) { console.warn(e); } },
+  /** The same for the hall while the menu is up and nothing else happens, so that Play starts sooner. */
+  async warm() { const r = this.renderer, V = this.playMod, scene = V.venue(); if (!scene || this.session || this.busy || this.warmed || !r.extensions.has('KHR_parallel_shader_compile')) return; /* without it the menu would stop for a moment */ this.warmed = true; const views = []; try {
+      const S = prefs.setup, all = this.assets.allSpecs(), idle = () => new Promise(f => (globalThis.requestIdleCallback || setTimeout)(f, { timeout: 2000 })), free = () => !this.session && !this.busy && !this.glEl; // the robots that a match will probably bring
+      for (const s of all.length <= 4 ? all : [S.partner, S.opp1, S.opp2].map(this.getSpec).filter(Boolean)) { if (!free()) return; await idle(); const v = V.warmRobot(s, this.mobile); views.push(v); await v.load(); }
+      const cam = V.warmCamera(); for (const v of views) scene.add(v.group); await r.compileAsync(scene, cam); if (!free()) return; const auto = r.shadowMap.autoUpdate; r.shadowMap.needsUpdate = true; r.setScissorTest(true); r.setScissor(0, 0, 1, 1); r.render(scene, cam); r.setScissorTest(false); r.shadowMap.autoUpdate = auto; this.frame(0); } catch (e) { console.warn(e); } finally { for (const v of views) v.dispose(); } },
   finish() { const s = this.session; if (!s) return; s.paused = true; this.audio.hush(); this.input.active = false; this.screen = 'results'; s.hud.root.hidden = true; if (!s.cfg && !s.practice && !s.online) import('./ui/modes/index.js').then(m => m.noteMatch(s, { legal: !prefs.setup.driveAuto && !s.skipped })); const el = s.cfg?.onEnd ? s.cfg.onEnd(s) : this.screens.results(this, s.sim, s.stats, s.me); if (!el) return; this.el = null; this.mount(el, true); s.rig.set('broadcast'); this.orbiting = true; },
   pause() { const s = this.session; if (!s || this.screen !== 'play' || this.overlay) return; s.paused = !s.online; /* an online match never stops for one player */ this.input.active = false; this.audio.hush(!s.online); this.overlay = this.screens.pause(this, { practice: s.practice && !s.cfg?.noReset, cfg: s.cfg }); ui.append(this.overlay); },
   resume() { if (this.glEl) return; /* nothing to see yet */ if (this.endEdit) return this.endEdit(); /* first done with moving the buttons, then back to the pause sheet */ this.closeSettings?.(); this.overlay?.remove(); this.overlay = null; if (this.session) { this.session.paused = false; this.input.active = true; document.activeElement?.blur?.(); } },
@@ -74,8 +80,8 @@ const app = {
   // ---- rendering
   /** level: set by adapt(). Without it the choice in the settings counts, and what adapt() has learned is forgotten. */
   setQuality(level) {
-    this.quality = prefs.quality === 'auto' ? this.mobile ? 'mid' : 'high' : prefs.quality; if (level != null) this.ql = level; else { this.ql = this.q0 = this.quality === 'low' ? 3 : this.quality === 'mid' ? 1 : 0; this.qKey = prefs.quality + prefs.fpsCap; this.slow = [0, 0, 0, 0, 0]; this.good = 0; this.before = null; this.held = this.heavy = false; }
-    const max = [2, 1.5, 1.25, 1, .8][this.ql], r = Math.min(devicePixelRatio || 1, max); this.renderer.setPixelRatio(r); const sh = this.ql < 4; if (this.renderer.shadowMap.enabled !== sh) { this.renderer.shadowMap.enabled = sh; for (const s of [this.stage?.scene, this.playMod?.venue()]) s?.traverse(o => { if (o.material) o.material.needsUpdate = true; }); } this.playMod?.fieldQuality(this.ql >= 3); this.resize();
+    this.quality = prefs.quality === 'auto' ? this.mobile ? 'mid' : 'high' : prefs.quality; if (level != null) this.ql = level; else { this.ql = this.q0 = this.quality === 'low' ? 3 : this.quality === 'mid' ? 1 : 0; this.qKey = prefs.quality + prefs.fpsCap; this.slow = [0, 0, 0, 0, 0]; this.good = 0; this.before = null; this.held = this.heavy = this.steady = false; }
+    const max = [2, 1.5, 1.25, 1, .8][this.ql], r = Math.min(devicePixelRatio || 1, max); this.renderer.setPixelRatio(r); for (const l of [this.stage?.key, this.playMod?.keyLight()]) if (l) l.shadow.intensity = this.ql < 4 ? 1 : 0; /* faded out, not switched off: that would build every shader anew, in the middle of a match that is slow already */ this.playMod?.fieldQuality(this.ql >= 3); this.resize();
   },
   resize() { refresh(); this.renderer.setSize(view.W, view.H, false); this.session?.touch?.place(); this.layout(); },
   layout() { // where the garage robot may sit: the gap the current screen leaves free
@@ -83,21 +89,29 @@ const app = {
   },
   frame(dt) {
     try { this.pad?.tick(); } catch (e) { if (!this.padErr) console.error(this.padErr = e); } // a pad must never stop the game
-    const W = view.W, H = view.H, s = this.session; let d;
+    if (!boot.hidden) return; // nobody sees it, and loading needs the time
+    const W = view.W, H = view.H, s = this.session, t0 = performance.now(); let d;
     if (s && this.screen !== 'loading') { if (!s.paused) s.step(dt); if (this.screen === 'results' && !reducedMotion()) s.rig.orbit.a += dt * .12; d = s.draw(dt, W, H); }
     else { if (this.el?.matches('.setup,.opaque')) return; this.stage.update(dt, W, H); d = this.stage; }
-    // Phones refresh shadows every other frame; a robot's shadow is at most one frame old.
-    const sm = this.renderer.shadowMap; sm.autoUpdate = !(this.mobile && s); if (!sm.autoUpdate && (this.fn = (this.fn || 0) + 1) % 2 === 0) sm.needsUpdate = true;
-    this.renderer.render(d.scene, d.camera);
+    // Phones refresh shadows every other frame; a robot's shadow is at most one frame old. At 30 frames a second it would show, so there every frame has its own.
+    const sm = this.renderer.shadowMap; sm.autoUpdate = !(this.mobile && s) && this.ql < 4; if (!sm.autoUpdate && this.ql < 4 && ((this.fn = (this.fn || 0) + 1) % 2 === 0 || dt > .025)) sm.needsUpdate = true;
+    this.work += (performance.now() - t0 - this.work) * .05; this.renderer.render(d.scene, d.camera);
+  },
+  /** Frames a second worth drawing now. A phone in the menus or in a pause has nothing to show that needs more, and stays cool. */
+  fpsLimit() {
+    const cap = Math.min(prefs.fpsCap || Infinity, this.steady ? 30 : Infinity); if (!this.mobile || this.stage?.grab > 1.4 || this.testMode) return isFinite(cap) ? cap : 0;
+    const s = this.session, rest = s ? s.paused && !!this.overlay ? 10 : this.screen === 'results' ? 30 : 0 : this.screen === 'loading' ? 0 : 30; return rest ? Math.min(cap, rest) : isFinite(cap) ? cap : 0;
   },
   adapt(ms) { // average frame time decides resolution, then shadows
-    if (document.hidden || this.glEl) return; this.acc = (this.acc || 0) + ms; this.cnt = (this.cnt || 0) + 1; if (this.cnt < 90) return; const avg = this.acc / this.cnt, span = this.acc, s = this.session; this.acc = this.cnt = 0; if (this.session) this.session.fps = Math.round(1000 / avg);
+    if (document.hidden || this.glEl || this.mobile && this.fpsLimit() && this.fpsLimit() < 30) return; this.acc = (this.acc || 0) + ms; this.cnt = (this.cnt || 0) + 1; if (this.cnt < 90) return; const avg = this.acc / this.cnt, span = this.acc, s = this.session; this.acc = this.cnt = 0; if (this.session) this.session.fps = Math.round(1000 / avg);
     if (prefs.quality !== 'auto' || this.held) return;
-    if (avg <= Math.max(20, 1000 / (prefs.fpsCap || 60) + 4)) { // fast: after 20 good seconds one step back up, but never to a step that was too slow twice. When a match was slow, only matches count.
-      if (this.ql <= this.q0 || this.slow[this.ql - 1] > 1) return; if (s || !this.heavy) this.good += span; if (this.good < 20000 || this.ql === 4 && s && !s.paused && this.screen === 'play') return; // shadows come back between matches or in a pause, since that stops the picture for a moment
+    if (avg <= Math.max(20, 1000 / (this.fpsLimit() || 60) + 4)) { // fast: after 20 good seconds one step back up, but never to a step that was too slow twice. When a match was slow, only matches count.
+      if (this.ql <= this.q0 || this.slow[this.ql - 1] > 1) return; if (s || !this.heavy) this.good += span; if (this.good < 20000) return;
       this.good = 0; this.setQuality(this.ql - 1); if (this.ql === this.q0) this.before = null; return;
     }
     this.good = 0;
+    // A phone that stays below 60 with all we can spare gets an even 30, with a sharp picture again: that looks better than anything in between and heats less. The same at once when the physics and not the picture takes the time.
+    if (this.mobile && s && !this.steady && (this.ql >= 3 || this.work > avg * .7)) { this.steady = true; this.tries = (this.tries || 0) + 1; this.setQuality(Math.min(this.ql, this.q0 + 1)); this.before = null; return; }
     if (this.ql < 4) { if (!(this.session?.simMs > 12)) { this.before ||= [this.ql, avg]; this.slow[this.ql]++; this.heavy = !!s; this.setQuality(this.ql + 1); } }
     else if (this.before && avg > this.before[1] * .92) { this.held = true; this.setQuality(this.before[0]); } // it did not help at all: the browser itself holds the rate, as Safari does at 30 on a Mac or iPhone saving power
   },
@@ -114,14 +128,17 @@ const app = {
 async function start() {
   wake(true); offer('Reload the page', () => location.reload(), 20000);
   progress('engine', 3, .05, 'Loading the engine'); progress('field', 3, 0); progress('robot', 3, 0);
-  const [THREE, R, assets, stageMod, screens, inputMod, audio, tabs, padMod] = await Promise.all([import('three'), import('rapier'), import('./render/assets.js'), import('./render/garageStage.js'), import('./ui/screens.js'), import('./ui/input.js'), import('./ui/audio.js'), import('./ui/home.js'), import('./ui/pad/index.js')]);
-  progress('engine', 3, .6); app.RAPIER = R.default?.init ? R.default : R; const [autos, playMod] = await Promise.all([import('./game/autos.js').catch(() => ({ AUTOS: [] })), import('./ui/play.js'), app.RAPIER.init?.()]); try { app.RAPIER.__ready = true; } catch {}
+  // Everything at once: the models are on their way while the scripts are still being read, and the physics is compiled while it arrives.
+  const early = import('./render/assets.js').then(a => { const quiet = p => { p.catch(() => {}); return p; }; return { field: quiet(a.loadGLB('assets/field/field.glb', p => progress('field', 3, p))), data: quiet(a.fetchJSON('assets/field/field.json')), list: quiet(a.loadCatalogue().then(() => { const s = a.getSpec(prefs.robot); if (s) a.loadGLB(a.robotModelPath(s, app.mobile), p => progress('robot', 3, p)).catch(() => {}); })) }; });
+  const physics = import('rapier').then(async R => { const P = app.RAPIER = R.default?.init ? R.default : R; await P.init?.(); try { P.__ready = true; } catch {} }); early.catch(() => {}); physics.catch(() => {});
+  const [THREE, assets, stageMod, screens, inputMod, audio, tabs, padMod] = await Promise.all([import('three'), import('./render/assets.js'), import('./render/garageStage.js'), import('./ui/screens.js'), import('./ui/input.js'), import('./ui/audio.js'), import('./ui/home.js'), import('./ui/pad/index.js')]);
+  progress('engine', 3, .6); const [autos, playMod] = await Promise.all([import('./game/autos.js').catch(() => ({ AUTOS: [] })), import('./ui/play.js'), physics]);
   Object.assign(app, { THREE, assets, screens, tabs, audio, autos: autos.AUTOS, playMod, getSpec: assets.getSpec, input: new inputMod.Input() }); audio.setScene(() => document.hidden || app.overlay && app.session?.paused ? 'off' : app.session && app.screen === 'play' ? 'match' : 'menu'); app.pad = new padMod.PadUI(app); progress('engine', 3, 1, 'Loading the field');
   const r = app.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1; app.setQuality();
-  app.fieldData = await assets.fetchJSON('assets/field/field.json'); await assets.loadCatalogue(); if (!assets.allSpecs().length) assets.setSpec((await import('./sim/placeholderSpec.js')).PLACEHOLDER_MECANUM); if (!assets.getSpec(prefs.robot)) prefs.robot = assets.allSpecs()[0].id;
+  { const e = await early; app.fieldData = await e.data; await e.list; } if (!assets.allSpecs().length) assets.setSpec((await import('./sim/placeholderSpec.js')).PLACEHOLDER_MECANUM); if (!assets.getSpec(prefs.robot)) prefs.robot = assets.allSpecs()[0].id;
   app.stage = new stageMod.GarageStage(r, { mobile: app.mobile, still: reducedMotion() || app.testMode });
   const G = gate(); offer('Start without waiting', G.stop, 6000); // Play loads what is missing, and the robot appears when it arrives
-  await G.wait(Promise.all([playMod.buildVenue(r, app.fieldData, app.mobile, p => progress('field', 3, p)), Promise.race([document.fonts?.load?.('400 20px "Gasoek One"').catch(() => {}), new Promise(r => setTimeout(r, 5000))]), app.showRobot(app.mySpec(), p => progress('robot', 3, p, 'Loading your robot'))])).catch(e => { if (!e.cancelled) throw e; });
+  await G.wait(Promise.all([playMod.buildVenue(r, app.fieldData, app.mobile, p => progress('field', 3, p)), Promise.race([document.fonts?.load?.('400 20px "Gasoek One"').catch(() => {}), new Promise(r => setTimeout(r, 2500))]), app.showRobot(app.mySpec(), p => progress('robot', 3, p, 'Loading your robot'))])).catch(e => { if (!e.cancelled) throw e; });
   progress('field', 3, 1); progress('robot', 3, 1);
   const I = app.input, S = () => app.session; I.on('pause', () => app.overlay ? app.resume() : app.pause()); I.on('camera', () => S()?.nextCamera()); I.on('map', () => S()?.flip('map')); I.on('telemetry', () => S()?.flip('telemetry')); I.on('path', () => S()?.flip('path')); I.on('hud', () => S()?.hideHud()); I.on('refused', w => S()?.refused(w)); I.on('toggle', a => a === 'intake' && S()?.intakeSays()); I.on('intakefull', () => S()?.intakeSays(true)); I.on('nectar', () => S()?.nectar()); I.on('reset', () => S()?.resetField());
   I.on('centric', () => { prefs.view.centric = prefs.view.centric === 'field' ? 'robot' : 'field'; save(); S()?.hud.toast(prefs.view.centric === 'field' ? 'Field centric' : 'Robot centric', '', 1300); });
@@ -134,9 +151,10 @@ async function start() {
   document.addEventListener('gesturestart', e => e.preventDefault()); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); app.glLost(); }); canvas.addEventListener('webglcontextrestored', () => app.glBack());
   addEventListener('online', () => { if (!app.session && !app.busy && app.stage.view?.isBox) app.robotChanged(); });
   try { (await import('./ui/progress/index.js')).install(app); } catch (e) { console.warn('progress', e); } // the game works without it
-  app.go('menu'); app.up = true; hideBoot(); if (view.turned && prefs.turnHint && !app.testMode) { prefs.turnHint = false; save(); app.notice('Turn your phone sideways. Rather hold it upright? You, Settings, Touch.'); } if (document.querySelector('meta[name=scrimyard-server]')) import('./ui/online.js').then(m => m.boot(app)).catch(e => { console.error(e); app.notice('Online play did not load. Reload the page to try again.'); });
+  app.go('menu'); app.up = true; hideBoot(); if (!flags.includes('test-noloop')) setTimeout(() => (globalThis.requestIdleCallback || setTimeout)(() => app.warm()), 1500); if (view.turned && prefs.turnHint && !app.testMode) { prefs.turnHint = false; save(); app.notice('Turn your phone sideways. Rather hold it upright? You, Settings, Touch.'); } if (document.querySelector('meta[name=scrimyard-server]')) import('./ui/online.js').then(m => m.boot(app)).catch(e => { console.error(e); app.notice('Online play did not load. Reload the page to try again.'); });
   const clock = app.clock = new FrameClock(); let ms = 0;
-  const loop = now => { if (!app.stopped) requestAnimationFrame(loop); ms += clock.tick(now); if (clock.n === 60 && clock.blurred) app.guarded(); if (prefs.fpsCap && ms < 1000 / prefs.fpsCap - 2) return; try { app.frame(Math.min(.1, Math.max(0, ms / 1000))); } catch (e) { console.error(e); if ((app.errs = (app.errs || 0) + 1) > 5) { app.stopped = true; fail(e); } } if (ms < 250) app.adapt(ms); ms = 0; };
+  const pace = app.pace = new Pace(); // first the sharpness, then the picture: the other way round the changed canvas would stay empty for one frame, and flicker
+  const loop = now => { if (!app.stopped) requestAnimationFrame(loop); const t = clock.tick(now); ms += t; if (clock.n === 60 && clock.blurred) app.guarded(); if (!pace.due(t, app.fpsLimit())) return; if (ms < 250) app.adapt(ms); try { app.frame(Math.min(.1, Math.max(0, ms / 1000))); } catch (e) { console.error(e); if ((app.errs = (app.errs || 0) + 1) > 5) { app.stopped = true; fail(e); } } ms = 0; };
   if (!flags.includes('test-noloop')) requestAnimationFrame(loop);
 }
 window.__game = { app, get sim() { return app.session?.sim; }, setCmd(c) { if (app.session) app.session.manual = c; }, frame: dt => app.frame(dt), step(n = 1) { const s = app.session; for (let i = 0; i < n; i++) { if (s.manual) Object.assign(s.me.cmd, s.manual); s.sim.step(); for (const e of s.sim.drainEvents()) s.event(e); if (i % 12 === 11) s.stats.sample(.05); } s.snap(); s.acc = 0; }, prefs };
