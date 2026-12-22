@@ -53,7 +53,7 @@ export class Play {
     this.hud = new Hud({ alliance: S.alliance, practice: this.practice, tank: this.tank, touch: !!this.touch, actions: { pause: () => app.pause(), camera: () => this.nextCamera(), map: () => this.flip('map'), telemetry: () => this.flip('telemetry'), reset: () => this.resetField(), mute: () => app.mute() } });
     if (this.touch && !cfg?.watch) { this.hud.root.append(this.touch.root); this.hud.root.classList.toggle('onpad', app.input.device === 'gamepad'); } if (cfg?.watch) this.hud.root.classList.add('watching'); if (game?.el) this.hud.root.append(game.el);
     this.placed = () => { this.balls.clear(); this.snap(); }; // a mode moved robots or balls: do not draw a slide
-    app.input.resetToggles(!!this.touch && app.input.device !== 'gamepad'); this.prev = this.sim.robots.map(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion() })); this.pose = this.sim.robots.map(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), yaw: 0 })); this.balls = new Map(); this.hives = {}; this.snap();
+    app.input.resetToggles(); this.prev = this.sim.robots.map(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion() })); this.pose = this.sim.robots.map(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), yaw: 0 })); this.balls = new Map(); this.hives = {}; this.snap();
     for (let i = 0; i < 40 && this.sim.match.phase === 'pre'; i++) this.sim.step(); this.sim.drainEvents(); this.snap(); if (app.coaching) { this.coach = new Coach(this); app.coaching = false; }
   }
   extras() {
@@ -173,6 +173,6 @@ export class Play {
   setCamera(id) { this.rig.set(id); prefs.view.camera = id; save(); }
   flip(k) { prefs.view[k] = !prefs.view[k]; save(); this.hud.syncButtons(); }
   nectar() { if (!this.sim.match.requestNectar(this.me.alliance)) this.hud.toast('No NECTAR allowed yet. Tip your HIVE, or wait for the last 60 seconds.', '', 2600); }
-  resetField() { if (!this.practice || this.cfg?.noReset) return; try { this.sim.match.resetField(); } catch (e) { console.warn(e); } this.app.input.resetToggles(!!this.touch && this.app.input.device !== 'gamepad'); this.balls.clear(); fieldView.reset?.(this.sim); this.snap(); this.rig.cut = true; this.hud.toast('Field reset', '', 1400); }
+  resetField() { if (!this.practice || this.cfg?.noReset) return; try { this.sim.match.resetField(); } catch (e) { console.warn(e); } this.app.input.resetToggles(); this.balls.clear(); fieldView.reset?.(this.sim); this.snap(); this.rig.cut = true; this.hud.toast('Field reset', '', 1400); }
   dispose() { hush(true); this.views.forEach(v => v.dispose()); this.ring.removeFromParent(); this.mark.removeFromParent(); this.dots.removeFromParent(); this.hud.root.remove(); this.app.input.touch.hold = {}; try { this.sim.dispose(); } catch {} }
 }

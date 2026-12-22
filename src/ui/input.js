@@ -26,7 +26,8 @@ export class Input {
   /** True while keys and buttons drive the robot. */
   get active() { return this.on_; }
   set active(v) { v = !!v; if (v === this.on_) return; this.on_ = v; this.binds?.clear(); for (const a in this.padHold) this.padHold[a] = false; this.pads?.guard(); } // what is held now belonged to the other screen
-  resetToggles(auto = false) { this.toggles = { intake: auto, aim: true, spin: false }; this.rpmTrim = 0; Object.assign(this.touch, { burst: 0, aim: null, shot: null }); }
+  /** The intake runs from the start; it stops by itself at four balls (prefs.stopFull). */
+  resetToggles() { this.toggles = { intake: true, aim: true, spin: false }; this.rpmTrim = 0; Object.assign(this.touch, { burst: 0, aim: null, shot: null }); }
   on(name, fn) { (this.listeners[name] ||= []).push(fn); }
   fire(name, arg) { for (const f of this.listeners[name] || []) f(arg); this.any?.(name, arg); }
 

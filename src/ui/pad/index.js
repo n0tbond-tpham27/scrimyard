@@ -38,7 +38,7 @@ export class PadUI {
   /** Touch controls step aside for a pad, and come back with a touch. */
   device(d) {
     const s = this.app.session; document.documentElement.dataset.device = d; this.key = ''; if (!s?.touch) return; s.hud.root.classList.toggle('onpad', d === 'gamepad'); const T = this.input.touch; T.hold = {}; Object.assign(T, { lx: 0, ly: 0, rx: 0, ry: 0, fx: 0, fy: 0, burst: 0, aim: null });
-    if (d === 'gamepad') this.input.toggles.intake = false; else if (d === 'touch' && !prefs.allButtons) this.input.toggles.intake = true; // there is no intake button on the glass, so it runs by itself there
+    if (d === 'touch' && !prefs.allButtons) this.input.toggles.intake = true; // there is no intake button on the glass, so it runs by itself there
     s.touch.place();
   }
 
@@ -47,7 +47,7 @@ export class PadUI {
   hints() {
     const s = this.app.session, m = s?.sim?.match, on = !!s && this.app.screen === 'play' && this.input.device === 'gamepad' && !!this.input.pads.cur && prefs.pad.hints && !s.cfg?.watch && !s.bare && !this.app.overlay && (s.practice || m.phase === 'pre' || m.phase === 'auto' || m.phase === 'transition' || m.phase === 'teleop' && m.clock > 100);
     if (!on) { if (this.box) { this.box.remove(); this.box = null; this.key = ''; } return; } if (this.box && this.box.parentElement === s.hud.root && this.key && ((this.n = (this.n || 0) + 1) % 15 || this.key === this.sig())) return;
-    this.key = this.sig(); this.box?.remove(); const f = buttonName(s.me.spec), L = [['shoot', 'Shoot'], ['intakeHold', 'Intake'], ['reverse', 'Reverse intake'], ['slow', 'Slow'], f && ['flower', f === 'FLOWER' ? 'FLOWER (hold)' : f], ['nectar', 'Ask for NECTAR'], ['pause', 'Pause']].filter(Boolean), B = this.input.gp, side = b => (+(b || 'a0').slice(1) > 1) !== prefs.pad.swap ? 'R' : 'L';
+    this.key = this.sig(); this.box?.remove(); const f = buttonName(s.me.spec), L = [['shoot', 'Shoot'], ['intake', 'Intake on / off'], ['reverse', 'Reverse intake'], ['slow', 'Slow'], f && ['flower', f === 'FLOWER' ? 'FLOWER (hold)' : f], ['nectar', 'Ask for NECTAR'], ['pause', 'Pause']].filter(Boolean), B = this.input.gp, side = b => (+(b || 'a0').slice(1) > 1) !== prefs.pad.swap ? 'R' : 'L';
     this.box = h('dl', { class: 'padhints' }, h('div', {}, h('dt', {}, stick(side(B.axY))), h('dd', {}, 'Drive')), h('div', {}, h('dt', {}, stick(side(B.axTurn))), h('dd', {}, 'Turn')), L.map(([a, t]) => { const g = forAction(a, this.input); return g && h('div', {}, h('dt', {}, g), h('dd', {}, t)); })); s.hud.root.append(this.box);
   }
   sig() { const p = this.input.pads.cur; let k = (p?.brand || '') + prefs.pad.names + prefs.flipAB + prefs.flipXY + prefs.pad.swap; const B = this.input.gp; for (const a in B) k += B[a]; return k; }
