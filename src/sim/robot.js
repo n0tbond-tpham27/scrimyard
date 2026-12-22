@@ -10,6 +10,7 @@ export { validateSpec } from './robot/spec.js';
 
 const LOOP = 5;                    // steps between control loops: 48 Hz, a typical OpMode loop
 const AIM_EVERY = 12;              // 20 Hz aim refresh
+const FLIP_S = 2;                  // a robot lying on its side or roof this long is set back on its wheels (a help for the player: a real one would stay there)
 const ELECTRONICS_A = 1.0;         // hubs, camera, holding servos, estimate
 export const newCmd = () => ({ fwd:0, strafe:0, turn:0, intake:0, shoot:false, spin:false, autoAim:false, turret:0, hood:0, flower:false, rpmTrim:0 });
 
@@ -82,12 +83,24 @@ export class Robot {
   /** teleport upright and at rest, with every mechanism, the battery and all timers as at the start; balls in the path stay in */
   reset(st = this.start) {
     this.body.setTranslation({ x:st.x, y:0, z:st.z }, true); this.body.setRotation(yawQuat(st.yaw || 0), true); this.body.setLinvel({ x:0,y:0,z:0 }, true); this.body.setAngvel({ x:0,y:0,z:0 }, true);
-    for (const q of this._pass) this.endPass(q.ball);
+    for (const q of this._pass) this.endPass(q.ball); this.flipT = 0; this.lastYaw = st.yaw || 0;
     const path = this.path, k = this.carry, main = path.items.slice(), lane = path.lane?.items.slice() || [];
     this._pass = []; this.initMechanisms(); const alive = it => it.ball.body && it.ball.state === 'held' && it.ball.holder === this.index;
     if (k && alive(k.it)) { const it = k.it; it.s = 0; it.v = 0; it.off = [0,0,0]; (it.lane ? lane : main).push(it); }
     this.path.items.push(...main.filter(alive)); if (this.path.lane) for (const it of lane.filter(alive)) { it.lane = this.path.lane; this.path.lane.items.push(it); }
     this.syncHeld(); this.read(); this.stale = true; this.writeHeld();
+  }
+  /** Lies on its side or roof (more than 60 degrees over), or is stuck leaning by more than 25: after FLIP_S back on its wheels, facing as it last did, at the nearest place with room. Balls on board, battery and mechanisms stay as they are. */
+  right(dt) {
+    const up = this.R[4]; if (up > 0.9) this.lastYaw = this.yaw; if (up > 0.9 || up > 0.5 && Math.hypot(this.v[0], this.v[2]) > 0.15) { this.flipT = 0; return; } // leaning on something counts too once it is stuck there
+    if ((this.flipT = (this.flipT || 0) + dt) < FLIP_S) return; this.flipT = 0;
+    const X = this.box ??= bounds(this.spec), R = this.sim.RAPIER, yaw = this.lastYaw ?? this.yaw, q = yawQuat(yaw), H = (this.spec.dims.h - 0.03)/2, shape = new R.Cuboid(X.hx, H, X.hz), c = Math.cos(yaw), s = Math.sin(yaw), lim = 1.79 - Math.hypot(X.hx, X.hz);
+    const at = this.comW, free = (x, z) => !this.sim.world.intersectionWithShape({ x:x + X.cx*c + X.cz*s, y:0.03 + H, z:z - X.cx*s + X.cz*c }, q, shape, undefined, (4 << 16) | (1 | 4 | 8), undefined, this.body);
+    let x = clamp(at[0], -lim, lim), z = clamp(at[2], -lim, lim);
+    search: for (let r = 0; r <= 1.2; r += 0.1) for (let k = 0, n = r ? 12 : 1; k < n; k++) { const a = Math.atan2(-at[2], -at[0]) + (k % 2 ? 1 : -1)*Math.ceil(k/2)*Math.PI/6, u = clamp(at[0] + r*Math.cos(a), -lim, lim), w = clamp(at[2] + r*Math.sin(a), -lim, lim); if (free(u, w)) { x = u; z = w; break search; } } // towards the middle of the field first
+    const o = { x:0, y:0, z:0 }; this.body.setTranslation({ x, y:0, z }, true); this.body.setRotation(q, true); this.body.setLinvel(o, true); this.body.setAngvel(o, true); this.read(); this.vPrev.fill(0); this.holdYaw = null;
+    for (const b of this.sim.balls.near({ x, y:0.15, z }, 0.4)) if (b.state === 'free') this.passThrough(b, 0.4);
+    this.sim.emit?.('righted', { robot:this.index });
   }
   /** let a ball that just left the robot clear this robot's colliders (and only this robot's) */
   passThrough(ball, t) {
@@ -205,7 +218,7 @@ export class Robot {
       b.quat.x = q.x*k + q.y*s; b.quat.y = q.y*k - q.x*s; b.quat.z = q.z*k + q.w*s; b.quat.w = q.w*k - q.z*s; }
   }
   postStep(dt) {
-    this.read(); this.stale = false; this.writeHeld();
+    this.read(); this.right(dt); this.stale = false; this.writeHeld();
     // what the balls inside feel: gravity plus the robot's own acceleration (20 ms average), robot frame
     { const V = this.v, q = this.vPrev, k = 0.2, f = rotT(this.R, [clamp((V[0]-q[0])/dt, -60, 60), clamp((V[1]-q[1])/dt, -20, 20) + 9.81, clamp((V[2]-q[2])/dt, -60, 60)], this._f || (this._f = [0,0,0])); for (let i = 0; i < 3; i++) { this.acc[i] += k*(f[i] - this.acc[i]); q[i] = V[i]; } }
     const T = this.telemetry, sh = this.launcher, sol = this.solution, D = this.drive;

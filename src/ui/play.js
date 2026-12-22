@@ -102,6 +102,7 @@ export class Play {
     else if (e.type === 'humanNectar') { if (mine) { sfx.nectar(); hud.toast(`NECTAR in your LOADING ZONE, ${e.left} left`, e.alliance); } }
     else if (e.type === 'shot') { sfx.shot(); if ((e.robot ?? e.index) === me.index) this.app.input.rumble(.35, 70, true); }
     else if (e.type === 'intake') { if ((e.robot ?? e.index) === me.index) sfx.intake(); }
+    else if (e.type === 'righted') { if (e.robot === me.index) hud.toast('Back on its wheels', me.alliance, 1600); }
     else if (e.type === 'jam') { if ((e.robot ?? e.index) === me.index) hud.toast(this.app.input.device === 'gamepad' ? `Jam. Hold ${this.app.input.name(this.app.input.gp.reverse)} to clear it.` : 'Jam. Hold reverse to clear it.', '', 2600); }
     else if (e.type === 'collision' || e.type === 'bump') { const v = e.speed || e.dv || 1; sfx.bump(v); this.app.input.rumble(Math.min(1, v / 3), 110); }
     else if (e.type === 'ballHit' || e.type === 'hit') sfx.hit(e.speed || e.v || 2);
