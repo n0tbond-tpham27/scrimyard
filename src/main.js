@@ -51,11 +51,14 @@ const app = {
   finish() { const s = this.session; if (!s) return; s.paused = true; this.audio.hush(); this.input.active = false; this.screen = 'results'; s.hud.root.hidden = true; if (!s.cfg && !s.practice && !s.online) import('./ui/modes/index.js').then(m => m.noteMatch(s, { legal: !prefs.setup.driveAuto && !s.skipped })); const el = s.cfg?.onEnd ? s.cfg.onEnd(s) : this.screens.results(this, s.sim, s.stats, s.me); if (!el) return; this.el = null; this.mount(el, true); s.rig.set('broadcast'); this.orbiting = true; },
   pause() { const s = this.session; if (!s || this.screen !== 'play' || this.overlay) return; s.paused = !s.online; /* an online match never stops for one player */ this.input.active = false; this.audio.hush(); this.overlay = this.screens.pause(this, { practice: s.practice && !s.cfg?.noReset, cfg: s.cfg }); ui.append(this.overlay); },
   resume() { this.closeSettings?.(); this.overlay?.remove(); this.overlay = null; if (this.session) { this.session.paused = false; this.input.active = true; document.activeElement?.blur?.(); } },
-  settings() { const p = this.sheet = this.screens.settings(this, () => { this.closeSettings(); }); this.closeSettings = () => { this.input.capture = null; p.remove(); this.closeSettings = null; }; ui.append(p); },
+  settings() { const p = this.sheet = this.screens.settings(this, () => { this.closeSettings(); }, this.input.device === 'gamepad' ? 'pad' : undefined); this.closeSettings = () => { this.input.capture = null; p.remove(); this.closeSettings = null; }; ui.append(p); },
   /** Drag the touch controls around over the paused game. */
   editPad() { const t = this.session?.touch; if (!t) return; this.closeSettings?.(); const o = this.overlay; if (o) o.hidden = true; t.edit(() => { if (o) o.hidden = false; }); },
   nextCamera() { this.session?.nextCamera(); }, resetField() { this.session?.resetField(); },
-  hideHud() { this.session?.hideHud(true); },
+  hideHud() { this.session?.hideHud(); },
+  /** With a pad: walk over the buttons of the match display (chat, record a run, skip). The robot waits, and so does a match against bots. */
+  walkHud() { this.overlay?.remove(); this.overlay = null; this.session?.hideHud(false); this.pad.nav.hud = true; }, leaveHud() { this.pad.nav.hud = false; this.resume(); },
+  hudButtons() { return [...this.session?.hud.root.querySelectorAll('button') || []].filter(b => !b.closest('.touch,.corner') && b.getClientRects().length); },
   async openModule(m) { if (this.busy) return; try { const x = await m.load(); await x.open(this); } catch (e) { console.error(e); this.notice(`${m.name} did not load. Check your connection and try again.`); } },
   notice(t) { const e = h('p', { class: 'notice', role: 'status' }, t); ui.append(e); setTimeout(() => e.remove(), 4000); },
   mute() { prefs.audio.mute = !prefs.audio.mute; save(); this.audio.applyVolume(); this.session?.hud.syncButtons(); },
@@ -71,6 +74,7 @@ const app = {
     const q = this.el?.querySelector?.('[data-stage]'), r = q && rect(q); if (this.stage) this.stage.setFrame(r && r.width > 40 ? { x: r.x, y: r.y, w: r.width, h: Math.max(r.height, 90) } : null);
   },
   frame(dt) {
+    try { this.pad?.tick(); } catch (e) { if (!this.padErr) console.error(this.padErr = e); } // a pad must never stop the game
     const W = view.W, H = view.H, s = this.session; let d;
     if (s && this.screen !== 'loading') { if (!s.paused) s.step(dt); if (this.screen === 'results' && !reducedMotion()) s.rig.orbit.a += dt * .12; d = s.draw(dt, W, H); }
     else { if (this.el?.matches('.setup,.opaque')) return; this.stage.update(dt, W, H); d = this.stage; }
@@ -87,9 +91,9 @@ const app = {
 async function start() {
   wake(true);
   progress('engine', 3, .05, 'Loading the engine'); progress('field', 3, 0); progress('robot', 3, 0);
-  const [THREE, R, assets, stageMod, screens, inputMod, audio, tabs] = await Promise.all([import('three'), import('rapier'), import('./render/assets.js'), import('./render/garageStage.js'), import('./ui/screens.js'), import('./ui/input.js'), import('./ui/audio.js'), import('./ui/home.js')]);
+  const [THREE, R, assets, stageMod, screens, inputMod, audio, tabs, padMod] = await Promise.all([import('three'), import('rapier'), import('./render/assets.js'), import('./render/garageStage.js'), import('./ui/screens.js'), import('./ui/input.js'), import('./ui/audio.js'), import('./ui/home.js'), import('./ui/pad/index.js')]);
   progress('engine', 3, .6); app.RAPIER = R.default?.init ? R.default : R; const [autos, playMod] = await Promise.all([import('./game/autos.js').catch(() => ({ AUTOS: [] })), import('./ui/play.js'), app.RAPIER.init?.()]); try { app.RAPIER.__ready = true; } catch {}
-  Object.assign(app, { THREE, assets, screens, tabs, audio, autos: autos.AUTOS, playMod, getSpec: assets.getSpec, input: new inputMod.Input() }); progress('engine', 3, 1, 'Loading the field');
+  Object.assign(app, { THREE, assets, screens, tabs, audio, autos: autos.AUTOS, playMod, getSpec: assets.getSpec, input: new inputMod.Input() }); app.pad = new padMod.PadUI(app); progress('engine', 3, 1, 'Loading the field');
   const r = app.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1; app.setQuality();
   app.fieldData = await assets.fetchJSON('assets/field/field.json'); await assets.loadCatalogue(); if (!assets.allSpecs().length) assets.setSpec((await import('./sim/placeholderSpec.js')).PLACEHOLDER_MECANUM); if (!assets.getSpec(prefs.robot)) prefs.robot = assets.allSpecs()[0].id;
   app.stage = new stageMod.GarageStage(r, { mobile: app.mobile, still: reducedMotion() || app.testMode });
@@ -97,7 +101,6 @@ async function start() {
   progress('field', 3, 1); progress('robot', 3, 1);
   const I = app.input, S = () => app.session; I.on('pause', () => app.overlay ? app.resume() : app.pause()); I.on('camera', () => S()?.nextCamera()); I.on('map', () => S()?.flip('map')); I.on('telemetry', () => S()?.flip('telemetry')); I.on('path', () => S()?.flip('path')); I.on('hud', () => S()?.hideHud()); I.on('refused', w => S()?.refused(w)); I.on('nectar', () => S()?.nectar()); I.on('reset', () => S()?.resetField());
   I.on('centric', () => { prefs.view.centric = prefs.view.centric === 'field' ? 'robot' : 'field'; save(); S()?.hud.toast(prefs.view.centric === 'field' ? 'Field centric' : 'Robot centric', '', 1300); });
-  I.on('padconnect', () => S()?.hud.toast('Controller connected')); I.on('padlost', () => app.pause());
   // P or Esc also closes the pause sheet, when key input to the robot is off.
   addEventListener('keydown', e => { if (I.capture) return; if (app.closeSettings && e.code === 'Escape') { e.stopImmediatePropagation(); app.closeSettings(); } else if (app.setupEl && e.code === 'Escape') { app.setupEl.remove(); app.setupEl = null; } else if (app.overlay && prefs.kb.pause.includes(e.code)) { e.stopImmediatePropagation(); e.preventDefault(); app.resume(); } }, true);
   for (const t of ['resize', 'orientationchange']) addEventListener(t, () => app.resize()); document.addEventListener('fullscreenchange', () => { app.resize(); app.el?.refresh?.(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { app.pause(); app.audio.hush(); } }); addEventListener('pointerdown', () => audio.unlock(), { capture: true });

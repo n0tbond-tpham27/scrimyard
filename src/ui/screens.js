@@ -2,8 +2,9 @@
 import { h, btn, icon, segmented, select, toggle, slider } from './dom.js';
 import { creditCard, openAdd } from './teams.js';
 import { SOON } from './soon.js';
-import { prefs, save, KB_DEFAULT, GP_DEFAULT, ACTIONS, isTouch } from './store.js';
-import { keyName, padName } from './input.js';
+import { prefs, save, KB_DEFAULT, GP_DEFAULT, PAD_DEFAULT, ACTIONS, isTouch } from './store.js';
+import { keyName } from './input.js';
+import { padTab } from './pad/panel.js';
 import { ratings, facts, teamLine, provenance, isOurs } from './specs.js';
 import { tabs } from './home.js';
 import { mountMark, line, VOICE } from './brand.js';
@@ -39,14 +40,13 @@ export const sheet = (title, body, foot, close, cls = '') => {
 };
 export function settings(app, close, tab = isTouch() ? 'touch' : 'keys') {
   const body = h('div', { class: 'grp tabbed1' }), S = prefs, ch = (f) => v => { f(v); save(); app.applyPrefs(); };
-  const restore = () => btn('Restore default controls', () => { S.kb = structuredClone(KB_DEFAULT); S.gp = structuredClone(GP_DEFAULT); save(); draw(); }, { cls: 'flat' });
-  const bindRow = (a, kind) => {
-    const cur = () => kind === 'kb' ? (S.kb[a] || []).map(keyName).join(' or ') || 'None' : padName(S.gp[a]);
-    const b = h('button', { type: 'button', onclick: () => { b.classList.add('wait'); b.textContent = kind === 'kb' ? 'Press a key' : a.startsWith('ax') ? 'Push a stick' : 'Press a button';
-      app.input.capture = { kind, axis: a.startsWith('ax'), done: c => { if (kind === 'kb') { if (c !== 'Escape' || a === 'pause') { for (const o in S.kb) if (o !== a) S.kb[o] = S.kb[o].filter(x => x !== c); S.kb[a] = [c]; } } else { for (const o in S.gp) if (o !== a && S.gp[o] === c) S.gp[o] = ''; S.gp[a] = c; } save(); draw(); } }; } }, cur()); return h('div', { class: 'bind' }, h('span', {}, ACTIONS[a]), b);
+  const restore = () => btn('Restore default controls', () => { S.kb = structuredClone(KB_DEFAULT); S.gp = structuredClone(GP_DEFAULT); S.pad = { ...structuredClone(PAD_DEFAULT), maps: S.pad.maps, zero: S.pad.zero }; save(); draw(); }, { cls: 'flat' });
+  const bindRow = a => {
+    const b = h('button', { type: 'button', 'data-id': 'kb:' + a, onclick: () => { b.classList.add('wait'); b.textContent = 'Press a key';
+      app.input.capture = { kind: 'kb', done: c => { if (c !== 'Escape' || a === 'pause') { for (const o in S.kb) if (o !== a) S.kb[o] = S.kb[o].filter(x => x !== c); S.kb[a] = [c]; } save(); draw(); } }; } }, (S.kb[a] || []).map(keyName).join(' or ') || 'None'); return h('div', { class: 'bind' }, h('span', {}, ACTIONS[a]), b);
   };
   const draw = () => { app.input.capture = null; body.replaceChildren(
-    segmented('Show', isTouch() ? [['touch', 'Touch'], ['game', 'Game'], ['pad', 'Gamepad'], ['keys', 'Keyboard']] : [['game', 'Game'], ['keys', 'Keyboard'], ['pad', 'Gamepad'], ['touch', 'Touch']], tab, v => { tab = v; draw(); }),
+    segmented('Show', isTouch() ? [['touch', 'Touch'], ['game', 'Game'], ['pad', 'Controller'], ['keys', 'Keyboard']] : [['game', 'Game'], ['keys', 'Keyboard'], ['pad', 'Controller'], ['touch', 'Touch']], tab, v => { tab = v; draw(); }),
     ...(tab === 'game' ? [
       segmented('Drive direction', [['field', 'Field centric'], ['robot', 'Robot centric']], S.view.centric, ch(v => S.view.centric = v)), h('p', { class: 'hint' }, 'Field centric: pushing the stick up always drives away from your driver station.'),
       segmented('Where you stand', [['auto', 'By station'], ['audience', 'Audience end'], ['middle', 'Middle'], ['far', 'Far end']], S.view.seat, ch(v => S.view.seat = v)),
@@ -55,8 +55,8 @@ export function settings(app, close, tab = isTouch() ? 'touch' : 'keys') {
       slider('Turn speed', .3, 1, .05, S.turnRate, ch(v => S.turnRate = v), v => Math.round(v * 100) + '%'), slider('Field of view', 45, 85, 1, S.view.fov, ch(v => S.view.fov = v), v => v + '°'),
       slider('Sound volume', 0, 1, .05, S.audio.volume, ch(v => S.audio.volume = v), v => Math.round(v * 100) + '%'), toggle('Mute', S.audio.mute, ch(v => S.audio.mute = v)), toggle('Show the shot preview', S.view.path, ch(v => S.view.path = v)),
       h('label', { class: 'field' }, h('span', { class: 'lab' }, 'Team number on your robot'), h('input', { type: 'text', value: S.number, inputmode: 'numeric', maxlength: '5', placeholder: 'Use the robot’s own', oninput: e => { S.number = e.target.value.replace(/\D/g, ''); e.target.value = S.number; save(); } }))]
-      : tab === 'keys' ? [h('p', { class: 'hint' }, 'Select a binding, then press the new key.'), h('div', { class: 'binds' }, Object.keys(KB_DEFAULT).map(a => bindRow(a, 'kb'))), restore()]
-        : tab === 'pad' ? [h('p', { class: 'hint' }, 'Connect a controller and press any button to wake it.'), h('div', { class: 'binds' }, Object.keys(GP_DEFAULT).map(a => bindRow(a, 'gp'))), restore(), slider('Stick dead zone', 0, .3, .01, S.deadzone, ch(v => S.deadzone = v), v => Math.round(v * 100) + '%'), slider('Stick curve', 0, 1, .05, S.expo, ch(v => S.expo = v), v => v < .1 ? 'Linear' : Math.round(v * 100) + '%'), toggle('Swap A and B', S.flipAB, ch(v => S.flipAB = v)), toggle('Swap X and Y', S.flipXY, ch(v => S.flipXY = v), 'For Nintendo-style controllers.'), toggle('Rumble', S.rumble, ch(v => S.rumble = v))]
+      : tab === 'keys' ? [h('p', { class: 'hint' }, 'Select a binding, then press the new key.'), h('div', { class: 'binds' }, Object.keys(KB_DEFAULT).map(bindRow)), restore()]
+        : tab === 'pad' ? padTab(app, draw)
           : [h('p', { class: 'hint' }, 'Left thumb drives, right thumb turns; the sticks appear where you touch. Tap Shoot to fire the whole load, hold it to keep firing. Drag it to aim by hand and let go to fire; drag back to the middle to cancel.'), segmented('Screen', [['landscape', 'Always sideways'], ['auto', 'Follow the phone']], S.screen, ch(v => { S.screen = v; app.resize(); })), toggle('Full screen when you play', S.autoFull, ch(v => S.autoFull = v)), toggle('Robot turns to where it drives', S.autoFace, ch(v => S.autoFace = v), 'Push the stick gently to slide without turning.'),
             app.session?.touch ? btn('Move the buttons', () => app.editPad(), { ic: 'draft' }) : h('p', { class: 'hint' }, 'To move the buttons, open these settings from the pause screen.'), toggle('Show Intake and Aim buttons', S.allButtons, ch(v => S.allButtons = v), 'For driving by hand. Starts with the next match.'), toggle('Stop the intake at 4 balls', S.stopFull, ch(v => { S.stopFull = v; if (!v) S.allButtons = true; draw(); }), 'Off: you can be penalised for holding a fifth ball, like with a keyboard or controller. You stop the intake yourself.'), slider('Stick size', .8, 1.3, .05, S.stickSize, ch(v => S.stickSize = v), v => Math.round(v * 100) + '%'), toggle('Swap the sticks', S.swapSticks, ch(v => S.swapSticks = v)), toggle('Vibrate on hits and tips', S.rumble, ch(v => S.rumble = v))]));
     };
@@ -65,7 +65,7 @@ export function settings(app, close, tab = isTouch() ? 'touch' : 'keys') {
 }
 export function pause(app, { practice, cfg = null }) {
   const net = cfg?.online;
-  return sheet(net ? 'Match still running' : 'Paused', [btn(net ? 'Back to driving' : 'Resume', () => app.resume(), { cls: 'go', ic: 'play' }), btn('Next camera', () => app.nextCamera(), { ic: 'camera' }), btn('Hide the display', () => { app.resume(); app.hideHud(); }, { ic: 'full' }), practice && btn('Reset the field', () => { app.resetField(); app.resume(); }, { ic: 'reset' }), !cfg?.watch && !net && btn(practice ? 'Start over' : 'Restart match', () => app.play(cfg), { ic: 'play' }), btn('Settings and controls', () => app.settings(), { ic: 'gear' }), isTouch() && h('div', { class: 'three' }, toggle('Minimap', prefs.view.map, () => app.session?.flip('map')), toggle('Telemetry', prefs.view.telemetry, () => app.session?.flip('telemetry')), toggle('Sound', !prefs.audio.mute, () => app.mute())), document.fullscreenEnabled && btn('Full screen', () => app.fullscreen(), { ic: 'full' }), btn(net ? 'Leave the match' : 'Leave the field', () => cfg?.onLeave ? cfg.onLeave() : app.go('menu'), { cls: 'flat' })], null, null, 'small');
+  return sheet(net ? 'Match still running' : 'Paused', [btn(net ? 'Back to driving' : 'Resume', () => app.resume(), { cls: 'go', ic: 'play' }), btn('Next camera', () => app.nextCamera(), { ic: 'camera' }), btn(app.session?.bare ? 'Show the display' : 'Hide the display', () => { app.resume(); app.hideHud(); }, { ic: 'full' }), app.input.device === 'gamepad' && app.hudButtons().length > 0 && btn('On-screen buttons', () => app.walkHud(), { ic: 'pad' }), practice && btn('Reset the field', () => { app.resetField(); app.resume(); }, { ic: 'reset' }), !cfg?.watch && !net && btn(practice ? 'Start over' : 'Restart match', () => app.play(cfg), { ic: 'play' }), btn('Settings and controls', () => app.settings(), { ic: 'gear' }), isTouch() && h('div', { class: 'three' }, toggle('Minimap', prefs.view.map, () => app.session?.flip('map')), toggle('Telemetry', prefs.view.telemetry, () => app.session?.flip('telemetry')), toggle('Sound', !prefs.audio.mute, () => app.mute())), document.fullscreenEnabled && btn('Full screen', () => app.fullscreen(), { ic: 'full' }), btn(net ? 'Leave the match' : 'Leave the field', () => cfg?.onLeave ? cfg.onLeave() : app.go('menu'), { cls: 'flat' })], null, null, 'small');
 }
 
 export function results(app, sim, stats, me) {

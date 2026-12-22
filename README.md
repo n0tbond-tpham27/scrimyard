@@ -8,6 +8,8 @@ A free driving sim for FTC teams, season BIOBUZZ 2026-27. Pick a robot, drive it
 
 Made by FTC 36789 [Lambda Robotics](https://lambda-robotics.vercel.app/), Vietnam.
 
+Works with keyboard, touch and controllers. If the game does not know your controller, it asks you to press each button once. Test it under Settings, Controller.
+
 ## Run it on your computer
 You need [Node.js](https://nodejs.org) 22 or newer.
 
@@ -38,7 +40,7 @@ Plain JavaScript, Three.js for the picture and Rapier for the physics, at a fixe
 This repository holds only robots whose teams said yes. Every robot design belongs to the team or company that made it. Links to their sites and CAD are in the game's garage and in [src/ui/teams.js](src/ui/teams.js).
 
 - **VESPA** and **WXYZ Ri3D**: FTC Team 19705 WXYZ, shown with their permission. Original CAD: [wxyz19705.xyz](https://wxyz19705.xyz/seasons/2027-en.html)
-- **Lambdabot**: our own, with a simplified body
+- **Chilicola v2**: our own, with a simplified body
 
 The black silhouettes marked "Soon" in the garage are robots we are still asking about.
 

@@ -17,6 +17,7 @@ import { lineUp } from './startSpots.js';
 import { plateNumber } from './specs.js';
 import { prefs, save, isTouch } from './store.js';
 import { sfx, drone, hush } from './audio.js';
+import { forAction } from './pad/glyph.js';
 
 const SIGNED = new Set(['lambdabot', 'vespa']); // their CAD already carries a red number sign
 let arena = null, fieldView = null; // built once, kept between matches
@@ -49,9 +50,9 @@ export class Play {
     this.extras(); fieldView.reset?.(this.sim);
     this.touch = isTouch() || app.forceTouch ? buildTouch(app.input, me && { spec: me }) : null;
     this.hud = new Hud({ alliance: S.alliance, practice: this.practice, tank: this.tank, touch: !!this.touch, actions: { pause: () => app.pause(), camera: () => this.nextCamera(), map: () => this.flip('map'), telemetry: () => this.flip('telemetry'), reset: () => this.resetField(), mute: () => app.mute() } });
-    if (this.touch && !cfg?.watch) this.hud.root.append(this.touch.root); if (cfg?.watch) this.hud.root.classList.add('watching'); if (game?.el) this.hud.root.append(game.el);
+    if (this.touch && !cfg?.watch) { this.hud.root.append(this.touch.root); this.hud.root.classList.toggle('onpad', app.input.device === 'gamepad'); } if (cfg?.watch) this.hud.root.classList.add('watching'); if (game?.el) this.hud.root.append(game.el);
     this.placed = () => { this.balls.clear(); this.snap(); }; // a mode moved robots or balls: do not draw a slide
-    app.input.resetToggles(!!this.touch); this.prev = this.sim.robots.map(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion() })); this.pose = this.sim.robots.map(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), yaw: 0 })); this.balls = new Map(); this.hives = {}; this.snap();
+    app.input.resetToggles(!!this.touch && app.input.device !== 'gamepad'); this.prev = this.sim.robots.map(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion() })); this.pose = this.sim.robots.map(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), yaw: 0 })); this.balls = new Map(); this.hives = {}; this.snap();
     for (let i = 0; i < 40 && this.sim.match.phase === 'pre'; i++) this.sim.step(); this.sim.drainEvents(); this.snap(); if (app.coaching) { this.coach = new Coach(this); app.coaching = false; }
   }
   extras() {
@@ -67,8 +68,8 @@ export class Play {
     for (const a of ['red', 'blue']) this.hives[a] = this.sim.field.hives[a].angle;
   }
   command(dt) {
-    if (this.cfg?.watch) { this.app.input.poll(dt, { yaw: 0, heading: null }); return; } // bots drive every robot
-    const c = this.manual || this.app.input.poll(dt, { yaw: this.me.yaw, heading: this.rig.heading(this.me.alliance, prefs.view.centric), tank: this.tank, full: this.me.held.length >= (this.me.spec.path?.capacity || 4), ...(this.touch ? this.aimInfo() : null) });
+    if (this.cfg?.watch) { this.app.input.poll(dt, { yaw: 0, heading: null }); const p = this.app.input.pads.cur, x = p ? p.ax[2] : 0; if (Math.abs(x) > .2) this.rig.dragOrbit(x * 420 * dt, 0); return; } // bots drive every robot
+    const c = this.manual || this.app.input.poll(dt, { yaw: this.me.yaw, heading: this.rig.heading(this.me.alliance, prefs.view.centric), tank: this.tank, full: this.me.held.length >= (this.me.spec.path?.capacity || 4), ...(this.touch || this.app.input.oneStick ? this.aimInfo() : null) });
     Object.assign(this.me.cmd, c); this.cmd = c;
   }
   /** What the touch controls need to point the robot. */
@@ -99,9 +100,9 @@ export class Play {
     else if (e.type === 'info') hud.toast(`${name}: ${e.text || ''}`, e.alliance, 3000);
     else if (e.type === 'warning') hud.toast(`${name} warning${e.rule ? ', ' + e.rule : ''}: ${e.text || ''}`, e.alliance, 4200);
     else if (e.type === 'humanNectar') { if (mine) { sfx.nectar(); hud.toast(`NECTAR in your LOADING ZONE, ${e.left} left`, e.alliance); } }
-    else if (e.type === 'shot') { sfx.shot(); if ((e.robot ?? e.index) === me.index) this.app.input.rumble(.35, 70); }
+    else if (e.type === 'shot') { sfx.shot(); if ((e.robot ?? e.index) === me.index) this.app.input.rumble(.35, 70, true); }
     else if (e.type === 'intake') { if ((e.robot ?? e.index) === me.index) sfx.intake(); }
-    else if (e.type === 'jam') { if ((e.robot ?? e.index) === me.index) hud.toast('Jam. Hold reverse to clear it.', '', 2600); }
+    else if (e.type === 'jam') { if ((e.robot ?? e.index) === me.index) hud.toast(this.app.input.device === 'gamepad' ? `Jam. Hold ${this.app.input.name(this.app.input.gp.reverse)} to clear it.` : 'Jam. Hold reverse to clear it.', '', 2600); }
     else if (e.type === 'collision' || e.type === 'bump') { const v = e.speed || e.dv || 1; sfx.bump(v); this.app.input.rumble(Math.min(1, v / 3), 110); }
     else if (e.type === 'ballHit' || e.type === 'hit') sfx.hit(e.speed || e.v || 2);
     else if (e.type === 'pin' && e.pinned === me.index) hud.toast(`You are being pinned, ${e.count} s`, other(me.alliance), 1100);
@@ -128,7 +129,7 @@ export class Play {
     if (this.markT > 0) this.markT -= dt; this.mark.visible = this.markT > 0; const inside = this.rig.mode === 'robot'; this.ring.visible = !inside; this.ring.position.set(o.p.x, .003, o.p.z); this.ring.rotation.z = me.yaw; this.scene.fog.near = this.rig.mode === 'top' ? 30 : 10; this.scene.fog.far = this.rig.mode === 'top' ? 60 : 24; arena.cone.visible = this.rig.mode !== 'top';
     this.frameN = (this.frameN || 0) + 1; if (this.frameN % 2 === 0) this.preview();
     const m = sim.match; if (this.frameN % 12 === 0) arena.screen(m.score.red.total, m.score.blue.total, this.hud.clock.textContent, this.hud.phase.textContent);
-    const c = this.cmd || {}; this.hud.update(sim, me, { autoAim: c.autoAim, intake: c.intake, slow: this.app.input.held('slow'), camera: CAMERAS.find(x => x[0] === this.rig.mode)[1], centric: this.tank ? 'Arcade drive' : this.rig.heading(me.alliance, prefs.view.centric) == null ? 'Robot centric' : 'Field centric', fps: this.fps, simMs: this.simMs }); const why = this.shotState(); this.hud.state(why); if (this.touch) { this.touch.update(why, this.padInfo()); this.tag(o.p, W, H); } this.autoBar();
+    const c = this.cmd || {}; this.hud.update(sim, me, { autoAim: c.autoAim, intake: c.intake, slow: this.app.input.held('slow'), input: this.app.input, camera: CAMERAS.find(x => x[0] === this.rig.mode)[1], centric: this.tank ? 'Arcade drive' : this.rig.heading(me.alliance, prefs.view.centric) == null ? 'Robot centric' : 'Field centric', fps: this.fps, simMs: this.simMs }); const why = this.shotState(); this.hud.state(why); if (this.touch) { this.touch.update(why, this.padInfo()); this.tag(o.p, W, H); } this.autoBar();
     const T = me.telemetry || {}; if (this.paused) hush(); else drone({ drive: Math.min(1.2, (T.wheels || []).reduce((a, w) => a + Math.abs(w.omega || 0), 0) / Math.max(1, T.wheels?.length || 1) / 40), load: Math.min(1, (T.current || 0) / 60), rpm: T.flywheelRPM || 0, intake: me.enabled && c.intake });
     return { scene: this.scene, camera: this.rig.cam };
   }
@@ -141,8 +142,8 @@ export class Play {
   /** AUTO and the change-over: say that the robot is driving itself, and let a solo driver skip ahead. */
   autoBar() {
     const m = this.sim.match, on = ['auto', 'transition'].includes(m.phase) && !(prefs.setup.driveAuto && this.solo) && !this.cfg?.watch; if (!on) { this.bar?.remove(); this.bar = null; return; }
-    if (!this.bar) { this.barT = h('p', {}); this.bar = h('div', { class: 'autobar' }, this.barT, this.solo && h('button', { type: 'button', onclick: () => this.skipAuto() }, 'Skip AUTO')); this.hud.root.append(this.bar); }
-    const s = Math.ceil(m.clock + (m.phase === 'auto' ? 8 : 0)), t = `Your robot drives itself. You take over in ${s} s.`; if (this.barT.textContent !== t) this.barT.textContent = t; const c = this.app.input, stick = this.touch && (c.touch.lx || c.touch.ly) || Object.keys(prefs.kb).slice(0, 6).some(k => c.held(k)); this.bar.classList.toggle('ask', !!stick);
+    if (!this.bar) { this.barT = h('p', {}); this.bar = h('div', { class: 'autobar' }, this.barT, this.solo && h('button', { type: 'button', onclick: () => this.skipAuto() }, 'Skip AUTO')); this.barK = null; this.hud.root.append(this.bar); }
+    const s = Math.ceil(m.clock + (m.phase === 'auto' ? 8 : 0)), t = `Your robot drives itself. You take over in ${s} s.`; if (this.barT.textContent !== t) this.barT.textContent = t; const c = this.app.input, k = c.device === 'gamepad' && this.solo ? c.name(c.gp.skip) : ''; if (k !== this.barK) { this.barK = k; this.bar.querySelector('.gks')?.remove(); if (k) { const g = forAction('skip', c); if (g) this.bar.querySelector('button').append(g); } } const stick = c.device === 'gamepad' && (c.padAxes.x || c.padAxes.y) || this.touch && (c.touch.lx || c.touch.ly) || Object.keys(prefs.kb).slice(0, 6).some(k => c.held(k)); this.bar.classList.toggle('ask', !!stick);
   }
   skipAuto() { const m = this.sim.match; if (!this.solo || !['auto', 'transition'].includes(m.phase)) return; this.skipped = true; m.scoring.assessAuto(); m.setPhase('teleop', MATCH.TELEOP); }
   preview() {
@@ -160,6 +161,6 @@ export class Play {
   setCamera(id) { this.rig.set(id); prefs.view.camera = id; save(); }
   flip(k) { prefs.view[k] = !prefs.view[k]; save(); this.hud.syncButtons(); }
   nectar() { if (!this.sim.match.requestNectar(this.me.alliance)) this.hud.toast('No NECTAR allowed yet. Tip your HIVE, or wait for the last 60 seconds.', '', 2600); }
-  resetField() { if (!this.practice || this.cfg?.noReset) return; try { this.sim.match.resetField(); } catch (e) { console.warn(e); } this.app.input.resetToggles(!!this.touch); this.balls.clear(); fieldView.reset?.(this.sim); this.snap(); this.rig.cut = true; this.hud.toast('Field reset', '', 1400); }
+  resetField() { if (!this.practice || this.cfg?.noReset) return; try { this.sim.match.resetField(); } catch (e) { console.warn(e); } this.app.input.resetToggles(!!this.touch && this.app.input.device !== 'gamepad'); this.balls.clear(); fieldView.reset?.(this.sim); this.snap(); this.rig.cut = true; this.hud.toast('Field reset', '', 1400); }
   dispose() { hush(); this.views.forEach(v => v.dispose()); this.ring.removeFromParent(); this.mark.removeFromParent(); this.dots.removeFromParent(); this.hud.root.remove(); this.app.input.touch.hold = {}; try { this.sim.dispose(); } catch {} }
 }

@@ -97,11 +97,12 @@ const credits = go => [
   sec('Software', h('ul', { class: 'lg-bots' },
     h('li', {}, h('b', {}, 'three.js'), h('span', {}, 'Draws the 3D view. MIT License, © 2010-2026 three.js authors.')),
     h('li', {}, h('b', {}, 'Rapier'), h('span', {}, 'Runs the physics. Apache License 2.0, © 2020 Dimforge EURL.')),
-    h('li', {}, h('b', {}, 'meshoptimizer decoder'), h('span', {}, 'Comes with three.js. MIT License, © 2016-2026 Arseny Kapoulkine.')))),
+    h('li', {}, h('b', {}, 'meshoptimizer decoder'), h('span', {}, 'Comes with three.js. MIT License, © 2016-2026 Arseny Kapoulkine.')),
+    h('li', {}, h('b', {}, 'SDL_GameControllerDB'), h('span', {}, 'Button layouts of controllers, shortened and changed for this game. zlib License, © 1997-2025 Sam Lantinga.'), out('https://github.com/mdqinc/SDL_GameControllerDB', 'Project page')))),
   sec('Fonts', p('Served by Google Fonts under the SIL Open Font License 1.1.'), h('ul', { class: 'lg-bots' },
     h('li', {}, h('b', {}, 'Gasoek One'), h('span', {}, '© 2022 The Gasoek Project Authors'), out('https://github.com/JAMO-TYPEFACE/Gasoek', 'Project page')),
     h('li', {}, h('b', {}, 'Barlow Semi Condensed'), h('span', {}, '© 2017 The Barlow Project Authors'), out('https://github.com/jpt/barlow', 'Project page'))), p(out('https://openfontlicense.org', 'Open Font License'))),
-  sec('Full licence texts', licence('three.js: MIT License', LICENCES.three), licence('meshoptimizer: MIT License', LICENCES.meshopt), licence('Rapier: Apache License 2.0', LICENCES.rapier), allSpecs().some(s => s.id === 'mona-shores') && licence('Mona Shores repository: FTC SDK licence', LICENCES.ftcsdk)),
+  sec('Full licence texts', licence('three.js: MIT License', LICENCES.three), licence('meshoptimizer: MIT License', LICENCES.meshopt), licence('Rapier: Apache License 2.0', LICENCES.rapier), licence('SDL_GameControllerDB: zlib License', LICENCES.sdl), allSpecs().some(s => s.id === 'mona-shores') && licence('Mona Shores repository: FTC SDK licence', LICENCES.ftcsdk)),
 ];
 
 const owners = go => [
@@ -159,6 +160,25 @@ export function mountLegal(root, app, page = 'terms', { onBack = () => app.go('m
 
 // ---- licence texts, word for word (line breaks are redrawn on screen) -------------------------------------------------
 const LICENCES = {
+sdl: `
+Copyright (C) 1997-2025 Sam Lantinga <slouken@libsdl.org>
+  
+This software is provided 'as-is', without any express or implied
+warranty.  In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+  
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required. 
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.
+`,
 three: `
 The MIT License
 

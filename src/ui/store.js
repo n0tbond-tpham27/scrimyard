@@ -10,12 +10,15 @@ export const GP_DEFAULT = {
   shoot: 'b7', intakeHold: 'b6', reverse: 'b4', slow: 'b5', intake: 'b0', flower: 'b1', aim: 'b2', nectar: 'b3',
   hoodUp: 'b12', hoodDown: 'b13', turretL: 'b14', turretR: 'b15', camera: 'b8', pause: 'b9', centric: 'b10', spin: 'b11',
   axX: 'a0', axY: 'a1', axTurn: 'a2',
+  skip: 'b8+b0', hud: 'b8+b1', path: 'b8+b2', reset: 'b8+b3', rpmUp: 'b8+b12', rpmDown: 'b8+b13', map: 'b8+b14', telemetry: 'b8+b15', // hold Back and press
 };
+/** Controller feel. null = follow the older setting that also serves the touch sticks (deadzone, expo). maps: own button set-ups, zero: resting positions, both by pad id. */
+export const PAD_DEFAULT = { dzL: null, dzR: null, curveD: null, curveT: null, speed: 1, turn: 1, slow: .4, swap: false, invX: false, invY: false, invT: false, trig: .35, rumble: 1, names: 'auto', hints: true, maps: {}, zero: {} };
 export const ACTIONS = {
   up: 'Drive away from you', down: 'Drive towards you', left: 'Strafe left', right: 'Strafe right', turnL: 'Turn left', turnR: 'Turn right',
   slow: 'Slow mode (hold)', intake: 'Intake on / off', intakeHold: 'Intake (hold)', reverse: 'Reverse intake (hold)', shoot: 'Shoot (hold)', aim: 'Auto-aim on / off', spin: 'Pre-spin flywheel on / off',
   flower: 'Flower mechanism (hold)', hoodUp: 'Hood up', hoodDown: 'Hood down', turretL: 'Turret left', turretR: 'Turret right', rpmUp: 'Flywheel faster', rpmDown: 'Flywheel slower',
-  nectar: 'Ask for a NECTAR', camera: 'Next camera', hud: 'Hide the display (for recording)', centric: 'Field / robot centric', map: 'Minimap', telemetry: 'Telemetry', path: 'Shot preview', pause: 'Pause', reset: 'Reset robot (practice)',
+  nectar: 'Ask for a NECTAR', camera: 'Next camera', hud: 'Hide the display (for recording)', centric: 'Field / robot centric', map: 'Minimap', telemetry: 'Telemetry', path: 'Shot preview', pause: 'Pause', reset: 'Reset robot (practice)', skip: 'Skip AUTO or the lesson',
   axX: 'Strafe axis', axY: 'Drive axis', axTurn: 'Turn axis',
 };
 const DEF = {
@@ -25,11 +28,11 @@ const DEF = {
   audio: { volume: 0.6, mute: false },
   coached: false, quality: 'auto', fpsCap: 0, flipAB: false, flipXY: false, number: '', expo: 0.35, deadzone: 0.08, rumble: true, turnRate: 0.8, stickSize: 1, swapSticks: false,
   screen: 'landscape', autoFull: true, autoFace: true, stopFull: true, allButtons: false, turnHint: true, layout: {}, // phones
-  kb: KB_DEFAULT, gp: GP_DEFAULT,
+  kb: KB_DEFAULT, gp: GP_DEFAULT, pad: PAD_DEFAULT,
 };
 const merge = (d, s) => { const o = Array.isArray(d) ? d.slice() : { ...d }; if (!Object.keys(d).length) return { ...s }; for (const k in s || {}) if (k in d) o[k] = d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) ? merge(d[k], s[k]) : s[k]; return o; };
 let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
-export const prefs = merge(DEF, saved);
+export const prefs = merge(structuredClone(DEF), saved); // a copy: changing a setting must not change the defaults that Restore goes back to
 let t; export function save() { clearTimeout(t); t = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {} }, 200); }
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const isTouch = () => matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1 && innerWidth < 1100;

@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const json = p => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8')), isObj = v => v && typeof v === 'object' && !Array.isArray(v), merge = (a, b) => { const o = { ...a }; for (const k in b) o[k] = isObj(b[k]) && isObj(o[k]) ? merge(o[k], b[k]) : b[k]; return o; };
-/** Players get Lambdabot's data without working notes; the server uses the same cut, so both compute with the same numbers. */
+/** Players get Chilicola v2's data without working notes; the server uses the same cut, so both compute with the same numbers. */
 export function forPlayers(rel, buf) {
   if (!/(^|\/)robots\/lambdabot\.json$/.test(rel.replaceAll('\\', '/'))) return buf; const s = JSON.parse(buf); s.notes = ['Simplified body. Drive, ball path and launcher behaviour are modelled on the real robot.']; s.prov = {}; delete s.variants; s.source = { published: 'Built with the team, FTC 36789' }; s.blurb = 'Lambda Robotics\' own robot: quick mecanum drive, fast POLLEN intake, turret shooter, and a loader that also empties FLOWERS.'; if (s.path) { delete s.path.jams; for (const g of s.path.gates || []) g.kind = 'stopper'; }
   const strip = o => { if (!o || typeof o !== 'object') return; if (!Array.isArray(o)) for (const k of ['how', 'why', 'squeezeMm']) delete o[k]; Object.values(o).forEach(strip); }; strip(s); return Buffer.from(JSON.stringify(s));
