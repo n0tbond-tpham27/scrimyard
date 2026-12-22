@@ -119,7 +119,7 @@ export class Input {
     const e = face == null ? 0 : wrap(face - ctx.yaw), ft = Math.abs(e) < .03 ? 0 : clamp(2.4 * e - .2 * (ctx.rate || 0));
     const m = Math.max(1, Math.abs(fwd), Math.abs(strafe));
     this.rpmTrim = clamp(this.rpmTrim + (h('rpmUp') - h('rpmDown')) * dt * 400, -800, 800);
-    const slewIn = h('reverse') ? -1 : (this.toggles.intake && !(ctx.full && this.device === 'touch' && prefs.stopFull) || h('intakeHold')) ? 1 : 0;
+    const slewIn = h('reverse') ? -1 : (this.toggles.intake && !(ctx.full && prefs.stopFull && !h('flower')) || h('intakeHold')) ? 1 : 0;
     const shoot = !!h('shoot') || !!T.burst; return { fwd: fwd / m, strafe: strafe / m, turn: face == null ? clamp(-t) : ft, intake: slewIn, shoot, spin: this.toggles.spin || shoot || !!T.aim?.r, autoAim: this.toggles.aim && !hand,
       turret: h('turretL') - h('turretR'), hood: h('hoodUp') - h('hoodDown'), flower: !!h('flower'), rpmTrim: clamp(this.rpmTrim + lob, -1200, 1200) };
   }

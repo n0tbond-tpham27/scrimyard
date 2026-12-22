@@ -4,6 +4,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { STATIC } from '../ui/contact.js';
 
 const PACKED_SUFFIX = '.json';
+// Robot data can lie beside the scripts of a version, so that new code never meets an old robot.
+const DATA = globalThis.__robots || 'assets/robots/';
 export const assetURL = (path, packed = true) => './' + path.replace(/^\.?\//, '') + (packed ? PACKED_SUFFIX : '');
 
 const loader = new GLTFLoader();
@@ -57,8 +59,8 @@ export function loadGLB(path, onProgress) {
 // Robot catalogue -----------------------------------------------------------
 const specs = new Map();
 export async function loadCatalogue() {
-  const ids = await fetchJSON('assets/robots/index.json');
-  const got = await Promise.all(ids.map(id => fetchJSON(`assets/robots/${id}.json`).catch(() => null)));
+  const ids = await fetchJSON(DATA + 'index.json');
+  const got = await Promise.all(ids.map(id => fetchJSON(`${DATA}${id}.json`).catch(() => null)));
   got.forEach((s, i) => { if (s) { s.id ??= ids[i]; specs.set(ids[i], s); } });
   return specs;
 }
