@@ -20,7 +20,7 @@ const COAST = 0.35;          // m/s^2 rolling resistance on plastic/sheet where 
 const ROLL = 0.6;            // a rolling hollow ball accelerates at 1/(1+2/3) of the slope
 const mm = v => v > 0.2 ? v / 1000 : v;   // squeeze may be given in m or mm
 /** along-path centre spacing of two balls of diameter d in a channel of width w: single file, staggered, or n abreast */
-export const pitchFor = (w, d) => w >= 1.97*d ? 1/Math.floor(w/d + 0.03) : w <= d*1.02 ? 1 : clamp(Math.sqrt(1 - ((w - d)/d)**2), 0.5, 1);
+export const pitchFor = (w, d) => w >= 1.97*d ? 1/Math.floor(w/d + 0.03) : w <= d*1.02 ? 1 : clamp(Math.sqrt(1 - ((w - d)/d)*((w - d)/d)), 0.5, 1);
 /** s a ball must stay in the running intake before it counts as held, estimate */
 export const HELD = 0.25;
 export const isNectar = b => b.kind !== 'pollen';

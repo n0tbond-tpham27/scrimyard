@@ -1,0 +1,48 @@
+// Charts of the analysis, drawn by hand as SVG in the site's colours. Every value that a chart shows on touch is also written next to it.
+import { h } from '../dom.js';
+import { pt, rect, view } from '../view.js';
+import { shotChance } from '../../analysis/models.js';
+import { CELLS, WIDE } from '../../analysis/analyse.js';
+import { place } from '../../analysis/features.js';
+const NS = 'http://www.w3.org/2000/svg';
+export function s(tag, a = {}, ...kids) { const e = document.createElementNS(NS, tag); for (const k in a) if (a[k] != null && a[k] !== false) e.setAttribute(k, a[k]); for (const c of kids.flat(3)) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c)); return e; }
+/** Parts of the cycle: name, colour. Checked for colour-blind drivers on the light panel; every part is also named. */
+export const PARTS = { collect: ['Collect', '#0B7F56'], drive: ['Drive', '#7A4FD0'], aim: ['Aim', '#CF6A08'], shoot: ['Shoot', '#1B86A8'], wait: ['Wait for a TIP', '#8A5A2B'], idle: ['Stand still', '#C2347B'], end: ['After the last shot', '#8C7B63'] };
+const SIDE = ['#EFA9A0', '#A9B9EE'], pc = v => Math.round(v * 100) + '%', hex = (x, y, r) => `M${x - r} ${y}L${x - r / 2} ${y - r * .87}H${x + r / 2}L${x + r} ${y}L${x + r / 2} ${y + r * .87}H${x - r / 2}Z`;
+
+/** Chance to win over the match, with numbered turning points. onpick(i): the pointer is at second i, or null. */
+export function winLine(o, { W = view.W > 900 ? 1180 : 760, H = view.W > 900 ? 300 : view.H < 520 ? 232 : 270, onpick } = {}) {
+  const L = o.line, T = L.at(-1).t, x0 = 44, x1 = W - 14, y0 = 14, y1 = H - 26, X = t => x0 + (x1 - x0) * t / T, Y = p => y1 - (y1 - y0) * p, mid = Y(.5), path = L.map((q, i) => `${i ? 'L' : 'M'}${X(q.t).toFixed(1)} ${Y(q.p).toFixed(1)}`).join(''), area = `${path}L${X(T)} ${mid}L${X(0)} ${mid}Z`, id = 'w' + Math.random().toString(36).slice(2, 7);
+  const zone = (t, w) => s('g', {}, s('line', { x1: X(t), x2: X(t), y1: y0, y2: y1, class: 'grid' }), s('text', { x: X(t) + 5, y: H - 8, class: 'ax' }, w)), P = o.phases, cur = s('line', { y1: y0, y2: y1, class: 'cross', visibility: 'hidden' }), dot = s('circle', { r: 5, class: 'dot', visibility: 'hidden' });
+  const e = s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'anwin', role: 'img', 'aria-label': `Your chance to win over the match. It ended at ${pc(L.at(-1).p)}. ${o.turns.map(t => `${t.clock}: ${t.text}`).join('. ')}` },
+    s('defs', {}, s('clipPath', { id: id + 'u' }, s('rect', { x: 0, y: 0, width: W, height: mid })), s('clipPath', { id: id + 'd' }, s('rect', { x: 0, y: mid, width: W, height: H }))),
+    s('path', { d: area, fill: SIDE[o.a], 'clip-path': `url(#${id}u)` }), s('path', { d: area, fill: SIDE[1 - o.a], 'clip-path': `url(#${id}d)` }),
+    [0, .5, 1].map(p => s('g', {}, s('line', { x1: x0, x2: x1, y1: Y(p), y2: Y(p), class: p === .5 ? 'half' : 'grid' }), s('text', { x: x0 - 6, y: Y(p) + 5, class: 'ax', 'text-anchor': 'end' }, pc(p)))), P.map(([t, w]) => zone(t, w)), s('path', { d: path, class: 'ln' }), cur, dot);
+  const marks = o.turns.map((t, i) => { const q = L.reduce((b, l) => Math.abs(l.t - t.t) < Math.abs(b.t - t.t) ? l : b), y = Math.max(y0 + 12, Math.min(y1 - 12, Y(q.p) + (t.d > 0 ? 22 : -22))); return s('g', { class: 'turn', 'data-i': i }, s('path', { d: hex(X(q.t), y, 14) }), s('text', { x: X(q.t), y: y + 5.5, 'text-anchor': 'middle' }, String(i + 1))); }); e.append(...marks);
+  const at = ev => { const r = rect(e), x = (pt(ev).x - r.x) / r.width * W, t = (x - x0) / (x1 - x0) * T; let i = 0; while (i < L.length - 1 && L[i + 1].t <= t) i++; show(i); }, show = i => { const q = L[i]; cur.setAttribute('visibility', q ? 'visible' : 'hidden'); dot.setAttribute('visibility', q ? 'visible' : 'hidden'); if (q) { cur.setAttribute('x1', X(q.t)); cur.setAttribute('x2', X(q.t)); dot.setAttribute('cx', X(q.t)); dot.setAttribute('cy', Y(q.p)); } onpick?.(q ? i : null); };
+  e.addEventListener('pointermove', at); e.addEventListener('pointerdown', at); e.addEventListener('pointerleave', () => show(-1)); e.show = show; e.light = k => marks.forEach((m, i) => m.classList.toggle('on', i === k)); return e;
+}
+
+/** The field from your own station: up is away from you, as on the minimap. layers: chance, shots, path. onpick(shot | null) */
+export function fieldMap(o, fd, { layers, onpick } = {}) {
+  const red = o.a === 0, K = 100, C = 190, X = p => C + (red ? p.z : -p.z) * K, Y = p => C - (red ? p.x : -p.x) * K, box = (z, cls, st) => { const x = [X({ z: z.minZ }), X({ z: z.maxZ })], y = [Y({ x: z.minX }), Y({ x: z.maxX })]; return s('rect', { x: Math.min(...x), y: Math.min(...y), width: Math.abs(x[1] - x[0]), height: Math.abs(y[1] - y[0]), class: cls, style: st }); }, H = fd.perimeter.inner, g = [];
+  g.push(box({ minX: -H, maxX: H, minZ: -H, maxZ: H }, 'floor'));
+  if (layers.chance) { const q = .15; for (let x = -1.65; x <= 1.66; x += q) for (let z = .75; z <= 1.66; z += q) for (const up of [1, -1]) { const px = -.3237, d = Math.hypot(x - px, z - .456), ang = Math.atan2(x - px, z - .456) * 57.3, p = shotChance(o.bot, { d, ang, v: 0, load: .4 }); if (p == null) continue; const w = { x: o.a ? -x : x, z: z * up }; g.push(box({ minX: w.x - q / 2 + .006, maxX: w.x + q / 2 - .006, minZ: w.z - q / 2 + .006, maxZ: w.z + q / 2 - .006 }, 'odds', `opacity:${(.08 + .82 * Math.max(0, Math.min(1, (p - .5) / .5)) ** 1.6).toFixed(2)}`)); } }
+  if (layers.path) { const m = Math.max(1.2, ...o.heat), c = 2 * WIDE / CELLS; for (let i = 0; i < o.heat.length; i++) if (o.heat[i] > .15) { const x = (i % CELLS) * c - WIDE, z = Math.floor(i / CELLS) * c - WIDE; g.push(box({ minX: x + .006, maxX: x + c - .006, minZ: z + .006, maxZ: z + c - .006 }, 'heat', `opacity:${(.12 + .88 * Math.sqrt(o.heat[i] / m)).toFixed(2)}`)); } }
+  for (const a of ['red', 'blue']) { const k = a === 'red' ? -1 : 1; g.push(box(fd.zones.loading[a], 'lz ' + a), box(fd.zones.garden[a], 'gz ' + a)); for (const q of [1, -1]) g.push(box({ minX: k * .324 - .25, maxX: k * .324 + .25, minZ: q > 0 ? .24 : -.545, maxZ: q > 0 ? .545 : -.24 }, 'cell ' + a)); }
+  for (const f of fd.flowers) g.push(s('path', { d: hex(X({ z: f.pos[2] }), Y({ x: f.pos[0] }), 8), class: 'flw' }));
+  const e = s('svg', { viewBox: '4 4 372 372', class: 'anmap', role: 'img', 'aria-label': `Field map with ${o.shots.length} shots, ${o.shots.filter(q => q.res === 'in').length} hits` }, g); if (!layers.shots) return e;
+  const used = new Map(), M = o.shots.map(q => { const k = `${Math.round(q.x * 14)},${Math.round(q.z * 14)}`, n = used.get(k) || 0; used.set(k, n + 1); const r = 4.6 * Math.sqrt(n), an = n * 2.4, x = X(q) + r * Math.cos(an), y = Y(q) + r * Math.sin(an), hit = q.res === 'in'; return { q, x, y, e: hit ? s('path', { d: hex(x, y, 5.4), class: 'hit' }) : s('path', { d: `M${x - 4.6} ${y - 4.6}L${x + 4.6} ${y + 4.6}M${x + 4.6} ${y - 4.6}L${x - 4.6} ${y + 4.6}`, class: 'mis' }) }; }); // balls of one load lie on top of each other: spread them a little
+  M.sort((a, b) => (b.q.res === 'in') - (a.q.res === 'in')); e.append(...M.map(m => m.e)); const ring = s('circle', { r: 11, class: 'pick', visibility: 'hidden' }); e.append(ring);
+  const near = ev => { const r = rect(e), p = pt(ev), x = 4 + (p.x - r.x) / r.width * 372, y = 4 + (p.y - r.y) / r.height * 372, b = M.reduce((b, m) => { const d = Math.hypot(m.x - x, m.y - y); return !b || d < b.d ? { d, m } : b; }, null), m = b && b.d < 34 ? b.m : null; ring.setAttribute('visibility', m ? 'visible' : 'hidden'); if (m) { ring.setAttribute('cx', m.x); ring.setAttribute('cy', m.y); } onpick?.(m?.q || null); };
+  e.addEventListener('pointermove', near); e.addEventListener('pointerdown', near); return e;
+}
+
+/** One bar cut into parts, seconds printed where they fit. t: {collect, drive, ...}; all: seconds of the whole width. */
+export function timeBar(t, { keys = Object.keys(PARTS), all = null, thin = false } = {}) {
+  const L = keys.filter(k => t[k] > .05), T = all || L.reduce((n, k) => n + t[k], 0) || 1; return h('div', { class: 'anbar' + (thin ? ' thin' : ''), role: 'img', 'aria-label': L.map(k => `${PARTS[k][0]} ${t[k].toFixed(1)} s`).join(', ') }, L.map(k => h('i', { title: `${PARTS[k][0]}: ${t[k].toFixed(1)} s`, style: { width: t[k] / T * 100 + '%', background: PARTS[k][1] } }, t[k] / T > (thin ? view.W < 800 ? .22 : .14 : .055) && `${t[k] < 10 && thin ? t[k].toFixed(1) : Math.round(t[k])} s`)));
+}
+/** Your value among bots: a line from the slowest to the fastest quarter with the middle marked, and you as a hexagon. lo, hi: ends of the scale. */
+export function among(v, q, { lo, hi, W = 220 }) { const X = x => 8 + (W - 16) * Math.max(0, Math.min(1, (x - lo) / (hi - lo || 1))); return s('svg', { viewBox: `0 0 ${W} 22`, class: 'anamong', 'aria-hidden': 'true' }, s('line', { x1: 8, x2: W - 8, y1: 11, y2: 11, class: 'grid' }), q && s('line', { x1: X(q[0]), x2: X(q[2]), y1: 11, y2: 11, class: 'rng' }), q && s('line', { x1: X(q[1]), x2: X(q[1]), y1: 4, y2: 18, class: 'mid' }), v != null && s('path', { d: hex(X(v), 11, 8), class: 'you' })); }
+/** Small line of a number over your last matches, newest right. */
+export function spark(v, { W = 200, H = 40 } = {}) { const l = v.filter(x => x != null); if (l.length < 2) return null; const a = Math.min(...l), b = Math.max(...l), X = i => 8 + (W - 16) * i / (l.length - 1), Y = x => H - 8 - (H - 16) * (b > a ? (x - a) / (b - a) : .5); return s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'anspark', 'aria-hidden': 'true' }, s('path', { d: l.map((x, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(x).toFixed(1)}`).join('') }), s('circle', { cx: X(l.length - 1), cy: Y(l.at(-1)), r: 4.5 })); }

@@ -3,15 +3,16 @@ import { h, btn, segmented, show, page, sheet, scoreCard, statList, robotName, g
 import * as Rec from '../../modes/records.js';
 
 const S = { tab: 'board', format: 'duo', sort: 'margin' };
-export const open = app => records(app);
+let game = null; export const open = app => records(game = app);
 /** Call when an ordinary match ends (not practice, not from a mode). Returns ['margin'|'score'] for new personal bests. */
 export function noteMatch(session, { legal = true } = {}) { try { return Rec.addMatch(Rec.entryFrom(session.sim, session.me, { stats: session.stats, legal })).best; } catch (e) { console.warn(e); return []; } }
 
 const day = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), result = e => e.margin > 0 ? 'Won' : e.margin < 0 ? 'Lost' : 'Tied';
 const level = e => [...new Set(e.opps.map(o => LEVEL[o.level]))].join(' and ').toLowerCase();
-function card(e) {
+async function card(e) {
+  const look = game && await import('../analysis/index.js').then(m => m.recordButton(game, e, () => records(game))).catch(() => null); // only while its log is still kept
   const mate = e.alliance === 'red' ? 'red' : 'blue', opp = mate === 'red' ? 'blue' : 'red', names = { [mate]: ['You', ...(e.partner ? [robotName(e.partner.robot)] : [])], [opp]: e.opps.map(o => robotName(o.robot)) }, s = e.stats;
-  sheet(`${e.label || 'Match'}, ${day(e.at)}`, [scoreCard(e, names, mate), h('h3', { class: 'sub' }, `${robotName(e.robot)}, ${e.alliance} ${e.slot}`), s ? statList([['In the CELL', s.shots ? `${s.makes} of ${s.shots}` : 'No shots'], ['Balls collected', String(s.balls)], ['Average cycle', s.cycle ? s.cycle + ' s' : 'None'], ['Driven', s.dist + ' m'], ['Top speed', s.top + ' m/s']]) : null, e.legal ? null : h('p', { class: 'hint' }, 'You drove AUTO yourself, so this match is not on the leaderboard.')]);
+  sheet(`${e.label || 'Match'}, ${day(e.at)}`, [scoreCard(e, names, mate), h('h3', { class: 'sub' }, `${robotName(e.robot)}, ${e.alliance} ${e.slot}`), s ? statList([['In the CELL', s.shots ? `${s.makes} of ${s.shots}` : 'No shots'], ['Balls collected', String(s.balls)], ['Average cycle', s.cycle ? s.cycle + ' s' : 'None'], ['Driven', s.dist + ' m'], ['Top speed', s.top + ' m/s']]) : null, e.legal ? null : h('p', { class: 'hint' }, 'You drove AUTO yourself, so this match is not on the leaderboard.')], look);
 }
 const row = (e, i) => h('button', { type: 'button', class: 'rec', onclick: () => card(e) }, h('span', { class: 'no' }, i == null ? result(e) : String(i + 1)), h('span', { class: 'team' }, h('b', {}, robotName(e.robot)), h('small', {}, [e.opps.length && `against ${level(e)} robots`, e.kind === 'event' ? e.label : e.kind === 'draft' ? 'draft' : '', day(e.at)].filter(Boolean).join(', '))), h('span', { class: 'n' }, h('b', {}, `${e.you}-${e.opp}`), h('small', {}, 'score')), h('span', { class: 'n' }, h('b', {}, signed(e.margin)), h('small', {}, 'margin')));
 const empty = (app, t) => h('div', { class: 'blank' }, h('p', {}, t), btn('Play a match', () => app.go('setup', 'match'), { cls: 'go', ic: 'play' }));

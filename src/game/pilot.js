@@ -57,6 +57,9 @@ export function upperOpening(hive, up) {
   return { ...o, center: { x: o.center.x, y: o.center.y, z: up * Math.abs(o.center.z) }, normal: { x: 0, y: o.normal.y, z: up * Math.abs(o.normal.z) }, side: up };
 }
 
+/** Shooting places are looked up again: needed when the page changes its maths (shared/exact.js). */
+export const forgetSpots = () => spotCache.clear();
+
 export class Pilot {
   /** opts: speed 0..1, side (-1/+1: stay on that half, AUTO), aimTol rad, settle s to hold aim before firing */
   constructor(sim, robot, opts = {}) {
@@ -74,7 +77,7 @@ export class Pilot {
     if (robot.shooter2) { this.fires.add('nectar'); this.accepts.add('nectar'); }
     this.tables = {}; const nk = sideOf(robot.alliance) < 0 ? 'nectarRed' : 'nectarBlue';
     for (const kind of this.fires.has('nectar') ? ['pollen', nk] : ['pollen']) {
-      const key = robot.spec.id + (kind === 'pollen' ? '' : ':nectar'); if (!spotCache.has(key) || spotCache.get(key).spec !== robot.spec) spotCache.set(key, new SpotTable(sim, robot, kind));
+      const cal = sim.options?.hiveCalibration, key = robot.spec.id + (kind === 'pollen' ? '' : ':nectar') + (!cal || cal === 'official' ? '' : ':' + cal); /* official matches must not depend on what was played before them */ if (!spotCache.has(key) || spotCache.get(key).spec !== robot.spec) spotCache.set(key, new SpotTable(sim, robot, kind));
       const t = this.tables[kind] = spotCache.get(key); t.sim = sim; t.build(robot);
     }
   }
@@ -131,7 +134,7 @@ export class Pilot {
         const head = yawTo(dx, dz); let err = wrap(head - r.yaw), dir = 1;
         const back = Math.abs(err) > 1.9 && (left < 1.0 || yaw === null || Math.abs(wrap(head + Math.PI - yaw)) < 1.0);
         if (back) { dir = -1; err = wrap(err + Math.PI); }
-        this.cmd.turn = turnCmd(err); this.cmd.fwd = dir * v / this.vmax * Math.max(0, Math.cos(err)) ** 3;
+        this.cmd.turn = turnCmd(err); const ahead = Math.max(0, Math.cos(err)); this.cmd.fwd = dir * v / this.vmax * (ahead * ahead * ahead); /* no ** in the simulation: its last digit differs between browsers */
       }
     } else {
       const vx = dx / L * v, vz = dz / L * v;

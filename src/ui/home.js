@@ -47,7 +47,7 @@ export function home(app) {
 }
 
 const rowBtn = (ic, name, line, onclick, status) => { const st = h('em', {}); if (status) st.textContent = status; const b = h('button', { type: 'button', class: 'row', onclick }, h('span', { class: 'hx' }, icon(ic, 26)), h('span', { class: 'tx' }, h('b', {}, name), h('span', {}, line)), st, icon('next', 20)); b.status = t => { st.textContent = t || ''; }; return b; };
-const list = (app, tab) => MODULES.filter(m => m.tab === tab && m.load).map(m => { const b = rowBtn(m.ic, m.name, m.line, () => app.openModule(m)); if (['event', 'drills', 'today', 'licence'].includes(m.id)) m.load().then(x => b.status(x.status?.())).catch(() => {}); return b; });
+const list = (app, tab) => MODULES.filter(m => m.tab === tab && m.load).map(m => { const b = rowBtn(m.ic, m.name, m.line, () => app.openModule(m)); if (['ranked', 'event', 'drills', 'today', 'licence'].includes(m.id)) m.load().then(x => b.status(x.status?.())).catch(() => {}); return b; });
 export const compete = app => h('main', { class: 'screen opaque tabbed' }, h('header', { class: 'topbar' }, h('h2', {}, 'Compete')), h('div', { class: 'rows scroll' }, list(app, 'compete')), tabs(app, 'compete'));
 export const you = app => h('main', { class: 'screen opaque tabbed' }, h('header', { class: 'topbar' }, h('h2', {}, 'You')),
   h('div', { class: 'rows scroll' }, list(app, 'you'), rowBtn('wheel', 'Driving lesson', 'Forty seconds: move, shoot, collect, tip', () => app.lesson()), rowBtn('gear', 'Settings', 'Controls, graphics, sound', () => app.settings()),

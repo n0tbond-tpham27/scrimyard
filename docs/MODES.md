@@ -8,6 +8,8 @@
 | src/ui/modes/*.js, modes.css | screens. `index.js` lists the entry points |
 | test/modes.test.mjs | rules tests. `test/modes-drillbot.mjs` lets a bot do the drills, `test/modes-calibrate.mjs` measures and fits the model |
 
+Ranked matches have their own page: RANKED.md.
+
 ## Entry points
 Each screen module exports `open(app)`: `event.js`, `drills.js`, `draft.js`, `records.js` in src/ui/modes. `event.js` and `drills.js` also export `status()` (a short line for a menu, or null).
 `records.js` `noteMatch(session, {legal})` stores an ordinary finished match; modes store their own.
@@ -24,7 +26,7 @@ Modes start a session with `app.play(cfg)`; `app.play()` without one is an ordin
 | noReset | the field reset button and key do nothing (drills) |
 | onReady(play) | after the scene is built, before the countdown. In practice the mode runs its own countdown |
 | onEnd(play) | returns the element to show instead of the results screen |
-| onLeave() | "Leave the field" in the pause menu |
+| onLeave() | "Leave the field" in the pause menu. `leaveLabel`: another text for it, `noRestart`: no "Restart match" |
 
 `play.placed()` tells the renderer that robots or balls were moved, so nothing slides.
 

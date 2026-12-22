@@ -56,7 +56,7 @@ export class Nav {
   }
   first(l) {
     const T = this.top, now = document.activeElement, q = s => l.find(e => e.matches(s)); if (T.matches('.veil') && l.includes(now) && !typing(now) && !T.querySelector('.tabbed1')) return now;
-    return q('.tabbed1>.field:first-child [aria-checked=true]') || q('.wall [aria-pressed=true]') || q('.home .deck .go,.pgmain .go,.small .go') || q('.tabbed .rows .row') || q('.veil .body :is(button,select,input)') || l.find(e => !e.closest('.topbar,.tabs,.on-nav')) || l[0] || null;
+    return q('.tabbed1>.field:first-child [aria-checked=true]') || q('.wall [aria-pressed=true]') || q('.home .deck .go,.pgmain .go,.small .go,.rank .foot .go') || q('.tabbed .rows .row') || q('.veil .body :is(button,select,input)') || l.find(e => !e.closest('.topbar,.tabs,.on-nav')) || l[0] || null;
   }
   /** Screens redraw themselves after a choice: find the same control again, or the one that took its place. */
   keep() {

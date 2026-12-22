@@ -57,6 +57,6 @@ export class Battery {
     this.v = Math.max(4, this.voc - this.R * this.i);
     this.min = Math.min(this.min, this.v);
     this.brownout = this.v < 7;                          // REV hub under-voltage region: reported, not enforced
-    this.fuse = Math.max(0, this.fuse + ((this.i / 20) ** 2 - 1) * dt); // I^2t beyond the 20 A main fuse rating, seconds; reported only
+    this.fuse = Math.max(0, this.fuse + ((this.i / 20) * (this.i / 20) - 1) * dt); // I^2t beyond the 20 A main fuse rating, seconds; reported only
   }
 }

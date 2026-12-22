@@ -74,7 +74,7 @@ export class Shooter {
   }
   stepCat(dt, enabled) {
     const c = this.c; this.t += dt;
-    if (this.phase === 'throw') { this.arm = Math.min(1, this.t/0.09)**2; if (this.t >= 0.09) { this.phase = 'reset'; this.t = 0; this.release = true; } }
+    if (this.phase === 'throw') { this.arm = Math.min(1, this.t/0.09)*Math.min(1, this.t/0.09); if (this.t >= 0.09) { this.phase = 'reset'; this.t = 0; this.release = true; } }
     else if (this.phase === 'reset') { if (enabled) this.arm = 1 - Math.min(1, this.t/c.resetS); else this.t -= dt; if (this.t >= c.resetS) { this.phase = 'ready'; this.arm = 0; } }
     this.ready = this.phase === 'ready';
   }

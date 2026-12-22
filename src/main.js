@@ -90,7 +90,7 @@ const app = {
   frame(dt) {
     try { this.pad?.tick(); } catch (e) { if (!this.padErr) console.error(this.padErr = e); } // a pad must never stop the game
     if (!boot.hidden) return; // nobody sees it, and loading needs the time
-    const W = view.W, H = view.H, s = this.session, t0 = performance.now(); let d;
+    const W = view.W, H = view.H, s = this.session, t0 = performance.now(); let d; if (this.el?.matches('.an')) return; // the analysis covers everything
     if (s && this.screen !== 'loading') { if (!s.paused) s.step(dt); if (this.screen === 'results' && !reducedMotion()) s.rig.orbit.a += dt * .12; d = s.draw(dt, W, H); }
     else { if (this.el?.matches('.setup,.opaque')) return; this.stage.update(dt, W, H); d = this.stage; }
     // Phones refresh shadows every other frame; a robot's shadow is at most one frame old. At 30 frames a second it would show, so there every frame has its own.
@@ -151,6 +151,7 @@ async function start() {
   document.addEventListener('gesturestart', e => e.preventDefault()); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); app.glLost(); }); canvas.addEventListener('webglcontextrestored', () => app.glBack());
   addEventListener('online', () => { if (!app.session && !app.busy && app.stage.view?.isBox) app.robotChanged(); });
   try { (await import('./ui/progress/index.js')).install(app); } catch (e) { console.warn('progress', e); } // the game works without it
+  try { (await import('./ui/analysis/index.js')).install(app); } catch (e) { console.warn('analysis', e); } // after progress: it adds to that results screen
   app.go('menu'); app.up = true; hideBoot(); if (!flags.includes('test-noloop')) setTimeout(() => (globalThis.requestIdleCallback || setTimeout)(() => app.warm()), 1500); if (view.turned && prefs.turnHint && !app.testMode) { prefs.turnHint = false; save(); app.notice('Turn your phone sideways. Rather hold it upright? You, Settings, Touch.'); } if (document.querySelector('meta[name=scrimyard-server]')) import('./ui/online.js').then(m => m.boot(app)).catch(e => { console.error(e); app.notice('Online play did not load. Reload the page to try again.'); });
   const clock = app.clock = new FrameClock(); let ms = 0;
   const pace = app.pace = new Pace(); // first the sharpness, then the picture: the other way round the changed canvas would stay empty for one frame, and flicker

@@ -14,13 +14,14 @@ function robotForm(q, s, send, requests, ipOf) {
   let own = false; try { own = !q.headers.origin || new URL(q.headers.origin).host === q.headers.host; } catch {} if (!own) return send(q, s, 403, TYPE.txt, 'Forbidden'); if (!/^application\/json/.test(q.headers['content-type'] || '')) return send(q, s, 415, TYPE.txt, 'Send JSON');
   let t = '', n = 0; q.setEncoding('utf8'); q.on('error', () => {}); q.on('data', d => { n += d.length; if (n <= 8000) t += d; }); q.on('end', () => { let code = 400; if (n > 8000) code = 413; else try { code = requests.add(JSON.parse(t), ipOf(q)); } catch (e) { if (!(e instanceof SyntaxError)) { console.error('robot form', e); code = 500; } } send(q, s, code, TYPE.json, JSON.stringify({ ok: code === 200 }), { 'cache-control': 'no-store' }); });
 }
-export function webHandler({ build, urls, status, requests, ipOf = q => q.socket.remoteAddress || '?' }) {
+export function webHandler({ build, urls, status, requests, solo = null, ipOf = q => q.socket.remoteAddress || '?' }) {
   const cache = new Map(), page = () => { // the page learns that it comes from a server, and gets local fonts
     let t = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').replace(/<link[^>]+fonts\.(googleapis|gstatic)\.com[^>]*>\s*/g, ''); const extra = `<meta name="scrimyard-server" content="${build}">\n${fs.existsSync(path.join(HERE, 'fonts/fonts.css')) ? '<link rel="stylesheet" href="./server/fonts/fonts.css">\n' : ''}`; return t.replace(/<meta charset="utf-8">\s*/i, m => m + extra); };
   const send = (q, s, code, type, body, extra = {}) => { s.writeHead(code, { ...HEAD, 'content-type': type, 'content-length': Buffer.byteLength(body), ...extra }); s.end(q.method === 'HEAD' ? undefined : body); };
   const file = (rel) => { let base = ROOT; if (rel.startsWith('server/fonts/')) base = path.dirname(path.resolve(HERE)); else if (!/^(src|vendor|assets)\//.test(rel)) return null; const f = path.join(base, rel); return f.startsWith(base) && !/(^|\/)\./.test(rel) ? f : null; };
   return (q, s) => {
     try {
+      if (solo && q.url.startsWith('/api/solo/')) return void solo(q, s);
       if (requests && q.method === 'POST' && q.url === '/api/robots') return robotForm(q, s, send, requests, ipOf);
       if (q.method !== 'GET' && q.method !== 'HEAD') return send(q, s, 405, TYPE.txt, 'Method not allowed'); const u = new URL(q.url, 'http://x'); let rel; try { rel = decodeURIComponent(u.pathname).slice(1); } catch { return send(q, s, 400, TYPE.txt, 'Bad address'); }
       if (rel === '' || rel === 'index.html') return send(q, s, 200, TYPE.html, page(), { 'cache-control': 'no-cache' }); if (rel === 'healthz') return send(q, s, 200, TYPE.txt, 'ok'); if (rel === 'api/status') return send(q, s, 200, TYPE.json, JSON.stringify(status()), { 'cache-control': 'no-store' });

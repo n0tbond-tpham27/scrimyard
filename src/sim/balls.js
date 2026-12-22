@@ -16,7 +16,7 @@ for (const [k, b] of Object.entries(BALL)) {
     r: b.r, m: b.m,
     drag: 0.5 * RHO_AIR * BALL_PHYS.Cd * area / b.m,    // a = drag * v^2
     lift: 0.5 * RHO_AIR * area / b.m,                   // a = lift * Cl * v^2
-    I: (2 / 3) * b.m * (b.r - 0.0008) ** 2,             // thin-wall hollow sphere
+    I: (2 / 3) * b.m * (b.r - 0.0008) * (b.r - 0.0008),             // thin-wall hollow sphere
   };
 }
 const ZERO = { x: 0, y: 0, z: 0 }, QID = { x: 0, y: 0, z: 0, w: 1 };

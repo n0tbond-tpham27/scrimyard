@@ -152,7 +152,7 @@ export class Robot {
       aim = { turret:t, turretFF:-wr, hood:sol.hood + this.trimEl, rpm:sol.rpm }; if (sol.ok) this.baseRPM = sol.rpm; else aim.rpm = this.baseRPM || sh.maxRPM*0.6;
       this.manualHood = aim.hood; this.manualTurret = sh.turret;
     } else {
-      this.keyT = c.turret ? this.keyT + dt : 0; this.keyH = c.hood ? this.keyH + dt : 0; const up = t => clamp((t - 0.25)/0.9, 0, 1)**2;
+      this.keyT = c.turret ? this.keyT + dt : 0; this.keyH = c.hood ? this.keyH + dt : 0; const up = t => { const k = clamp((t - 0.25)/0.9, 0, 1); return k*k; };
       this.manualTurret = clamp(this.manualTurret + c.turret*Math.min(sh.tRate*0.6, TAP + (sh.tRate*0.6 - TAP)*up(this.keyT))*dt, sh.tMin, sh.tMax); this.manualHood = clamp(this.manualHood + c.hood*(TAP_HOOD + (25*DEG - TAP_HOOD)*up(this.keyH))*dt, sh.hoodMin, sh.hoodMax); this.chassisErr = 0;
       aim = { turret:this.manualTurret, turretFF:0, hood:this.manualHood, rpm:this.baseRPM || sh.maxRPM*0.65 };
     }

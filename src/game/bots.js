@@ -2,6 +2,7 @@
 // play legal defence, park. Everything goes through robot.cmd, so a bot has exactly the robot a human would have.
 import { Pilot, canExtract } from './pilot.js';
 import { clamp, dist2, yawTo, sideOf, isNectar, nectarAlliance, footprint, polyGap, other } from './geom.js';
+import { habits, nearest, form, FORM } from './strength.js';
 
 export const LEVELS = {
   // speed: share of top speed used; settle: s of steady aim before firing; think: s between decisions; margin: s kept for parking
@@ -13,9 +14,11 @@ export const LEVELS = {
 export const STYLES = ['offense', 'defense'];
 
 export class BotDriver {
-  constructor(sim, robot, { level = 'regional', style = 'offense' } = {}, match) {
+  /** strength (0 to 4, strength.js) instead of a level: a driver in between the three. */
+  constructor(sim, robot, { level = 'regional', style = 'offense', strength = null, spread = FORM, but } = {}, match) {
+    const fine = Number.isFinite(strength); if (fine) level = nearest(strength);
     this.sim = sim; this.robot = robot; this.match = match; this.level = LEVELS[level] ? level : 'regional'; this.style = style;
-    this.L = LEVELS[this.level];
+    this.L = this.base = fine ? habits(strength + spread * form(sim.rng), but) : LEVELS[this.level];
     robot.bot = { ...(robot.bot || {}), level: this.level, style, goal: 'Ready' };
     this.reset();
   }
@@ -23,6 +26,12 @@ export class BotDriver {
     const { speed, settle, aimTol, aimNoise, cap } = this.L;
     this.p = new Pilot(this.sim, this.robot, { speed, settle, aimTol, aimNoise }); this.p.capMax = Math.min(this.p.capMax, cap); this.robot.pilot = this.p;
     this.mode = 'collect'; this.t = 0; this.next = 0; this.pause = 0; this.up = null; this.upWant = 0; this.upT = -9; this.stable = 0; this.touch = 0; this.backOff = 0; this.leave = null;
+    this.trip();
+  }
+  /** Before each trip a driver of a strength in between draws how it will play this one. */
+  trip() {
+    const B = this.base; if (!B.trips) return; const rng = this.sim.rng, n = Math.floor(B.cap + rng());
+    this.p.capMax = Math.min(4, this.robot.spec.path?.capacity ?? 4, Math.max(1, n)); this.L = { ...B, flowers: rng() < B.flowers, plan: rng() < B.plan };
   }
   /** AUTO is code, not driving: a little slower than top speed, but as good as the team. */
   get autoOpts() { return { speed: Math.max(0.45, 0.85 * this.L.speed), settle: Math.max(0.1, 0.5 * this.L.settle) }; }
@@ -40,7 +49,7 @@ export class BotDriver {
   run(dt) {
     if (this.pause > 0) { this.pause -= dt; return; }
     if (this.keepLegal(dt)) return;
-    if ((this.next -= dt) <= 0) { this.next = this.L.think; const m = this.decide(); if (m !== this.mode) { this.mode = m; this.pause = this.L.pause * this.sim.rng(); this.p.target = null; } }
+    if ((this.next -= dt) <= 0) { this.next = this.L.think; const m = this.decide(); if (m !== this.mode) { if (this.mode === 'shoot') this.trip(); this.mode = m; this.pause = this.L.pause * this.sim.rng(); this.p.target = null; } }
     this[this.mode]();
   }
 

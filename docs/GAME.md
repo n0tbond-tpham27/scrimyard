@@ -15,7 +15,7 @@ Rules source: Competition Manual TU14, sections 9-11. Everything runs headless a
 
 ## API
 - `createSim({... mode, options})` passes options to Match: `playerAuto` (an `AUTOS` id, default `preloads-leave`), `driverAuto` (player drives AUTO; practice convenience, not legal play), `foulsOff`, `practiceFouls`, `playerLoad` (POLLEN on board of the player's robot, default 4; the rest lies ahead of it. Free practice uses 2).
-- Robot config for bots: `controller:'bot', bot:{ level:'rookie'|'regional'|'worlds', style:'offense'|'defense', auto?:<AUTOS id> }`. Live text for the HUD: `robot.bot.goal`; in AUTO also `match.autos[i]?.goal`.
+- Robot config for bots: `controller:'bot', bot:{ level:'rookie'|'regional'|'worlds', style:'offense'|'defense', auto?:<AUTOS id> }`. `strength` (0 to 4, `src/game/strength.js`) in place of `level` gives a driver in between, with good and bad days. Live text for the HUD: `robot.bot.goal`; in AUTO also `match.autos[i]?.goal`.
 - `match.start()`; practice starts by itself. `match.phase`, `match.clock` (s left in the period, `Infinity` in practice), `match.remaining` (s to 0:00), `match.elapsed`, `match.flowersOpen`.
 - `match.score[alliance]` = `{auto:{leave,park,tip}, tele:{tip,cell,flowerBottom,flower,garden,park}, tips, tipsAuto, foulsFor, fouls, total, rp:{swarm,p1,p2 (bool), win (0|1|3), total}}`. It is live; CELL/FLOWER/GARDEN/PARK values are "if the MATCH ended now".
 - `match.result` after `post`: `{red, blue, winner:'red'|'blue'|'tie', rp, flowers:[{id,owner,bottom}], cards}`.

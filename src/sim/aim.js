@@ -31,7 +31,7 @@ export function fly(kind, el, sp, spin, D, rec) {
 /** launch speed that passes through (D, dh) at elevation el */
 function speedFor(kind, el, D, dh, spinK, guess) {
   const k = D*Math.tan(el) - dh; if (k <= 0.02) return 0;
-  let v0 = guess || Math.sqrt(G*D*D/(2*Math.cos(el)**2*k))*1.06, e0 = fly(kind, el, v0, spinK*v0, D).y - dh, v1 = v0*(1 + clamp(-e0*0.3, -0.08, 0.08) + (Math.abs(e0) < 1e-4 ? 1e-3 : 0));
+  let v0 = guess || Math.sqrt(G*D*D/(2*(Math.cos(el)*Math.cos(el))*k))*1.06, e0 = fly(kind, el, v0, spinK*v0, D).y - dh, v1 = v0*(1 + clamp(-e0*0.3, -0.08, 0.08) + (Math.abs(e0) < 1e-4 ? 1e-3 : 0));
   for (let i = 0; i < 7; i++) {
     const e1 = fly(kind, el, v1, spinK*v1, D).y - dh; if (Math.abs(e1) < 0.0015) return out.ok ? v1 : 0;
     const s = (e1 - e0)/(v1 - v0 || 1e-9); v0 = v1; e0 = e1; v1 = clamp(s > 0.02 ? v1 - e1/s : v1*(e1 < 0 ? 1.12 : 0.93), 0.75*v1, 1.35*v1);
