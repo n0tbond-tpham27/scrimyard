@@ -2,7 +2,7 @@
 // The nodes are made once and never stop; only their settings change, so there is nothing to click and nothing to clean up.
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, rise = (x, a, b) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 /** Move a setting smoothly. Skips changes nobody hears, which also keeps the audio thread's lists short. */
-function to(p, v, t, k) { if (Math.abs(v - (p._v ?? NaN)) <= Math.abs(v) * .001 + 1e-5) return; p._v = v; p.setTargetAtTime(v, t, k); }
+function to(p, v, t, k) { if (!(v - v === 0) || Math.abs(v - (p._v ?? NaN)) <= Math.abs(v) * .001 + 1e-5) return; p._v = v; p.setTargetAtTime(v, t, k); }
 const wave = (ac, parts) => { const n = Math.max(...Object.keys(parts)) + 1, a = new Float32Array(n), b = new Float32Array(n); for (const k in parts) { a[k] = parts[k] * Math.cos(k * 2.4); b[k] = parts[k] * Math.sin(k * 2.4); } return ac.createPeriodicWave(a, b); };
 
 /** How a drive sounds follows from its gearing. A gearbox whines at the tooth rate of its planet stages; a bare motor on a belt or open gears growls and hisses. Tooth counts are estimates. */

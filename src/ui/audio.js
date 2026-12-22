@@ -15,7 +15,7 @@ export function unlock() {
 }
 /** Catches peaks when much happens at once; ordinary levels pass unchanged. */
 export function limiter(ac) { const c = ac.createDynamicsCompressor(); c.threshold.value = -9; c.knee.value = 8; c.ratio.value = 10; c.attack.value = .002; c.release.value = .16; return c; }
-export function applyVolume() { if (master) master.gain.setTargetAtTime(prefs.audio.mute ? 0 : prefs.audio.volume, ac.currentTime, .03); if (ac) tick(true); }
+export function applyVolume() { if (master) master.gain.setTargetAtTime(prefs.audio.mute ? 0 : +prefs.audio.volume || 0, ac.currentTime, .03); if (ac) tick(true); }
 
 // ---- match cues --------------------------------------------------------------------------------------------------------
 /** Official or own recordings, if the manifest lists any; the rest is synthesised. One after the other, so a phone keeps drawing meanwhile. */
@@ -41,7 +41,7 @@ const LEVEL = { menu: 1, match: .34, off: 0 }; let ticker = 0, scene = () => 'me
 export function setScene(f) { scene = f; }
 export const musicState = () => ({ level: level0, playing: band?.playing || 0, gain: music?.gain.value || 0 });
 function tick(quick) {
-  if (!ac || !ticker) return; const A = prefs.audio, where = scene(), want = A.mute || !A.music ? 0 : LEVEL[where] * A.musicVolume * .64, t = ac.currentTime;
+  if (!ac || !ticker) return; const A = prefs.audio, where = scene(), want = A.mute || !A.music ? 0 : (LEVEL[where] ?? 1) * (A.musicVolume ?? .5) * .64, t = ac.currentTime;
   if (want && !band && !loading) { loading = true; import('./sound/music.js').then(async m => { band = m.player(ac, mduck, await m.band()); }).catch(x => console.warn('music', x)); }
   if (want !== level0) { music.gain.cancelScheduledValues(t); music.gain.setTargetAtTime(want, t, quick === true ? .06 : !want ? .16 : where === 'match' ? .7 : 1.1); level0 = want; silentAt = t; } // always a fade, never a cut
   if (!band || !live()) return; if (want) band.fill(t); else if (band.playing && t > silentAt + 1.4) band.stop();
@@ -49,7 +49,8 @@ function tick(quick) {
 
 // ---- robot -------------------------------------------------------------------------------------------------------------
 /** Once per drawn frame: the sound follows this robot (sim/robot.js: telemetry, speed, current). */
-export function drone(r) { if (!live()) return; if (still) { still = false; clearTimeout(off); robot.bus.connect(duck); } if (robot.set(r, ac.currentTime)) sfx.ready(); }
+export function drone(r) { if (!live() || broken) return; try { follow(r); } catch (e) { broken = true; console.warn('robot sound', e); try { robot.quiet(ac.currentTime); } catch {} } } // sound never stops the game
+let broken = false; function follow(r) { if (still) { still = false; clearTimeout(off); robot.bus.connect(duck); } if (robot.set(r, ac.currentTime)) sfx.ready(); }
 /** Silence the robot: paused, results, page hidden, match left. `cues`: end a running match cue as well. */
 export function hush(cues) { if (!ac) return; if (cues) { stopCues(); for (const n of [duck, fx, mduck]) { n.gain.cancelScheduledValues(ac.currentTime); n.gain.setTargetAtTime(1, ac.currentTime, .1); } } tick(); if (still) return; still = true; robot.quiet(ac.currentTime); clearTimeout(off); off = setTimeout(() => still && robot.bus.disconnect(), 400); /* unplugged, it costs no battery */ }
 
