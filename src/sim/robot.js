@@ -95,6 +95,7 @@ export class Robot {
     if (k && alive(k.it)) { const it = k.it; it.s = 0; it.v = 0; it.off = [0,0,0]; (it.lane ? lane : main).push(it); }
     this.path.items.push(...main.filter(alive)); if (this.path.lane) for (const it of lane.filter(alive)) { it.lane = this.path.lane; this.path.lane.items.push(it); }
     this.syncHeld(); this.read(); this.stale = true; this.writeHeld();
+    for (const b of this.sim.balls?.near({ x:st.x, y:0.15, z:st.z }, 0.45) || []) { const X = this.box ??= bounds(this.spec), l = this.toLocal(b.pos.x, b.pos.y, b.pos.z); if (Math.abs(l[0] - X.cx) < X.hx + b.r && Math.abs(l[2] - X.cz) < X.hz + b.r) this.passThrough(b, 0.3); } // put down on top of a ball: it is let out
   }
   /** Lies on its side or roof (more than 60 degrees over), or is stuck leaning by more than 25: after FLIP_S back on its wheels, facing as it last did, at the nearest place with room. Balls on board, battery and mechanisms stay as they are. */
   right(dt) {
