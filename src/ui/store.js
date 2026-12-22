@@ -25,7 +25,7 @@ const DEF = {
   robot: 'lambdabot', variant: {}, garageFilter: 'all',
   setup: { mode: 'match', practiceBots: false, alliance: 'red', slot: 1, start: null, turn: 0, auto: '', driveAuto: false, partner: 'auto', partnerLevel: 'regional', opp1: 'auto', opp2: 'auto', oppLevel: 'regional', defence: 'none', calibration: 'official' },
   view: { camera: 'driver', centric: 'field', map: !(matchMedia('(pointer: coarse)').matches || innerWidth < 760), telemetry: false, path: true, fov: 66, seat: 'auto', fps: false },
-  audio: { volume: 0.6, mute: false },
+  audio: { volume: 0.6, mute: false, music: true, musicVolume: 0.5 },
   coached: false, quality: 'auto', fpsCap: 0, flipAB: false, flipXY: false, number: '', expo: 0.35, deadzone: 0.08, rumble: true, turnRate: 0.8, stickSize: 1, swapSticks: false,
   screen: 'landscape', autoFull: true, autoFace: true, stopFull: true, allButtons: false, turnHint: true, layout: {}, // phones
   kb: KB_DEFAULT, gp: GP_DEFAULT, pad: PAD_DEFAULT,

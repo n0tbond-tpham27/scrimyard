@@ -100,14 +100,14 @@ export class Play {
     else if (e.type === 'info') hud.toast(`${name}: ${e.text || ''}`, e.alliance, 3000);
     else if (e.type === 'warning') hud.toast(`${name} warning${e.rule ? ', ' + e.rule : ''}: ${e.text || ''}`, e.alliance, 4200);
     else if (e.type === 'humanNectar') { if (mine) { sfx.nectar(); hud.toast(`NECTAR in your LOADING ZONE, ${e.left} left`, e.alliance); } }
-    else if (e.type === 'shot') { sfx.shot(); if ((e.robot ?? e.index) === me.index) this.app.input.rumble(.35, 70, true); }
+    else if (e.type === 'shot') { const own = (e.robot ?? e.index) === me.index; sfx.shot(own ? 1 : .4, this.sim.robots[e.robot ?? e.index]?.spec.shooter?.type === 'catapult'); if (own) this.app.input.rumble(.35, 70, true); }
     else if (e.type === 'intake') { if ((e.robot ?? e.index) === me.index) sfx.intake(); }
     else if (e.type === 'righted') { if (e.robot === me.index) hud.toast('Back on its wheels', me.alliance, 1600); }
     else if (e.type === 'jam') { if ((e.robot ?? e.index) === me.index) hud.toast(this.app.input.device === 'gamepad' ? `Jam. Hold ${this.app.input.name(this.app.input.gp.reverse)} to clear it.` : 'Jam. Hold reverse to clear it.', '', 2600); }
     else if (e.type === 'collision' || e.type === 'bump') { const v = e.speed || e.dv || 1; sfx.bump(v); this.app.input.rumble(Math.min(1, v / 3), 110); }
     else if (e.type === 'ballHit' || e.type === 'hit') sfx.hit(e.speed || e.v || 2);
     else if (e.type === 'pin' && e.pinned === me.index) hud.toast(`You are being pinned, ${e.count} s`, other(me.alliance), 1100);
-    else if (e.type === 'matchEnd') { this.aborted = e.aborted; hud.say(e.aborted ? 'Match stopped' : 'Final', null, 1500); setTimeout(() => this.app.session === this && this.app.finish(), this.app.testMode ? 0 : 1600); }
+    else if (e.type === 'matchEnd') { this.aborted = e.aborted; if (e.aborted) sfx.abort(); hud.say(e.aborted ? 'Match stopped' : 'Final', null, 1500); setTimeout(() => this.app.session === this && this.app.finish(), this.app.testMode ? 0 : 1600); }
   }
   /** Tell the driver early when this robot has no shot at all (some variants really cannot reach the CELL). */
   checkReach() { if (this.reachDone || this.sim.time < 1.5 || this.sim.field.hives[this.me.alliance].state !== 'stable') return; this.reachDone = true; try { if (this.me.shooter && shotEnvelope(this.sim, this.me) === null) this.hud.toast('This robot cannot reach the CELL from anywhere. Play it for collecting and defence.', '', 7000); } catch {} }
@@ -116,7 +116,7 @@ export class Play {
     if (dv > .45) { sfx.bump(dv * 2); this.app.input.rumble(Math.min(1, dv), 90); }
     // Ball impacts: a sudden change in a free ball's velocity between frames.
     const now = this.sim.time, h = now - (this.hitT ?? now); if (h > .004) { let best = 0; for (const b of this.sim.balls.list) { if (b.state !== 'free') { b._pv = null; continue; } const q = b._pv, vx = q ? (b.pos.x - q[0]) / h : 0, vy = q ? (b.pos.y - q[1]) / h : 0, vz = q ? (b.pos.z - q[2]) / h : 0; if (q && q[6]) best = Math.max(best, Math.hypot(vx - q[3], vy - q[4], vz - q[5])); b._pv = [b.pos.x, b.pos.y, b.pos.z, vx, vy, vz, !!q]; } if (best > 1.1) sfx.hit(best); } if (h > .004 || h === 0) this.hitT = now;
-    if (s !== this.lastS) { this.lastS = s; if (m.phase === 'teleop' && s === 60) { sfx.flowers(); this.hud.say('Flowers open', 'All NECTAR can enter. Own a FLOWER with yours on top.', 2600); } if (m.phase === 'teleop' && s === 20) { sfx.last20(); this.hud.say('20 seconds', 'Get to your LOADING ZONE to park', 1700); } if (m.phase === 'transition' && s <= 3 && s > 0) { sfx.tick(); this.hud.say(String(s), null, 900); } if (m.phase === 'teleop' && s <= 5 && s > 0) sfx.tick(); }
+    if (s !== this.lastS) { this.lastS = s; if (m.phase === 'teleop' && s === 60) { sfx.flowers(); this.hud.say('Flowers open', 'All NECTAR can enter. Own a FLOWER with yours on top.', 2600); } if (m.phase === 'teleop' && s === 20) { sfx.last20(); this.hud.say('20 seconds', 'Get to your LOADING ZONE to park', 1700); } if (m.phase === 'transition' && s <= 3 && s > 0) { sfx.count(); this.hud.say(String(s), null, 900); } }
   }
   // ---- drawing -------------------------------------------------------------------------------------------------------
   draw(dt, W, H) {
@@ -131,7 +131,7 @@ export class Play {
     this.frameN = (this.frameN || 0) + 1; if (this.frameN % 2 === 0) this.preview();
     const m = sim.match; if (this.frameN % 12 === 0) arena.screen(m.score.red.total, m.score.blue.total, this.hud.clock.textContent, this.hud.phase.textContent);
     const c = this.cmd || {}; this.hud.update(sim, me, { autoAim: c.autoAim, intake: c.intake, slow: this.app.input.held('slow'), input: this.app.input, camera: CAMERAS.find(x => x[0] === this.rig.mode)[1], centric: this.tank ? 'Arcade drive' : this.rig.heading(me.alliance, prefs.view.centric) == null ? 'Robot centric' : 'Field centric', fps: this.fps, simMs: this.simMs }); const why = this.shotState(); this.hud.state(why); if (this.touch) { this.touch.update(why, this.padInfo()); this.tag(o.p, W, H); } this.autoBar();
-    const T = me.telemetry || {}; if (this.paused) hush(); else drone({ drive: Math.min(1.2, (T.wheels || []).reduce((a, w) => a + Math.abs(w.omega || 0), 0) / Math.max(1, T.wheels?.length || 1) / 40), load: Math.min(1, (T.current || 0) / 60), rpm: T.flywheelRPM || 0, intake: me.enabled && c.intake });
+    if (this.paused) hush(); else drone(me);
     return { scene: this.scene, camera: this.rig.cam };
   }
   /** Touch: what is on board floats over the robot, where the eyes are. */
@@ -163,5 +163,5 @@ export class Play {
   flip(k) { prefs.view[k] = !prefs.view[k]; save(); this.hud.syncButtons(); }
   nectar() { if (!this.sim.match.requestNectar(this.me.alliance)) this.hud.toast('No NECTAR allowed yet. Tip your HIVE, or wait for the last 60 seconds.', '', 2600); }
   resetField() { if (!this.practice || this.cfg?.noReset) return; try { this.sim.match.resetField(); } catch (e) { console.warn(e); } this.app.input.resetToggles(!!this.touch && this.app.input.device !== 'gamepad'); this.balls.clear(); fieldView.reset?.(this.sim); this.snap(); this.rig.cut = true; this.hud.toast('Field reset', '', 1400); }
-  dispose() { hush(); this.views.forEach(v => v.dispose()); this.ring.removeFromParent(); this.mark.removeFromParent(); this.dots.removeFromParent(); this.hud.root.remove(); this.app.input.touch.hold = {}; try { this.sim.dispose(); } catch {} }
+  dispose() { hush(true); this.views.forEach(v => v.dispose()); this.ring.removeFromParent(); this.mark.removeFromParent(); this.dots.removeFromParent(); this.hud.root.remove(); this.app.input.touch.hold = {}; try { this.sim.dispose(); } catch {} }
 }

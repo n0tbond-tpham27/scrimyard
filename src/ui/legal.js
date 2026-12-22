@@ -99,6 +99,7 @@ const credits = go => [
     h('li', {}, h('b', {}, 'Rapier'), h('span', {}, 'Runs the physics. Apache License 2.0, © 2020 Dimforge EURL.')),
     h('li', {}, h('b', {}, 'meshoptimizer decoder'), h('span', {}, 'Comes with three.js. MIT License, © 2016-2026 Arseny Kapoulkine.')),
     h('li', {}, h('b', {}, 'SDL_GameControllerDB'), h('span', {}, 'Button layouts of controllers, shortened and changed for this game. zlib License, © 1997-2025 Sam Lantinga.'), out('https://github.com/mdqinc/SDL_GameControllerDB', 'Project page')))),
+  sec('Sound', p('The game makes every sound and the background music itself; nothing is a recording. When each match signal sounds follows the Competition Manual, but the signals are our own versions, not the ones played at official events. The bugle call at the start is ours too, in the manner of the old cavalry calls.')),
   sec('Fonts', p('Served by Google Fonts under the SIL Open Font License 1.1.'), h('ul', { class: 'lg-bots' },
     h('li', {}, h('b', {}, 'Gasoek One'), h('span', {}, '© 2022 The Gasoek Project Authors'), out('https://github.com/JAMO-TYPEFACE/Gasoek', 'Project page')),
     h('li', {}, h('b', {}, 'Barlow Semi Condensed'), h('span', {}, '© 2017 The Barlow Project Authors'), out('https://github.com/jpt/barlow', 'Project page'))), p(out('https://openfontlicense.org', 'Open Font License'))),
