@@ -2,7 +2,7 @@
 import { N, layoutFor, compile, source, haves } from './layouts.js';
 import { pressed, centred, adapt } from './feel.js';
 
-const TRIG = i => i === 6 || i === 7, MOVE = .3, STILL = 1200;
+const TRIG = i => i === 6 || i === 7, MOVE = .3, STILL = 1200, COPY = 250;
 export class Pads {
   /** prefs: the saved settings. on: { edge(i, down), connect(pad), lost(pad, wasInUse), use(pad): another one took over, active(pad): it was used just now, release(): forget what is held } */
   constructor(prefs, on, nav = globalThis.navigator) { this.prefs = prefs; this.on = on; this.nav = nav; this.all = []; this.cur = null; this.asleep = false; this.driving = false; }
@@ -36,17 +36,19 @@ export class Pads {
   update(t, awake = true) {
     if (!awake) { if (!this.asleep) { this.asleep = true; this.on.release?.(); } return; } // another window is in front: the pad belongs to that one
     const l = this.snapshot(), n = Math.max(l.length, this.all.length);
-    for (let i = 0; i < n; i++) {
-      const gp = l[i]; let p = this.all[i];
+    const first = this.cur?.index ?? 0; for (let q = 0; q < n; q++) { // the one in use first
+      const i = q === 0 ? Math.min(first, n - 1) : q <= first ? q - 1 : q, gp = l[i]; let p = this.all[i];
       if (p && (!gp || gp.connected === false || gp.id !== p.id)) { this.all[i] = null; const mine = this.cur === p; if (mine) { this.cur = null; this.on.release?.(); } this.on.lost?.(p, mine); p = null; }
       if (!gp || gp.connected === false) continue;
       if (!p) { p = this.all[i] = this.open(gp); this.read(p, gp, t); for (let k = 0; k < 4; k++) p.last[k] = p.ax[k]; p.block.set(p.now); const hit = p.now.some(Boolean); if (!this.cur || hit) this.use(p); if (hit) this.on.active?.(p); this.on.connect?.(p); continue; }
-      if (p !== this.cur) { if (this.read(p, gp, t)) { p.block.set(p.now); if (!this.asleep) { this.use(p); this.on.active?.(p); } } continue; } // it was only noticed now, so this press picks the pad and does nothing else
+      if (p !== this.cur) { if (this.read(p, gp, t)) { p.block.set(p.now); if (!this.asleep && !this.busy(t)) { this.use(p); this.on.active?.(p); } } continue; } // it was only noticed now, so this press picks the pad and does nothing else
       this.was ||= new Uint8Array(N); this.was.set(p.now); const used = this.read(p, gp, t); if (this.asleep) { p.block.set(p.now); continue; }
-      if (used) this.on.active?.(p); for (let k = 0; k < N; k++) if (p.now[k] !== this.was[k] && this.cur === p) { if (p.now[k]) { if (!p.block[k]) this.on.edge?.(k, true); } else this.on.edge?.(k, false); }
+      if (used) { p.at = t; this.on.active?.(p); } for (let k = 0; k < N; k++) if (p.now[k] !== this.was[k] && this.cur === p) { if (p.now[k]) { if (!p.block[k]) this.on.edge?.(k, true); } else this.on.edge?.(k, false); }
     }
     this.asleep = false;
   }
+  /** Steam, DS4Windows and the like show one controller twice, and both copies move together. So no other pad takes over while the one in use holds a button (up to 20 s, in case one is stuck) or did something a moment ago. */
+  busy(t) { const p = this.cur; if (!p) return false; const d = t - (p.at ?? -1e9); return d < COPY || d < 20000 && p.now.some((v, k) => v && !p.block[k]); }
   use(p) { if (this.cur === p) return; if (this.cur) this.on.release?.(); this.cur = p; this.on.use?.(p); }
 
   // ---- rumble: whatever this browser and pad can do, or nothing

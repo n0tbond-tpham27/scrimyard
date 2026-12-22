@@ -118,7 +118,7 @@ export class Balls {
   _squeeze(b, dt) {
     const W = this.sim.world, S = this._solids; let robots = null, solids = null;
     W.contactPairsWith(b.collider, c => {
-      const g = c.collisionGroups() >>> 16; if (!(g & 5)) return;                        // 1 = static, 4 = robot
+      const g = c.collisionGroups() >>> 16; if (!(g & 5) || g & 4 && g & b._ignore) return; // 1 = static, 4 = robot; not one that the ball is passing through
       const q = c.projectPoint(b.pos, false); if (!q) return;
       let x = q.point.x - b.pos.x, y = q.point.y - b.pos.y, z = q.point.z - b.pos.z; const d = Math.hypot(x, y, z); if (d < 1e-6) return;
       const depth = q.isInside ? b.r + d : b.r - d; if (depth < 0.0005) return;

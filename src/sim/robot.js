@@ -31,6 +31,10 @@ export class Robot {
     for (const w of spec.drive.wheels) this.colliders.push(sim.world.createCollider(R.ColliderDesc.cylinder((w.width || 0.038)/2, w.r).setTranslation(...w.pos).setRotation({ x:s, y:0, z:0, w:s }).setDensity(0).setFriction(0.35).setRestitution(0.1).setCollisionGroups(wheelGroup), this.body));
     // and a slightly raised box in each wheel for frame, walls and FLOWERS (its bottom clears the tile): wheels bump into the 55 mm foot bar instead of passing through
     for (const w of spec.drive.wheels) { const y0 = 0.014, y1 = 2*w.r*0.95; this.colliders.push(sim.world.createCollider(R.ColliderDesc.cuboid(w.r*0.97, (y1 - y0)/2, (w.width || 0.038)/2).setTranslation(w.pos[0], (y0 + y1)/2, w.pos[2]).setDensity(0).setFriction(0.2).setRestitution(0.05).setCollisionGroups((4 << 16) | 1), this.body)); }
+    { // the roller at rest: a gate across the mouth, for balls only. The ball path opens it while the intake runs (either way)
+      const it = spec.intake, sx = it.side === 'back' ? -1 : 1, z0 = it.roller?.z0 ?? it.mouth.c[2] - it.mouth.h[2], z1 = it.roller?.z1 ?? it.mouth.c[2] + it.mouth.h[2]; this.gateX = gateX(it); this.gateOpen = true;
+      this.gate = sim.world.createCollider(R.ColliderDesc.cuboid(0.006, 0.045, (z1 - z0)/2).setTranslation(this.gateX - sx*0.006, 0.057, (z0 + z1)/2).setDensity(0).setFriction(0.3).setRestitution(0.1).setCollisionGroups(0), this.body); this.gateGroup = (4 << 16) | own | 2;
+    }
     this.charge = cfg.charge ?? 1; this._pass = []; this.initMechanisms();
     this.telemetry = { battery:this.battery.v, current:0, speed:0, flywheelRPM:0, targetRPM:0, ready:false, hoodDeg:this.shooter.hood/DEG, turretDeg:0, aim:{ locked:false, inRange:false, yawError:0, solution:null }, jam:false, over:false, brownout:false,
       wheels:this.drive.wheels.map(w => ({ node:w.node, angle:0, omega:0, slip:0, load:0, steer:0 })), mech:{} };
@@ -45,7 +49,7 @@ export class Robot {
     this.shooter2 = n2 ? new Shooter(this, { ...spec.shooter, ...n2, elevDeg:typeof n2.elevDeg === 'number' ? { min:n2.elevDeg, max:n2.elevDeg, default:n2.elevDeg } : n2.elevDeg || spec.shooter.elevDeg, inertia:n2.inertia || spec.shooter.inertia }) : null; this.feeding2 = false;
     this.active = newCmd(); this.pending = newCmd(); this.tick = this.index*3; this.solution = null; this.feeding = false; this.aimI = 0; this.holdYaw = null; this.holdT = 0;
     this.poseErr = [0,0,0]; this.flowerArm = 0; this.scoreArm = 0; this.carry = null; this.trimAz = 0; this.trimEl = 0; this.baseRPM = spec.shooter.defaultRPM || 0; this.manualHood = this.shooter.hood; this.manualTurret = 0;
-    this.chassisErr = 0; this.yawErr = 0; this.ready = false; this.flowerBusy = false; if (this.anim) this.anim = this.compileNodes();
+    this.chassisErr = 0; this.yawErr = 0; this.ready = false; this.flowerBusy = false; this.hooked = null; if (this.anim) this.anim = this.compileNodes();
   }
   // ---- geometry helpers (robot frame <-> world)
   toWorld(l, o) { o = rot(this.R, l, o); o[0] += this.p[0]; o[1] += this.p[1]; o[2] += this.p[2]; return o; }
@@ -107,6 +111,13 @@ export class Robot {
     const q = this._pass.find(q => q.ball === ball), end = this.sim.time + t; if (q) q.t = Math.max(q.t, end); else this._pass.push({ ball, t:end });
     ball._ignore = (ball._ignore || 0) | (ROBOT_BIT << this.index); ballGroups(ball);
   }
+  /** Has a passing ball left the robot? Made solid while still inside, it would be squeezed out and throw the robot over. One that takes long is led out, along each side in turn. */
+  isOut(b, late) {
+    if (b.state !== 'free' || !b.body) return true; const l = this.toLocal(b.pos.x, b.pos.y, b.pos.z), X = this.box ??= bounds(this.spec); if (Math.abs(l[0] - X.cx) > X.hx + b.r + 0.05 || Math.abs(l[2] - X.cz) > X.hz + b.r + 0.05) return true;
+    const ball = new this.sim.RAPIER.Ball(b.r - 0.002), q = { x:0, y:0, z:0, w:1 }; let hit = false; for (let i = 0; i < this.body.numColliders() && !hit; i++) { const c = this.body.collider(i); hit = c.collisionGroups() !== 0 && c.intersectsShape(ball, b.pos, q); } if (!hit) return true;
+    if (late > 0.15) { const cx = l[0] - X.cx, cz = l[2] - X.cz, first = X.hx - Math.abs(cx) < X.hz - Math.abs(cz) ? 0 : 1, k = Math.floor((late - 0.15)/0.6) % 4, side = (first + k) % 2, sg = (Math.sign(side ? cz : cx) || 1)*(k > 1 ? -1 : 1), u = rot(this.R, side ? [0, 0, sg] : [sg, 0, 0]), v = this.velAt([b.pos.x, b.pos.y, b.pos.z]), y = b.body.linvel().y; b.body.setLinvel({ x:v[0] + u[0], y, z:v[2] + u[2] }, true); }
+    return false;
+  }
   endPass(ball) { ball._ignore = (ball._ignore || 0) & ~(ROBOT_BIT << this.index); ballGroups(ball); }
 
   preStep(dt) {
@@ -166,7 +177,7 @@ export class Robot {
     }
     if (en && !this.placeInFlower(dt, c)) this.flower(dt, c); // disabled = no powered movement: arms freeze where they are
     bat.step(dt, this.drive.amps + this.path.amps + sh.amps + (other ? other.amps : 0) + ELECTRONICS_A);
-    for (let i = this._pass.length-1; i >= 0; i--) if (now > this._pass[i].t) { this.endPass(this._pass[i].ball); this._pass.splice(i, 1); }
+    for (let i = this._pass.length-1; i >= 0; i--) if (now > this._pass[i].t && this.isOut(this._pass[i].ball, now - this._pass[i].t)) { this.endPass(this._pass[i].ball); this._pass.splice(i, 1); }
   }
   /** safety net, 20 Hz: a free ball that got squeezed into the robot's body leaves by the shortest open way (sideways, front or back) instead of riding along */
   freeTrapped() {
@@ -199,12 +210,13 @@ export class Robot {
   /** FLOWER mechanism: a wheel/finger that sweeps the bottom POLLEN out of the retrieval opening toward the intake */
   flower(dt, c) {
     const f = this.spec.flower, on = c.flower && f?.extract; this.flowerArm = clamp(this.flowerArm + (on ? dt : -dt)*4, 0, 1); this.flowerBusy = false;
-    if (!on || this.flowerArm < 0.6 || !this.sim.field.flowers) return;
-    const M = this.spec.intake.mouth, sx = this.spec.intake.side === 'back' ? -1 : 1, side = !!f.pos, tip = this.toWorld(f.pos || f.tip || [M.c[0] + sx*M.h[0], 0.04, M.c[2]]);
+    if (!on || this.flowerArm < 0.6 || !this.sim.field.flowers) { this.hooked = null; return; }
+    const M = this.spec.intake.mouth, sx = this.spec.intake.side === 'back' ? -1 : 1, side = !!f.pos, tips = (f.tips || [f.pos || f.tip || [M.c[0] + sx*M.h[0], 0.04, M.c[2]]]).map(p => this.toWorld(p)); // some robots have one on each side
     const reach = side ? (f.r || 0.025) + 0.045 : Math.min(f.reach || 0.10, 0.085);      // the wheel really has to be at the retrieval opening
     for (const fl of this.sim.field.flowers) {
-      const d = Math.hypot(fl.pos.x - tip[0], fl.pos.z - tip[2]); if (d > reach) continue;
+      const d = Math.min(...tips.map(t => Math.hypot(fl.pos.x - t[0], fl.pos.z - t[2]))); if (d > reach) continue;
       const b = fl.bottomBall ? fl.bottomBall() : null; if (!b || b.kind !== 'pollen') continue;
+      if (f.cycleS) { if (this.hooked !== b) { this.hooked = b; this.hookT = 0; } if ((this.hookT += dt) < f.cycleS - 0.2) { b.lastTouched = this.index; this.flowerBusy = true; continue; } } // slow mechanisms: time to get hold of each ball before it comes
       const w = this.toWorld(this.path.pts[0]); let dx = w[0]-b.pos.x, dz = w[2]-b.pos.z; if (side) { dx = this.R[0] + 0.5*fl.normal.x; dz = this.R[6] + 0.5*fl.normal.z; } // side wheel rolls it out along the robot
       const n = Math.hypot(dx, dz) || 1, v = b.body.linvel(), F = 3.5*dt; // N, estimate: compliant wheel on the ball
       const jx = clamp((dx/n*0.9 - v.x)*b.m, -F, F), jz = clamp((dz/n*0.9 - v.z)*b.m, -F, F), jy = b.pos.y < b.r + 0.014 ? clamp((0.35 - v.y)*b.m, 0, F) : 0; // lift over the 1 cm ring
@@ -245,6 +257,8 @@ const isCornerWheel = (c, spec) => !!spec.intake.corner?.wheels.some(w => Math.h
 const ROBOT_BIT = 16, ALL_ROBOTS = 0xff0;   // bits 4..11: up to 8 robots; the shared ROBOT bit (4) stays set on all of them
 /** normal balls filter on the shared ROBOT bit; a ball passing out of robot i filters on every robot's own bit except i */
 function ballGroups(b) { b.collider?.setCollisionGroups(b._ignore ? (GROUP.BALL & ~4) | (ALL_ROBOTS & ~b._ignore) : GROUP.BALL); }
+/** x of the front face of the closed gate: where a POLLEN on the floor just touches the roller */
+function gateX(it) { const sx = it.side === 'back' ? -1 : 1, r = 0.0355, S = it.rollerR + r, x = it.roller?.x ?? it.mouth.c[0], dy = Math.max(it.roller?.y ?? it.rollerR + 0.064, 2*r + it.rollerR - 0.01) - r; return x + sx*(Math.sqrt(Math.max(1e-6, S*S - dy*dy)) - r); }
 function bounds(spec) { let a = 9, b = -9, c = 9, d = -9; for (const k of spec.colliders) { a = Math.min(a, k.c[0]-k.h[0]); b = Math.max(b, k.c[0]+k.h[0]); c = Math.min(c, k.c[2]-k.h[2]); d = Math.max(d, k.c[2]+k.h[2]); } return { cx:(a+b)/2, cz:(c+d)/2, hx:(b-a)/2, hz:(d-c)/2 }; }
 const OFF = Object.freeze(newCmd());
 function copyCmd(a, b) { a = a || OFF; b.fwd=finite(+a.fwd); b.strafe=finite(+a.strafe); b.turn=finite(+a.turn); b.intake=clamp(finite(+a.intake),-1,1); b.shoot=!!a.shoot; b.spin=!!a.spin; b.autoAim=!!a.autoAim; b.turret=clamp(finite(+a.turret),-1,1); b.hood=clamp(finite(+a.hood),-1,1); b.flower=!!a.flower; b.rpmTrim=finite(+a.rpmTrim); }

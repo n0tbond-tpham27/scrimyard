@@ -145,7 +145,7 @@ export class BallPath {
       if (b.state !== 'free' || !b.body) continue;
       const l = rotT(R, [b.pos.x - rb.p[0], b.pos.y - rb.p[1], b.pos.z - rb.p[2]]), k = this.meet(l, b); if (k) mouth.push({ b, l, k });
     }
-    const P0 = this.pts[0]; this.inMouth = mouth.length;
+    const P0 = this.pts[0]; this.inMouth = mouth.length; const shut = this.shutter(power, mouth);
     for (const b of this.rub.keys()) if (b.state !== 'free' || !mouth.some(m => m.b === b)) this.rub.delete(b);
     const grip = this.gripped, inward = power > 0.05 && this.roller.w > 0; for (const b of grip.keys()) if (!inward || b.state !== 'free' || !mouth.some(m => m.b === b)) grip.delete(b);
     const C = this.it.corner; if (C && Math.abs(vr) > 0.05) for (const cw of C.wheels) for (const b of near) { // horizontal corner wheels sweep balls in toward the roller
@@ -160,6 +160,7 @@ export class BallPath {
       const lane = this.lane && isNectar(b) ? this.lane : null, okKind = !!lane || this.accept(b), free = lane ? lane.entryFree(b) && this.items.length + lane.items.length < 4 : okKind && this.entryFree(b), { n, pen, inside } = m.k;
       // a ball the roller has hold of: it goes where the robot goes, although it is not on board (robot full, or NECTAR that does not fit)
       if (inward && !free && (okKind ? pen > -0.002 || inside : this.touches(l, b.r))) { if (Math.hypot(rel[0], rel[2]) < 0.3) grip.set(b, (grip.get(b) || 0) + dt); } else grip.delete(b);
+      if (shut !== 'open' && (l[0] - rb.gateX)*this.sx > 0) { if (shut === 'closing') this.wall(b, l, rel); this.rub.delete(b); continue; } // roller at rest: the gate holds it, no pull and no grip
       if (!okKind) { this.stop(b, l, rel, vr, dt); continue; }                                // too big for the throat: the roller is a wall with a moving surface
       const near = this.nearest(l, b), { to, dist, s: sN, side } = near;
       if (pen > 0) { // soft rubber cylinder on a ball: spring and damper along the line between them, friction at the contact point, which also spins the ball
@@ -244,6 +245,16 @@ export class BallPath {
   }
   /** Does the ball touch the roller? */
   touches(l, r) { const A = this.axle; return Math.hypot(l[0]-A.x, l[1]-A.y) < this.it.rollerR + r + 0.006 && l[2] > A.z0 - 0.4*r && l[2] < A.z1 + 0.4*r; }
+  /** The roller stands still: nothing goes in. The gate closes as soon as no ball lies across it; until then the balls in front of it are held back one by one. */
+  shutter(power, mouth) {
+    const rb = this.robot; let s = 'open';
+    if (Math.abs(power) <= 0.05) s = mouth.some(m => Math.abs(m.l[0] - rb.gateX) < m.b.r - 0.002 && m.l[1] < 0.102 + m.b.r) && rb.gateOpen ? 'closing' : 'shut';
+    if (rb.gateOpen !== (s !== 'shut')) { rb.gateOpen = s !== 'shut'; rb.gate.setCollisionGroups(rb.gateOpen ? 0 : rb.gateGroup); }
+    // a ball jammed between wall and roller: the rubber and the ball give a little, so the robot does not rear up on it
+    if (s === 'shut' && mouth.some(m => { const g = (m.l[0] - rb.gateX)*this.sx - m.b.r; return g > -0.02 && g < 0.004; })) { const w = rb.body.angvel(), v = rb.body.linvel(), k = 0.72; rb.body.setAngvel({ x:w.x*k, y:w.y, z:w.z*k }, true); if (v.y > 0) rb.body.setLinvel({ x:v.x, y:v.y*k, z:v.z }, true); }
+    return s;
+  }
+  wall(b, l, rel) { const gap = (l[0] - this.robot.gateX)*this.sx - b.r, v = rel[0]*this.sx, want = gap < 0 ? Math.min(0.6, -gap*30) : 0; if (gap < 0.004 && v < want) { const J = rot(this.robot.R, [(want - v)*b.m*this.sx, 0, 0]); b.body.applyImpulse({ x:J[0], y:J[1], z:J[2] }, true); } }
   /** A ball that cannot go under the roller stops where it meets it (4 mm of rubber give), like at a wall across the mouth; the turning surface keeps hold of it there. */
   stop(b, l, rel, vr, dt) {
     const A = this.axle, S = this.it.rollerR + b.r - 0.004, dy = l[1] - A.y, lim = A.x*this.sx + Math.sqrt(Math.max(0, S*S - dy*dy)), gap = l[0]*this.sx - lim; if (gap > 0.006) return; // gap to the roller, straight ahead
