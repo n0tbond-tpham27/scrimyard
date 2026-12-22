@@ -1,0 +1,16 @@
+{
+  "name": "scrimyard-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20.11" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 test/*.test.mjs",
+    "fonts": "node fonts.mjs",
+    "bundle": "node bundle.mjs",
+    "admin": "node --disable-warning=ExperimentalWarning admin.mjs",
+    "replay": "node replay.mjs"
+  },
+  "dependencies": { "ws": "^8.18.0" }
+}

@@ -1,0 +1,115 @@
+// Boot, screen navigation and the render loop.
+import { h } from './ui/dom.js';
+import { mountMark, line, VOICE } from './ui/brand.js';
+import { prefs, save, isTouch, reducedMotion } from './ui/store.js';
+import { view, pt, rect, refresh, isPhone, goFull, toggleFull } from './ui/view.js';
+refresh(); // before the first frame of the loading screen
+
+const $ = id => document.getElementById(id), boot = $('boot'), msg = $('boot-msg'), ui = $('ui'), canvas = $('gl');
+// Loading screen: the Chomp bot eats while real progress fills the tape strip. The first frame is static markup in index.html.
+const barFill = document.querySelector('#boot-bar i'), botBox = $('boot-bot'); let bot = null;
+const wake = first => { if (!bot) { bot = mountMark(document.createElement('span'), { size: 200, variant: 'yard' }); botBox.replaceChildren(bot.el); } if (first) bot.play('boot').then(() => { if (!boot.hidden) bot.play('chomp'); }); else bot.play('chomp'); };
+const parts = {}; let shown = 0;
+const progress = (k, w, v, text) => { parts[k] = [w, v]; let a = 0, b = 0; for (const [ww, vv] of Object.values(parts)) { a += ww * vv; b += ww; } shown = Math.max(shown, a / b); barFill.style.transform = `scaleX(${shown})`; boot.setAttribute('aria-valuenow', Math.round(shown * 100)); if (text) msg.textContent = text; };
+const showBoot = text => { shown = 0; for (const k in parts) delete parts[k]; boot.hidden = false; boot.style.display = ''; wake(); progress('x', 1, 0, text); };
+const hideBoot = () => { bot?.stop(); boot.hidden = true; boot.style.display = 'none'; };
+const fail = e => { console.error(e); bot?.play('loss'); boot.hidden = false; boot.style.display = ''; msg.textContent = `Could not start: ${e.message}. Reload the page to try again; a browser with WebGL 2 is needed.`; };
+
+const flags = location.hash;
+const app = {
+  testMode: flags.includes('test-'), forceTouch: flags.includes('test-touch'), autos: [], session: null, screen: null, mobile: isTouch() || Math.min(innerWidth, innerHeight) < 560, quality: 'high',
+  // ---- navigation
+  mount(el, dark) { this.overlay?.remove(); this.overlay = null; this.el?.remove(); this.el = el; ui.append(el); document.body.classList.toggle('dark', !!dark); el.querySelector('h1,h2')?.setAttribute('tabindex', '-1'); this.layout(); },
+  go(name, arg) {
+    this.leave(); this.net?.leaveOnline(); this.net = null; this.screen = name; this.input.active = false; const S = this.screens;
+    if (name === 'menu') name = this.tab || 'play'; const sheet = name === 'setup'; if (sheet) { if (arg) prefs.setup.mode = arg; name = 'play'; }
+    this.tab = name; this.screen = name === 'play' ? 'home' : name; const T = this.tabs; this.mount(name === 'garage' ? S.garage(this) : name === 'compete' ? T.compete(this) : name === 'you' ? T.you(this) : T.home(this));
+    if (name === 'play') this.robotChanged(); if (sheet) this.openSetup();
+  },
+  openSetup() { this.setupEl?.remove(); this.setupEl = this.tabs.setupSheet(this, () => { this.setupEl.remove(); this.setupEl = null; }); this.setupEl.addEventListener('pointerdown', e => { if (e.target === this.setupEl) { this.setupEl.remove(); this.setupEl = null; } }); ui.append(this.setupEl); },
+  /** The chosen robot changed: update whatever shows it. */
+  robotChanged() { const s = this.mySpec(); if (!s) return; this.el?.setRobot?.(s); this.showRobot(s).then(() => this.layout()); this.layout(); },
+  stepRobot(d) { const all = this.assets.allSpecs(), i = all.findIndex(s => s.id === prefs.robot), n = all[(i + d + all.length) % all.length]; prefs.robot = n.id; save(); if (this.el?.select) this.el.select(n.id); else this.robotChanged(); },
+  /** Play button: the lesson the first time, then whatever the settings say. */
+  launch() { if (!prefs.coached) this.coaching = true; return this.play(); },
+  async toRoom() { (await import('./ui/online.js')).open(this); },
+  async legal(page) { try { const { mountLegal } = await import('./ui/legal.js'); const el = h('main', { class: 'screen opaque' }); this.leave(); this.screen = 'mode'; mountLegal(el, this, page); this.mount(el); } catch (e) { console.error(e); this.notice('That page did not load. Try again in a moment.'); } },
+  mySpec() { return this.assets.withVariant(this.getSpec(prefs.robot), prefs.variant[prefs.robot]); },
+  leave() { this.session?.dispose(); this.session = null; },
+  showRobot(spec, onProgress) { return this.stage.show(spec, { onProgress, lo: this.mobile }); },
+  preload(id) { const s = this.getSpec(id); if (s) this.assets.loadGLB(this.assets.robotModelPath(s, this.mobile)).catch(() => {}); },
+  async play(cfg) { cfg = cfg?.robots || cfg?.online ? cfg : null; // a mode's session, see docs/MODES.md
+    if (this.busy) return; if (prefs.autoFull && isPhone() && !this.testMode) goFull(); /* must run inside the tap */ this.busy = true; this.audio.unlock(); this.leave(); this.el?.remove(); this.el = null; this.overlay?.remove(); this.overlay = null; showBoot(line(VOICE.loading)); await new Promise(r => setTimeout(r, 30));
+    try {
+      if (cfg?.online) this.net = await import('./ui/online.js'); const { Play, buildVenue } = this.playMod; await buildVenue(this.renderer, this.fieldData, this.mobile, p => progress('field', 2, p)); progress('field', 2, 1);
+      const s = this.session = await Play.create(this, p => progress('robots', 2, p), cfg); s.cfg?.onReady?.(s); this.screen = 'play'; this.setupEl?.remove(); this.setupEl = null; this.mount(s.hud.root, true); s.paused = false; this.input.active = true; this.compile(s); hideBoot(); document.activeElement?.blur?.();
+      if (this.testMode) return s; if (cfg && !s.online && s.practice) return s; if (s.online && (s.practice || s.online.counted || s.sim.match.phase !== 'pre')) { /* a server counts down itself; no countdown over a match that already runs */ s.sim.match.start(); return s; } if (s.coach) return s; if (s.practice) s.hud.say('Practice', this.touch ? null : 'Balls stay in play. Reset whenever you like.', 1800);
+      else { let n = 3; const tick = () => { if (this.session !== s) return; if (s.paused) return setTimeout(tick, 300); if (n) { s.hud.say(String(n--), null, 0); this.audio.sfx.tick(); setTimeout(tick, 800); } else s.sim.match.start(); }; setTimeout(tick, 500); }
+    } catch (e) { this.coaching = false; this.leave(); fail(e); } finally { this.busy = false; }
+  },
+  compile(s) { try { const d = s.draw(0, view.W, view.H); this.renderer.compile(d.scene, d.camera); } catch (e) { console.warn(e); } },
+  finish() { const s = this.session; if (!s) return; s.paused = true; this.audio.hush(); this.input.active = false; this.screen = 'results'; s.hud.root.hidden = true; if (!s.cfg && !s.practice && !s.online) import('./ui/modes/index.js').then(m => m.noteMatch(s, { legal: !prefs.setup.driveAuto && !s.skipped })); const el = s.cfg?.onEnd ? s.cfg.onEnd(s) : this.screens.results(this, s.sim, s.stats, s.me); if (!el) return; this.el = null; this.mount(el, true); s.rig.set('broadcast'); this.orbiting = true; },
+  pause() { const s = this.session; if (!s || this.screen !== 'play' || this.overlay) return; s.paused = !s.online; /* an online match never stops for one player */ this.input.active = false; this.audio.hush(); this.overlay = this.screens.pause(this, { practice: s.practice && !s.cfg?.noReset, cfg: s.cfg }); ui.append(this.overlay); },
+  resume() { this.closeSettings?.(); this.overlay?.remove(); this.overlay = null; if (this.session) { this.session.paused = false; this.input.active = true; document.activeElement?.blur?.(); } },
+  settings() { const p = this.sheet = this.screens.settings(this, () => { this.closeSettings(); }); this.closeSettings = () => { this.input.capture = null; p.remove(); this.closeSettings = null; }; ui.append(p); },
+  /** Drag the touch controls around over the paused game. */
+  editPad() { const t = this.session?.touch; if (!t) return; this.closeSettings?.(); const o = this.overlay; if (o) o.hidden = true; t.edit(() => { if (o) o.hidden = false; }); },
+  nextCamera() { this.session?.nextCamera(); }, resetField() { this.session?.resetField(); },
+  hideHud() { this.session?.hideHud(true); },
+  async openModule(m) { if (this.busy) return; try { const x = await m.load(); await x.open(this); } catch (e) { console.error(e); this.notice(`${m.name} did not load. Check your connection and try again.`); } },
+  notice(t) { const e = h('p', { class: 'notice', role: 'status' }, t); ui.append(e); setTimeout(() => e.remove(), 4000); },
+  mute() { prefs.audio.mute = !prefs.audio.mute; save(); this.audio.applyVolume(); this.session?.hud.syncButtons(); },
+  fullscreen() { toggleFull(); },
+  applyPrefs() { this.audio.applyVolume(); this.setQuality(); const s = this.session; if (s) { s.hud.syncButtons(); s.touch?.root.style.setProperty('--k', prefs.stickSize); } this.el?.refresh?.(); },
+  // ---- rendering
+  setQuality(level) {
+    this.quality = prefs.quality === 'auto' ? this.mobile ? 'mid' : 'high' : prefs.quality; if (level != null) this.ql = level; else this.ql = this.quality === 'low' ? 3 : this.quality === 'mid' ? 1 : 0;
+    const max = [2, 1.5, 1.25, 1, .8][this.ql], r = Math.min(devicePixelRatio || 1, max); this.renderer.setPixelRatio(r); const sh = this.ql < 4; if (this.renderer.shadowMap.enabled !== sh) { this.renderer.shadowMap.enabled = sh; this.session?.scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); } this.playMod?.fieldQuality(this.ql >= 3); this.resize();
+  },
+  resize() { refresh(); this.renderer.setSize(view.W, view.H, false); this.session?.touch?.place(); this.layout(); },
+  layout() { // where the garage robot may sit: the gap the current screen leaves free
+    const q = this.el?.querySelector?.('[data-stage]'), r = q && rect(q); if (this.stage) this.stage.setFrame(r && r.width > 40 ? { x: r.x, y: r.y, w: r.width, h: Math.max(r.height, 90) } : null);
+  },
+  frame(dt) {
+    const W = view.W, H = view.H, s = this.session; let d;
+    if (s && this.screen !== 'loading') { if (!s.paused) s.step(dt); if (this.screen === 'results' && !reducedMotion()) s.rig.orbit.a += dt * .12; d = s.draw(dt, W, H); }
+    else { if (this.el?.matches('.setup,.opaque')) return; this.stage.update(dt, W, H); d = this.stage; }
+    // Phones refresh shadows every other frame; a robot's shadow is at most one frame old.
+    const sm = this.renderer.shadowMap; sm.autoUpdate = !(this.mobile && s); if (!sm.autoUpdate && (this.fn = (this.fn || 0) + 1) % 2 === 0) sm.needsUpdate = true;
+    this.renderer.render(d.scene, d.camera);
+  },
+  adapt(ms) { // average frame time decides resolution, then shadows
+    if (document.hidden) return; this.acc = (this.acc || 0) + ms; this.cnt = (this.cnt || 0) + 1; if (this.cnt < 90) return; const avg = this.acc / this.cnt; this.acc = this.cnt = 0; if (this.session) this.session.fps = Math.round(1000 / avg);
+    if (prefs.quality === 'auto' && avg > Math.max(20, 1000 / (prefs.fpsCap || 60) + 4) && this.ql < 4 && !(this.session?.simMs > 12)) this.setQuality(this.ql + 1);
+  },
+};
+
+async function start() {
+  wake(true);
+  progress('engine', 3, .05, 'Loading the engine'); progress('field', 3, 0); progress('robot', 3, 0);
+  const [THREE, R, assets, stageMod, screens, inputMod, audio, tabs] = await Promise.all([import('three'), import('rapier'), import('./render/assets.js'), import('./render/garageStage.js'), import('./ui/screens.js'), import('./ui/input.js'), import('./ui/audio.js'), import('./ui/home.js')]);
+  progress('engine', 3, .6); app.RAPIER = R.default?.init ? R.default : R; const [autos, playMod] = await Promise.all([import('./game/autos.js').catch(() => ({ AUTOS: [] })), import('./ui/play.js'), app.RAPIER.init?.()]); try { app.RAPIER.__ready = true; } catch {}
+  Object.assign(app, { THREE, assets, screens, tabs, audio, autos: autos.AUTOS, playMod, getSpec: assets.getSpec, input: new inputMod.Input() }); progress('engine', 3, 1, 'Loading the field');
+  const r = app.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1; app.setQuality();
+  app.fieldData = await assets.fetchJSON('assets/field/field.json'); await assets.loadCatalogue(); if (!assets.allSpecs().length) assets.setSpec((await import('./sim/placeholderSpec.js')).PLACEHOLDER_MECANUM); if (!assets.getSpec(prefs.robot)) prefs.robot = assets.allSpecs()[0].id;
+  app.stage = new stageMod.GarageStage(r, { mobile: app.mobile, still: reducedMotion() || app.testMode });
+  await Promise.all([playMod.buildVenue(r, app.fieldData, app.mobile, p => progress('field', 3, p)), document.fonts?.load?.('400 20px "Gasoek One"').catch(() => {}), app.showRobot(app.mySpec(), p => progress('robot', 3, p, 'Loading your robot'))]);
+  progress('field', 3, 1); progress('robot', 3, 1);
+  const I = app.input, S = () => app.session; I.on('pause', () => app.overlay ? app.resume() : app.pause()); I.on('camera', () => S()?.nextCamera()); I.on('map', () => S()?.flip('map')); I.on('telemetry', () => S()?.flip('telemetry')); I.on('path', () => S()?.flip('path')); I.on('hud', () => S()?.hideHud()); I.on('refused', w => S()?.refused(w)); I.on('nectar', () => S()?.nectar()); I.on('reset', () => S()?.resetField());
+  I.on('centric', () => { prefs.view.centric = prefs.view.centric === 'field' ? 'robot' : 'field'; save(); S()?.hud.toast(prefs.view.centric === 'field' ? 'Field centric' : 'Robot centric', '', 1300); });
+  I.on('padconnect', () => S()?.hud.toast('Controller connected')); I.on('padlost', () => app.pause());
+  // P or Esc also closes the pause sheet, when key input to the robot is off.
+  addEventListener('keydown', e => { if (I.capture) return; if (app.closeSettings && e.code === 'Escape') { e.stopImmediatePropagation(); app.closeSettings(); } else if (app.setupEl && e.code === 'Escape') { app.setupEl.remove(); app.setupEl = null; } else if (app.overlay && prefs.kb.pause.includes(e.code)) { e.stopImmediatePropagation(); e.preventDefault(); app.resume(); } }, true);
+  for (const t of ['resize', 'orientationchange']) addEventListener(t, () => app.resize()); document.addEventListener('fullscreenchange', () => { app.resize(); app.el?.refresh?.(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { app.pause(); app.audio.hush(); } }); addEventListener('pointerdown', () => audio.unlock(), { capture: true });
+  // Drag to turn the garage robot or orbit the broadcast camera.
+  let pid = null, px, py, x0, y0, t0; const drag = e => { if (e.pointerId !== pid) return; const p = pt(e), dx = p.x - px, dy = p.y - py; px = p.x; py = p.y; S() ? S().rig.dragOrbit(dx, dy) : app.stage.drag(dx, dy); };
+  canvas.style.touchAction = 'none'; canvas.addEventListener('pointerdown', e => { if (pid != null) return; if (S()?.bare) S().hideHud(false); pid = e.pointerId; ({ x: x0, y: y0 } = pt(e)); px = x0; py = y0; t0 = performance.now(); try { canvas.setPointerCapture(pid); } catch {} }); canvas.addEventListener('pointermove', drag); for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, e => { if (e.pointerId !== pid) return; pid = null; const p = pt(e), dx = p.x - x0, dy = p.y - y0; if (!S() && t === 'pointerup' && Math.abs(dx) > 45 && Math.abs(dx) > 2 * Math.abs(dy) && performance.now() - t0 < 450) app.stepRobot(dx < 0 ? 1 : -1); }); canvas.addEventListener('wheel', e => { e.preventDefault(); S()?.rig.zoomOrbit(e.deltaY > 0 ? 1.08 : .93); }, { passive: false });
+  document.addEventListener('gesturestart', e => e.preventDefault()); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); app.pause(); fail(new Error('the graphics context was lost')); });
+  try { (await import('./ui/progress/index.js')).install(app); } catch (e) { console.warn('progress', e); } // the game works without it
+  app.go('menu'); hideBoot(); if (view.turned && prefs.turnHint && !app.testMode) { prefs.turnHint = false; save(); app.notice('Turn your phone sideways. Rather hold it upright? You, Settings, Touch.'); } if (document.querySelector('meta[name=scrimyard-server]')) import('./ui/online.js').then(m => m.boot(app)).catch(e => { console.error(e); app.notice('Online play did not load. Reload the page to try again.'); });
+  let last = performance.now();
+  const loop = now => { if (!app.stopped) requestAnimationFrame(loop); const ms = now - last; if (prefs.fpsCap && ms < 1000 / prefs.fpsCap - 2) return; last = now; try { app.frame(Math.min(.1, Math.max(0, ms / 1000))); } catch (e) { console.error(e); if ((app.errs = (app.errs || 0) + 1) > 5) { app.stopped = true; fail(e); } } if (ms < 250) app.adapt(ms); };
+  if (!flags.includes('test-noloop')) requestAnimationFrame(loop);
+}
+window.__game = { app, get sim() { return app.session?.sim; }, setCmd(c) { if (app.session) app.session.manual = c; }, frame: dt => app.frame(dt), step(n = 1) { const s = app.session; for (let i = 0; i < n; i++) { if (s.manual) Object.assign(s.me.cmd, s.manual); s.sim.step(); for (const e of s.sim.drainEvents()) s.event(e); if (i % 12 === 11) s.stats.sample(.05); } s.snap(); s.acc = 0; }, prefs };
+start().then(() => { window.__game.ready = true; }).catch(fail);

@@ -1,0 +1,898 @@
+{
+ "id": "wxyz-ri3d",
+ "name": "WXYZ Ri3D",
+ "team": 19705,
+ "builder": "FTC 19705 WXYZ",
+ "category": "team",
+ "blurb": "WXYZ's Robot in 3 Days: full-width moulded roller intake and a turret-mounted two-flywheel shooter.",
+ "source": {
+  "url": "https://wxyz19705.xyz/seasons/2027-en.html",
+  "file": "https://wxyz19705.xyz/downloads/2027-ri3d.zip",
+  "published": "STEP files openly published by the team"
+ },
+ "glb": "assets/robots/wxyz-ri3d.glb",
+ "glbLo": "assets/robots/wxyz-ri3d.lo.glb",
+ "mass": 10.7,
+ "com": [
+  0.0218,
+  0.1162,
+  -0.0002
+ ],
+ "inertia": [
+  0.2108,
+  0.2083,
+  0.211
+ ],
+ "dims": {
+  "l": 0.421,
+  "w": 0.332,
+  "h": 0.443
+ },
+ "colliders": [
+  {
+   "c": [
+    0.0,
+    0.055,
+    -0.133
+   ],
+   "h": [
+    0.178,
+    0.045,
+    0.033
+   ]
+  },
+  {
+   "c": [
+    0.0,
+    0.055,
+    0.133
+   ],
+   "h": [
+    0.178,
+    0.045,
+    0.033
+   ]
+  },
+  {
+   "c": [
+    -0.06,
+    0.028,
+    0.0
+   ],
+   "h": [
+    0.115,
+    0.02,
+    0.1
+   ]
+  },
+  {
+   "c": [
+    -0.03,
+    0.17,
+    -0.118
+   ],
+   "h": [
+    0.09,
+    0.075,
+    0.024
+   ]
+  },
+  {
+   "c": [
+    -0.03,
+    0.17,
+    0.118
+   ],
+   "h": [
+    0.09,
+    0.075,
+    0.024
+   ]
+  },
+  {
+   "c": [
+    0.01,
+    0.17,
+    0.0
+   ],
+   "h": [
+    0.075,
+    0.12,
+    0.05
+   ]
+  },
+  {
+   "c": [
+    0.036,
+    0.29,
+    0.0
+   ],
+   "h": [
+    0.12,
+    0.062,
+    0.057
+   ]
+  },
+  {
+   "c": [
+    -0.085,
+    0.3,
+    -0.09
+   ],
+   "h": [
+    0.02,
+    0.145,
+    0.011
+   ]
+  },
+  {
+   "c": [
+    -0.085,
+    0.3,
+    0.09
+   ],
+   "h": [
+    0.02,
+    0.145,
+    0.011
+   ]
+  },
+  {
+   "c": [
+    0.196,
+    0.1,
+    -0.124
+   ],
+   "h": [
+    0.043,
+    0.025,
+    0.02
+   ]
+  },
+  {
+   "c": [
+    0.196,
+    0.1,
+    0.124
+   ],
+   "h": [
+    0.043,
+    0.025,
+    0.02
+   ]
+  },
+  {
+   "c": [
+    0.193,
+    0.166,
+    0.0
+   ],
+   "h": [
+    0.018,
+    0.035,
+    0.152
+   ]
+  },
+  {
+   "c": [
+    0.237,
+    0.1,
+    0.0
+   ],
+   "h": [
+    0.006,
+    0.016,
+    0.144
+   ]
+  }
+ ],
+ "drive": {
+  "type": "mecanum",
+  "wheels": [
+   {
+    "node": "wheel_fl",
+    "pos": [
+     0.1195,
+     0.052,
+     -0.1302
+    ],
+    "r": 0.052,
+    "width": 0.0368,
+    "kind": "mecanum",
+    "roller": 1,
+    "side": "L",
+    "motor": 0
+   },
+   {
+    "node": "wheel_fr",
+    "pos": [
+     0.1195,
+     0.052,
+     0.1302
+    ],
+    "r": 0.052,
+    "width": 0.0368,
+    "kind": "mecanum",
+    "roller": -1,
+    "side": "R",
+    "motor": 1
+   },
+   {
+    "node": "wheel_bl",
+    "pos": [
+     -0.1195,
+     0.052,
+     -0.1302
+    ],
+    "r": 0.052,
+    "width": 0.0368,
+    "kind": "mecanum",
+    "roller": -1,
+    "side": "L",
+    "motor": 2
+   },
+   {
+    "node": "wheel_br",
+    "pos": [
+     -0.1195,
+     0.052,
+     0.1302
+    ],
+    "r": 0.052,
+    "width": 0.0368,
+    "kind": "mecanum",
+    "roller": 1,
+    "side": "R",
+    "motor": 3
+   }
+  ],
+  "motors": [
+   {
+    "model": "gobilda-13.7"
+   },
+   {
+    "model": "gobilda-13.7"
+   },
+   {
+    "model": "gobilda-13.7"
+   },
+   {
+    "model": "gobilda-13.7"
+   }
+  ],
+  "gear": 1.0,
+  "mu": {
+   "long": 0.95,
+   "lat": 0.95
+  }
+ },
+ "intake": {"roller":{"x":0.195,"y":0.094,"z0":-0.144,"z1":0.142},
+  "motor": "gobilda-1",
+  "gear": 2.69,
+  "rollerR": 0.025,
+  "mouth": {
+   "c": [
+    0.191,
+    0.047,
+    0
+   ],
+   "h": [
+    0.02,
+    0.047,
+    0.103
+   ]
+  },
+  "side": "front",
+  "accepts": [
+   "pollen"
+  ],
+  "nodes": [
+   "intake_roller"
+  ],
+  "reachesWall": true
+ },
+ "path": {
+  "capacity": 4,
+  "points": [
+   [
+    0.2009,
+    0.0355,
+    0
+   ],
+   [
+    0.1929,
+    0.0355,
+    0
+   ],
+   [
+    0.1869,
+    0.0381,
+    0
+   ],
+   [
+    0.1816,
+    0.0426,
+    0
+   ],
+   [
+    0.1746,
+    0.0464,
+    0
+   ],
+   [
+    0.1674,
+    0.05,
+    0
+   ],
+   [
+    0.1579,
+    0.0528,
+    0
+   ],
+   [
+    0.1459,
+    0.0539,
+    0
+   ],
+   [
+    0.1341,
+    0.0559,
+    0
+   ],
+   [
+    0.1228,
+    0.0599,
+    0
+   ],
+   [
+    0.1123,
+    0.0656,
+    0
+   ],
+   [
+    0.1022,
+    0.072,
+    0
+   ],
+   [
+    0.0907,
+    0.0755,
+    0
+   ],
+   [
+    0.079,
+    0.0778,
+    0
+   ],
+   [
+    0.0678,
+    0.0822,
+    0
+   ],
+   [
+    0.0578,
+    0.0886,
+    0
+   ],
+   [
+    0.0493,
+    0.0971,
+    0
+   ],
+   [
+    0.0425,
+    0.107,
+    0
+   ],
+   [
+    0.038,
+    0.118,
+    0
+   ],
+   [
+    0.0358,
+    0.1298,
+    0
+   ],
+   [
+    0.0341,
+    0.1417,
+    0
+   ],
+   [
+    0.0294,
+    0.1527,
+    0
+   ],
+   [
+    0.0229,
+    0.1627,
+    0
+   ],
+   [
+    0.0182,
+    0.1738,
+    0
+   ],
+   [
+    0.0158,
+    0.1855,
+    0
+   ],
+   [
+    0.0153,
+    0.1975,
+    0
+   ],
+   [
+    0.0153,
+    0.2095,
+    0
+   ],
+   [
+    0.0152,
+    0.2215,
+    0
+   ],
+   [
+    0.015,
+    0.2335,
+    0
+   ],
+   [
+    0.0101,
+    0.244,
+    0
+   ],
+   [
+    0.0049,
+    0.2548,
+    0
+   ],
+   [
+    0.0015,
+    0.2663,
+    0
+   ],
+   [
+    0.0001,
+    0.2782,
+    0
+   ],
+   [
+    0.0006,
+    0.2902,
+    0
+   ],
+   [
+    0.003,
+    0.3019,
+    0
+   ],
+   [
+    0.0093,
+    0.3171,
+    0
+   ]
+  ],
+  "speed": 2.4,
+  "motor": "gobilda-1",
+  "gear": 2.69,
+  "zones": [
+   {
+    "s0": 0,
+    "s1": 0.041,
+    "rollerR": 0.025,
+    "speed": 2.4,
+    "squeeze": 0.002,
+    "motor": "gobilda-1",
+    "gear": 2.69,
+    "grip": "silicone",
+    "driven": true
+   },
+   {
+    "s0": 0.041,
+    "s1": 0.112,
+    "rollerR": 0.0261,
+    "speed": 2.4,
+    "squeeze": 0.0044,
+    "motor": "gobilda-1",
+    "gear": 2.69,
+    "grip": "silicone",
+    "driven": true
+   },
+   {
+    "s0": 0.112,
+    "s1": 0.222,
+    "rollerR": 0.0261,
+    "speed": 2.4,
+    "squeeze": 0.0022,
+    "motor": "gobilda-1",
+    "gear": 2.69,
+    "grip": "silicone",
+    "driven": true
+   },
+   {
+    "s0": 0.222,
+    "s1": 0.285,
+    "rollerR": 0.025,
+    "speed": 2.4,
+    "squeeze": 0.0022,
+    "motor": "gobilda-1",
+    "gear": 2.69,
+    "grip": "silicone",
+    "driven": true
+   },
+   {
+    "s0": 0.285,
+    "s1": 0.315,
+    "squeeze": 0,
+    "grip": "none",
+    "driven": false
+   },
+   {
+    "s0": 0.315,
+    "s1": 0.4,
+    "motor": "gobilda-1",
+    "gear": 1.25,
+    "rollerR": 0.039,
+    "speed": 6,
+    "squeeze": 0.0013,
+    "grip": "belt",
+    "driven": true
+   }
+  ],
+  "width": [
+   {
+    "s": 0,
+    "w": 0.264
+   },
+   {
+    "s": 0.024,
+    "w": 0.208
+   },
+   {
+    "s": 0.045,
+    "w": 0.2
+   },
+   {
+    "s": 0.098,
+    "w": 0.2
+   },
+   {
+    "s": 0.108,
+    "w": 0.074
+   },
+   {
+    "s": 0.29,
+    "w": 0.074
+   },
+   {
+    "s": 0.3,
+    "w": 0.08
+   },
+   {
+    "s": 0.4,
+    "w": 0.08
+   }
+  ],
+  "gates": [
+   {
+    "s": 0.2595,
+    "kind": "stopper",
+    "openS": 0.08
+   }
+  ],
+  "rest": [
+   0.224,
+   0.153,
+   0.092,
+   0.092
+  ],
+  "jams": [
+   {
+    "s": 0.018,
+    "cause": "18 mm step from the tile up to the scoop: a slow ball stalls against it",
+    "risk": 0.2
+   },
+   {
+    "s": 0.075,
+    "cause": "ball more than about 40 mm off centre: caught in the pocket between the feeder side plate and the chassis plate",
+    "risk": 0.7
+   },
+   {
+    "s": 0.255,
+    "cause": "stopper finger still pokes about 5 mm into the ball channel when open",
+    "risk": 0.2
+   },
+   {
+    "s": 0.3,
+    "cause": "30 mm with no roller between the last feed roller and the flywheel: a slow last ball stops here",
+    "risk": 0.25
+   }
+  ]
+ },
+ "shooter": {
+  "type": "flywheel",
+  "motor": "gobilda-1",
+  "gear": 1.25,
+  "motors": 2,
+  "wheelR": 0.039,
+  "inertia": 0.00022,
+  "dual": true,
+  "exit": [
+   0.0099,
+   0.318,
+   0
+  ],
+  "elevDeg": {
+   "min": 60,
+   "max": 60,
+   "default": 60
+  },
+  "azimuthDeg": 0,
+  "turret": {
+   "min": -120,
+   "max": 120,
+   "rateDps": 330,
+   "pivot": [
+    0.0154,
+    0,
+    0
+   ]
+  },
+  "slip": 0.55,
+  "spin": "back",
+  "maxRPM": 4720,
+  "feedInterval": 0.07,
+  "accepts": [
+   "pollen"
+  ],
+  "squeeze": 0.0013,
+  "wrapDeg": 67
+ },
+ "flower": {
+  "extract": false,
+  "how": "Not possible with this geometry: the intake roller stands 119 mm above the tile and the cross tube in front of it spans 84-116 mm, so neither fits under the FLOWER pipes that start about 90 mm up, and the roller stays at least 30 mm short of the bottom POLLEN."
+ },
+ "nodes": [
+  {
+   "node": "wheel_fl",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "source": "wheel:0",
+   "ratio": 1
+  },
+  {
+   "node": "wheel_fr",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "source": "wheel:1",
+   "ratio": 1
+  },
+  {
+   "node": "wheel_bl",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "source": "wheel:2",
+   "ratio": 1
+  },
+  {
+   "node": "wheel_br",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "source": "wheel:3",
+   "ratio": 1
+  },
+  {
+   "node": "drive_fl",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "source": "wheel:0",
+   "ratio": 1
+  },
+  {
+   "node": "drive_fr",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "source": "wheel:1",
+   "ratio": 1
+  },
+  {
+   "node": "drive_bl",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "source": "wheel:2",
+   "ratio": 1
+  },
+  {
+   "node": "drive_br",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "source": "wheel:3",
+   "ratio": 1
+  },
+  {
+   "node": "intake_roller",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "source": "intake",
+   "ratio": 1
+  },
+  {
+   "node": "feed_roller_1",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "source": "path",
+   "ratio": 1
+  },
+  {
+   "node": "feed_roller_2",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "source": "path",
+   "ratio": 1
+  },
+  {
+   "node": "feed_roller_3",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "source": "path",
+   "ratio": 1
+  },
+  {
+   "node": "turret",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "source": "turret",
+   "ratio": 1
+  },
+  {
+   "node": "flywheel_main",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "source": "flywheel",
+   "ratio": 1,
+   "parent": "turret"
+  },
+  {
+   "node": "flywheel_upper",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "source": "flywheel",
+   "ratio": 1.786,
+   "parent": "turret"
+  },
+  {
+   "node": "turret_drive_l",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "source": "turret",
+   "ratio": -1.5
+  },
+  {
+   "node": "turret_drive_r",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "source": "turret",
+   "ratio": -1.5
+  },
+  {
+   "node": "front_flap",
+   "axis": [
+    0,
+    0,
+    -1
+   ],
+   "source": "flower",
+   "ratio": 0.8727,
+   "min": 0,
+   "max": 0.8727
+  }
+ ],
+ "prov": {
+  "mass": "estimate: CAD volumes x densities + typical part weights + 12 % for wiring and fasteners",
+  "com": "estimate: same model",
+  "inertia": "estimate: same model",
+  "dims": "cad (front flap folded 50 deg from the drawn pose, slides down)",
+  "colliders": "cad (boxes simplified by hand from the CAD)",
+  "drive.wheels": "cad",
+  "drive.gear": "cad: 24T:24T HTD",
+  "drive.motors": "estimate: 5203 Yellow Jacket gearmotors in CAD, ratio not labelled; 435 rpm assumed",
+  "drive.mu": "estimate: 40A mecanum rollers on foam tile",
+  "intake.gear": "cad + estimate: 16T motor pulley and six 43T pulleys are in the CAD; the 43T pulley and belt that join the motor to the second feed shaft are missing, but the 46.9 mm centre distance fits a 77T belt with 16T:43T",
+  "intake.rollerR": "cad",
+  "intake.mouth": "cad: where a POLLEN centre is touched by the rollers (x 0.17-0.22, |z| up to 0.116 between the flap arms); box is shrunk by the 14 mm margin the simulator adds. Roller discs span +-0.132",
+  "intake.accepts": "cad: 69 mm under the fixed roller against a 91 mm NECTAR",
+  "path.points": "cad: ball centre rolling on the scoop and chute, then 74 mm around the main flywheel axis (turret straight ahead)",
+  "path.capacity": "cad + rule limit: four fit",
+  "path.speed": "estimate: ball rolls between roller (5.7 m/s free surface speed) and fixed chute = 2.9 m/s, minus 15 % slip",
+  "path.gear": "cad pulleys; pairing assumed",
+  "shooter.motor": "cad: two bare motors, one per wheel",
+  "shooter.gear": "cad: 40T:50T GT2 (108T belt)",
+  "shooter.wheelR": "cad: 78 mm",
+  "shooter.inertia": "estimate: CAD volumes as printed plastic, upper wheel referred to the main shaft",
+  "shooter.exit": "cad: midpoint between the wheels",
+  "shooter.elevDeg": "cad: normal to the line through both wheel axes, fixed",
+  "shooter.slip": "estimate: friction model on the CAD gaps (ball stiffness 5-20 N/mm, mu 0.7/0.25) gives exit 0.50-0.56 x main wheel surface speed; upper wheel touches too briefly to add much",
+  "shooter.spin": "estimate: same model, backspin; the ball rolls up the fixed rear ribs before it meets the upper wheel",
+  "shooter.turret": "estimate: +-120 deg assumed because the turret carries wired motors; 60T:90T gears in CAD",
+  "shooter.turret.rateDps": "estimate: Axon Max no-load speed / 1.5",
+  "shooter.maxRPM": "estimate: 5900 rpm / gear",
+  "shooter.feedInterval": "estimate: balls in contact arrive every 0.03 s at 2.4 m/s; 0.07 s allows for gaps and wheel recovery (sister robot VESPA publishes 0.2 s per set)",
+  "flower.extract": "cad",
+  "nodes": "cad",
+  "nodes.front_flap": "cad: bearing pivot at x 0.1875, y 0.056 and free swing of 0-50 deg checked against the other parts (chassis plates stop it at about 52 deg); estimate: that 50 deg is the rest position",
+  "intake.reachesWall": "cad, marginal: with the front flap folded the cross tube (x 0.243) meets the wall first and a wall POLLEN then sits exactly under the roller axis, squeezed about 2 mm; with the flap as drawn the roller stopped 37 mm short",
+  "path.zones": "cad: positions, radii, squeeze (71 mm ball against roller-to-chute gap). grip material estimate: moulded rubber wheels by part name. Flywheel zone speed estimate",
+  "path.width": "cad",
+  "path.gates": "cad: L-shaped finger on an Axon Mini, right side, reaching through a window in the side plate. Closed angle (15 deg from drawn) and open time are estimates",
+  "path.rest": "estimate from CAD: depends on the closed finger angle; last two side by side on the scoop",
+  "path.jams": "positions cad, risk numbers estimate",
+  "shooter.squeeze": "cad: 1.3 mm between main wheel and rear ribs, 1.0 mm between the two wheels",
+  "shooter.wrapDeg": "cad: first wheel contact 37 deg below to exit 30 deg above the main axle"
+ },
+ "notes": [
+  "Both wheels ride on the turret and the launch angle is fixed at 60 deg.",
+  "Reach: 19.3 m/s surface speed at full voltage, about 16 m/s ball speed; the middle of the 53.5-65.6 in CELL opening needs 5.9 m/s from 1.5 m and 8.2 m/s from 4 m (drag trajectory, Cd 0.47), so it is reachable with margin.",
+  "The two rear linear slides are drawn retracted and are not simulated.",
+  "The front flap is shown folded 50 deg up and back, not as drawn in the CAD (drawn: 476 mm long, over the 18 in start size; folded: 421 mm). It has a bearing pivot and clears the intake; what the team uses it for is undocumented, so it stays folded and is never dropped in play.",
+  "slip is the ratio exit speed / wheel surface speed.",
+  "Positive source angle = forward drive / ball inward / launching; axis signs already account for it.",
+  "One bare motor drives the intake roller and all three feed rollers through 43T:43T belts, so they all start, stop and reverse together.",
+  "Upper flywheel pulley counts 28 teeth in the CAD (40T motor), so it turns 1.79 x the main wheel and has 0.96 x its surface speed.",
+  "Rear linear slides stand behind the chute and never touch the ball path.",
+  "The turret axis runs through the ball channel, so turning the turret does not bend the feed."
+ ]
+}

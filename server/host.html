@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Host a field</title><link rel="stylesheet" href="./server/fonts/fonts.css">
+<style>
+body{margin:0;background:#F7B718;color:#23160B;font:600 clamp(18px,2vw,26px)/1.35 "Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;padding:clamp(18px,4vw,56px)}
+h1{font:400 clamp(38px,7vw,96px)/.95 "Gasoek One","Arial Black",sans-serif;margin:0 0 .35em;max-width:14ch}
+main{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(20px,4vw,60px);align-items:start}ol{padding-left:1.2em;max-width:34ch;display:grid;gap:.5em}
+figure{margin:0 0 24px;background:#FFF3CF;padding:18px;display:grid;gap:10px;justify-items:center}figure img{width:min(70vw,340px);height:auto;display:block}figure:nth-child(n+2) img{width:150px}figcaption{font-size:1.15em;overflow-wrap:anywhere}a{color:inherit}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+</style></head><body><main><section><h1>Join from any phone or laptop</h1><ol><li>Connect to the same Wi-Fi as this computer.</li><li>Scan the code, or type the address into a browser.</li><li>Choose Online, then a room.</li></ol><p id="now" role="status"></p><p><a href="./">Play on this computer</a></p></section><section><!--URLS--></section></main>
+<script>const n=document.getElementById('now');async function up(){try{const s=await(await fetch('./api/status')).json();n.textContent=s.online+(s.online===1?' driver':' drivers')+' online, '+s.matches+(s.matches===1?' match':' matches')+' running.'}catch{n.textContent='The server is not answering.'}}up();setInterval(up,4000)</script></body></html>
