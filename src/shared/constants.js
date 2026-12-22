@@ -26,4 +26,6 @@ export const MOTORS = {
 };
 export const MATCH = { AUTO:30, TRANSITION:8, TELEOP:120, FLOWER_OPEN:60 };
 export const POINTS = { LEAVE:3, PARK:5, TIP:20, CELL:2, FLOWER_BOTTOM:5, FLOWER:2, GARDEN:1, MINOR:5, MAJOR:20 };
+/** Most a driver's trim keys may change auto-aim: rpm, rad sideways, rad up */
+export const TRIM = { rpm:60, az:0.02, el:0.02 };
 export const RP = { SWARM:16, POLLINATOR1:4, POLLINATOR2:7, WIN:3, TIE:1 };

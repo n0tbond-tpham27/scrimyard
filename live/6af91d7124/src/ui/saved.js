@@ -1,0 +1,47 @@
+// Checks saved settings. Every value is looked at by itself: a wrong one falls back to its default, all others stay. No page needed: tested in test/saved.test.mjs.
+import { isObj } from '../shared/merge3.js';
+const own = Object.hasOwn, BAD = new Set(['__proto__', 'constructor', 'prototype']), ID = /^[\w.:-]{1,48}$/;
+const ok = f => (v, d) => f(v) ? v : d, num = (a, b) => ok(v => typeof v === 'number' && v >= a && v <= b), maybe = (a, b) => ok(v => v === null || typeof v === 'number' && v >= a && v <= b), one = (...l) => ok(v => l.includes(v)), str = r => ok(v => typeof v === 'string' && r.test(v)), like = (v, d) => typeof v === typeof d ? v : d;
+const shape = rules => (v, d) => { const o = {}; for (const k in d) o[k] = isObj(v) && own(v, k) ? (rules[k] || like)(v[k], d[k]) : d[k]; return o; };
+/** Free names, as robots or controllers: f returns undefined for an entry that is no good. */
+const dict = (key, f) => v => { const o = {}; if (isObj(v)) for (const k of Object.keys(v).slice(0, 200)) if (!BAD.has(k) && key(k)) { const x = f(v[k]); if (x !== undefined) o[k] = x; } return o; };
+const pair = (v, m) => Array.isArray(v) && v.length === 2 && v.every(x => typeof x === 'number' && Math.abs(x) <= m), list = (v, n, f) => Array.isArray(v) && v.length === n && v.every(f);
+
+// ---- keyboard ---------------------------------------------------------------------------------------------------------
+/** Keys that the browser leaves to the page while Ctrl is down. All others are its shortcuts, and it does not even ask the page about Ctrl + W, T and N. */
+export const CTRL_OK = /^(Arrow(Up|Down|Left|Right)|Space|Enter|Backspace|(Shift|Control|Alt)(Left|Right))$/;
+const MOVE = ['up', 'down', 'left', 'right', 'turnL', 'turnR'], CODE = /^(?!Meta|OS|Unidentified)[A-Z][A-Za-z0-9]{1,31}$/, short = c => c.replace(/^(Key|Digit)/, '');
+export const uses = (kb, mod) => Object.values(kb).some(l => l.some(c => c.startsWith(mod)));
+/** A key that cannot be used together with Ctrl: one that drives, or one that closes the tab, leaves it or quits. */
+const risky = (kb, but) => { for (const a in kb) for (const c of kb[a]) if (c !== but && (/^Key[WTNQ]$/.test(c) || MOVE.includes(a) && !CTRL_OK.test(c))) return c; return null; };
+/** The bindings after giving `code` to action `a`. */
+export const bound = (kb, a, code) => { const o = {}; for (const k in kb) o[k] = k === a ? [code] : kb[k].filter(c => c !== code); return o; };
+/** Why this key cannot be bound, as one short sentence, or null. */
+export function refuse(kb, a, code, key = '') {
+  if (key === 'Meta' || /^(Meta|OS)/.test(code)) return 'The Windows and Command keys belong to the computer. Choose another one.'; if (!CODE.test(code)) return 'The browser does not say which key this is. Choose another one.';
+  const n = bound(kb, a, code); if (!uses(n, 'Control')) return null; const r = risky(n); if (!r) return null;
+  return /^Control/.test(code) ? `Ctrl is a browser key: Ctrl + W closes the tab. To use it, drive with the arrow keys only and free W, T, N and Q.` : `${short(code === r ? code : r)} does not go with Ctrl, which you use too: the browser takes the two together. Change Ctrl first.`;
+}
+function keys(v, d) {
+  const o = {}, lost = []; for (const a in d) { const l = isObj(v) && own(v, a) ? v[a] : undefined; if (Array.isArray(l) && (!l.length || l.some(c => typeof c === 'string' && CODE.test(c)))) o[a] = [...new Set(l.filter(c => typeof c === 'string' && CODE.test(c)))].slice(0, 6); else { o[a] = []; lost.push(a); } }
+  const fill = l => { for (const a of l) { const used = new Set(Object.values(o).flat()); o[a] = d[a].filter(c => !used.has(c)); } }; fill(lost); // a default never takes a key that the player gave to something else
+  if (uses(o, 'Control') && risky(o)) { const l = []; for (const a in o) if (o[a].some(c => c.startsWith('Control'))) { o[a] = o[a].filter(c => !c.startsWith('Control')); if (!o[a].length) l.push(a); } fill(l); } return o;
+}
+
+// ---- controllers --------------------------------------------------------------------------------------------------------
+const N = 20, B = '(?:b1?\\d)', BTN = new RegExp(`^(${B}(\\+${B})?)?$`), AXIS = /^(a[0-3])?$/, W = '(?:-|(?:~a|\\+a|-a|[abtu])\\d{1,2}|h\\d{1,2}[udlr])', SRC = new RegExp(`^${W}(\\|${W})?$`);
+const binding = (a, v) => typeof v === 'string' && (a.startsWith('ax') ? AXIS : BTN).test(v);
+const pads = (v, d) => { const good = a => isObj(v) && own(v, a) && binding(a, v[a]), used = new Set(Object.keys(d).filter(good).map(a => v[a])), o = {}; for (const a in d) o[a] = good(a) ? v[a] : used.has(d[a]) ? '' : d[a]; return o; };
+const map = v => { if (!isObj(v)) return; const o = {}; if (v.left === true) o.left = true; if (list(v.src, N + 4, s => typeof s === 'string' && SRC.test(s))) o.src = v.src; if (isObj(v.gp)) { const g = {}; for (const a of Object.keys(v.gp)) if (/^\w{1,24}$/.test(a) && !BAD.has(a) && binding(a, v.gp[a])) g[a] = v.gp[a]; if (Object.keys(g).length) o.gp = g; } return Object.keys(o).length ? o : undefined; };
+
+const id = str(ID), level = one('rookie', 'regional', 'worlds'), who = k => k.length > 0 && k.length < 200;
+const RULES = shape({
+  robot: id, variant: dict(k => ID.test(k), v => typeof v === 'string' && v.length <= 48 ? v : undefined), garageFilter: one('all', 'team', 'starter'),
+  setup: shape({ mode: one('match', 'practice'), alliance: one('red', 'blue'), slot: one(1, 2), start: v => isObj(v) && pair([v.x, v.z], 3) ? { x: v.x, z: v.z } : null, turn: one(0, 1, 2, 3), auto: str(/^[\w.:-]{0,48}$/), partner: id, partnerLevel: level, opp1: id, opp2: id, oppLevel: level, defence: one('none', 'light', 'heavy'), calibration: one('official', 'varied', 'loose') }),
+  view: shape({ camera: one('driver', 'chase', 'robot', 'top', 'broadcast'), centric: one('field', 'robot'), seat: one('auto', 'audience', 'middle', 'far'), fov: num(30, 100) }),
+  audio: shape({ volume: num(0, 1), musicVolume: num(0, 1) }),
+  quality: one('auto', 'low', 'mid', 'high'), fpsCap: one(0, 30, 60, 120), number: str(/^[^<>\u0000-\u001f]{0,8}$/), expo: num(0, 1), deadzone: num(0, .6), turnRate: num(.1, 1), stickSize: num(.5, 2), screen: one('landscape', 'auto'), layout: dict(k => /^\w{1,12}$/.test(k), v => pair(v, 2) ? v : undefined),
+  kb: keys, gp: pads, pad: shape({ dzL: maybe(0, .6), dzR: maybe(0, .6), curveD: maybe(0, 1), curveT: maybe(0, 1), speed: num(.1, 1), turn: num(.1, 1), slow: num(.05, 1), trig: num(.05, .95), rumble: num(0, 1), names: one('auto', 'xbox', 'ps', 'nin'), maps: dict(who, map), zero: dict(who, v => list(v, 4, x => typeof x === 'number' && Math.abs(x) <= .5) ? v : undefined) }),
+});
+/** Settings that are safe to use, from whatever was saved. The defaults are not touched. */
+export const mend = (saved, defaults) => RULES(saved, structuredClone(defaults));

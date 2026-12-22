@@ -1,10 +1,11 @@
 // Per-robot driver statistics gathered from the public sim state and events.
+import { cycles } from '../modes/summary.js';
 export class DriverStats {
-  constructor(sim, me) { this.sim = sim; this.meIndex = me.index; this.r = sim.robots.map(robot => ({ robot, shots: 0, makes: 0, got: 0, volleys: [], last: -9, dist: 0, top: 0, acc: 0, v: [], fouls: 0, counted: new Map() })); }
+  constructor(sim, me) { this.sim = sim; this.meIndex = me.index; this.r = sim.robots.map(robot => ({ robot, shots: 0, makes: 0, got: 0, volleys: [], auto: [], last: -9, dist: 0, top: 0, acc: 0, v: [], fouls: 0, counted: new Map() })); }
   get shots() { return this.r[this.meIndex].shots; } get makes() { return this.r[this.meIndex].makes; } get intakes() { return this.r[this.meIndex].got; }
   event(e) {
     const s = this.r[e.robot ?? -1]; if (!s) return;
-    if (e.type === 'shot') { s.shots++; if (e.t - s.last > 3) s.volleys.push(e.t); s.last = e.t; }
+    if (e.type === 'shot') { s.shots++; if (e.t - s.last > 3) { s.volleys.push(e.t); s.auto.push(this.sim.match?.phase === 'auto'); } s.last = e.t; }
     if (e.type === 'intake') s.got++;
     if (e.type === 'foul') s.fouls++;
   }
@@ -17,9 +18,12 @@ export class DriverStats {
   /** One card per robot, yours first: {name, station, alliance, me, rows}. */
   cards() {
     return [...this.r].sort((a, b) => (b.robot.index === this.meIndex) - (a.robot.index === this.meIndex) || (b.robot.alliance === this.r[this.meIndex].robot.alliance) - (a.robot.alliance === this.r[this.meIndex].robot.alliance)).map(s => {
-      const c = s.volleys.slice(1).map((t, i) => t - s.volleys[i]), avg = c.length ? c.reduce((a, b) => a + b, 0) / c.length : 0;
+      const c = cycles(s), avg = c.length ? c.reduce((a, b) => a + b, 0) / c.length : 0;
       return { name: s.robot.spec.name, station: stationName(s.robot), alliance: s.robot.alliance, me: s.robot.index === this.meIndex, acc: s.shots ? Math.min(1, s.makes / s.shots) : 0, rows: [['In the CELL', `${s.makes} of ${s.shots}`], ['Collected', String(s.got)], ['Average cycle', avg ? avg.toFixed(1) + ' s' : 'none'], ['Best cycle', c.length ? Math.min(...c).toFixed(1) + ' s' : 'none'], ['Driven', s.dist.toFixed(0) + ' m'], ['Top speed', s.top.toFixed(1) + ' m/s'], ['Top acceleration', s.acc.toFixed(1) + ' m/s²'], ['Fouls', String(s.fouls)]] };
     });
   }
 }
+/** Has this robot a RED CARD? Its team is DISQUALIFIED: 0 MATCH points, 0 RANKING POINTS (10.6.1). */
+export const redCard = (sim, r) => !!sim.match.result?.disqualified?.includes(r.index) || sim.match.log.some(l => l.type === 'card' && l.color === 'red' && l.robot === r.index);
+export const RED_TEXT = 'RED CARD: your team is DISQUALIFIED. It gets 0 points and 0 ranking points (a partner keeps the result).';
 export const stationName = r => `${r.alliance === 'red' ? 'Red' : 'Blue'} ${r.slot}`;

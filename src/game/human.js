@@ -8,7 +8,7 @@ const DROP_H = 0.10;                     // m from hand to tile (estimate: place
 
 class HumanPlayer {
   constructor(crew, alliance) {
-    Object.assign(this, { crew, alliance, nectarLeft: 5, allowance: 0, returned: 0, queue: 0, timer: REACH, entered: 0, auto: true, waiting: '' });
+    Object.assign(this, { crew, alliance, nectarLeft: 5, allowance: 0, returned: 0, queue: 0, timer: REACH, entered: 0, auto: true, waiting: '', by: null });
   }
   get canEnter() {
     const m = this.crew.match;
@@ -23,6 +23,12 @@ class HumanPlayer {
     if (this.queue >= Math.min(this.nectarLeft, all ? Infinity : this.allowance) + this.returned) return false;
     this.queue++; return true;
   }
+  /** Why request() says no: 'none' (all of them are in or on their way), 'asked' (what is allowed is on its way), 'early' (G426), or '' */
+  get refusal() {
+    const m = this.crew.match, all = m.phase === 'practice' || m.flowersOpen, n = this.nectarLeft + this.returned;
+    if (this.canEnter && this.queue < Math.min(this.nectarLeft, all ? Infinity : this.allowance) + this.returned) return '';
+    return !n ? 'none' : this.queue ? 'asked' : 'early';
+  }
   update(dt) {
     const { match } = this.crew, live = ['auto', 'teleop', 'practice', 'transition'].includes(match.phase);
     if (!live) { this.queue = 0; return; }
@@ -32,20 +38,20 @@ class HumanPlayer {
     this.timer -= dt;
     if (this.timer > 0) return;
     const spot = this.spot();
-    if (!spot) { this.waiting = 'robot or balls in the LOADING ZONE'; this.timer = 0.15; return; }
+    if (!spot) { this.waiting = this.by === 'balls' ? 'balls in the LOADING ZONE' : 'robot in the LOADING ZONE'; this.timer = 0.15; return; }
     this.waiting = ''; this.place(spot); this.queue--; this.timer = this.reach();
   }
   reach() { return REACH + REACH_SPREAD * this.crew.sim.rng(); }
-  /** A free place near the wall inside the LOADING ZONE, clear of robots (now and for the next moment) and of other balls. */
+  /** A free place inside the LOADING ZONE (G427.C: any of its TILE), clear of robots (now and for the next moment) and of other balls: by the wall first, then further in. null: this.by = the robot in the way, or 'balls'. */
   spot() {
     const { sim } = this.crew, z = sim.field.zones.loading[this.alliance], r = BALL[nectarKind(this.alliance)].r;
-    const sx = sideOf(this.alliance), x = sx * (this.crew.half - r - 0.035);
+    const sx = sideOf(this.alliance), x0 = this.crew.half - r - 0.035, inner = Math.min(Math.abs(z.minX), Math.abs(z.maxX)) + r; this.by = 'balls';
     const n = 5, c = (z.minZ + z.maxZ) / 2, span = (z.maxZ - z.minZ) - 2 * (r + 0.03);
-    for (const k of [0, 1, -1, 2, -2]) {
-      const p = { x, z: c + k * span / (n - 1) };
+    for (let d = x0; d > inner; d -= 2 * r + 0.006) for (const k of [0, 1, -1, 2, -2]) {
+      const p = { x: sx * d, z: c + k * span / (n - 1) };
       const box = rectPoly({ minX: p.x - r - 0.03, maxX: p.x + r + 0.03, minZ: p.z - r - 0.03, maxZ: p.z + r + 0.03 });
-      const robotHere = sim.robots.some(o => overlaps(footprint(o), box) || overlaps(footprint(o, o.pos.x + o.vel.x * 0.25, o.pos.z + o.vel.z * 0.25), box));
-      if (robotHere) continue;
+      const robotHere = sim.robots.find(o => overlaps(footprint(o), box) || overlaps(footprint(o, o.pos.x + o.vel.x * 0.25, o.pos.z + o.vel.z * 0.25), box));
+      if (robotHere) { this.by = robotHere.index; continue; }
       if (sim.balls.list.some(b => b.state === 'free' && dist2(b.pos.x, b.pos.z, p.x, p.z) < r + ballR(b) + 0.004)) continue;
       return p;
     }

@@ -66,7 +66,7 @@ export class FlowerAssist {
     if (!full && low && isNectar(low)) { this.end('NECTAR is lowest in this FLOWER. It stays there.'); return this.drive(c, 0); }
     J.none = col.some(b => !isNectar(b)) ? 0 : (J.none || 0) + dt; if (J.none > 0.5 && !way) { this.end('FLOWER empty'); return this.drive(c, 0); }
     const loose = [...J.out].find(x => x[1] > 0.5)?.[0]; if (way && loose && (full || J.none > 0.3 || J.out.get(loose) > 1.2)) { if ((J.fetch = (J.fetch || 0) + dt) > 4) { J.fetch = 0; J.out.clear(); if (J.none > 0.3) { this.end('FLOWER empty'); return this.drive(c, 0); } } else return this.fetch({ ...c, flower: false, intake: this.foe() ? 0 : 1 }, c, loose, dt); }
-    const at = this.swing ? J.leg === 4 : e.out < (this.sideways ? 0.065 : 0.05), nectar = dropsNectar(me.spec) && this.nectar > 0, arm = !full && (!nectar || at) && !way;  // down at once, up while a ball is on its way in, so that they come one by one; with NECTAR on board the flap waits until the FLOWER keeps it from rolling off
+    const at = this.swing ? J.leg === 4 : e.out < (this.sideways ? 0.065 : 0.05), nectar = dropsNectar(me.spec) && this.nectar > 0, arm = !full && (!nectar || at) && way < 2;  // down at once, up while a ball is on its way in, so that they come one by one; with NECTAR on board the flap waits until the FLOWER keeps it from rolling off
     const o = { ...c, flower: arm, intake: c.intake < 0 ? c.intake : this.sideways ? 0 : this.foe() ? 0 : e.out < 0.32 && J.lined || way ? 1 : Math.max(0, c.intake) };
     if (at && J.lined || col.length && !low) J.idle += dt * (low ? 1 : 2.5); if (J.idle > Math.max(1.6, (me.spec.flower.cycleS || 0) * 2.2)) { J.idle = 0; J.back = 0.45; if (++J.tries > (this.swing ? 12 : 4)) { this.end('It does not come loose here. Try again from a little further back.'); return this.drive(c, 0); } } // stuck: a short step back, then in again
     if (J.back > 0) J.back -= dt; if (this.swing) return this.parkIn(o, c, e, full || J.none > 0.3, dt); return this.steer(o, c, e, dt, full || J.none > 0.3 ? 'stay' : J.back > 0 ? 'back' : 'in');
@@ -113,7 +113,7 @@ export class FlowerAssist {
     const near = J.lined; J.lined = Math.abs(e.lat) < (near ? 0.055 : 0.022) && Math.abs(e.yaw) < (near ? 0.2 : 0.07);
     let turn = clamp(2.6 * e.yaw - 0.25 * w + (Math.abs(e.yaw) > 0.02 && Math.abs(w) < 0.2 ? 0.06 * Math.sign(e.yaw) : 0), -0.8, 0.8), fwd = 0, strafe = 0;
     const to = J.lined ? this.place ? -0.04 : this.sideways ? 0.045 : 0 : stand; // m from the FLOWER to aim for
-    let vn = clamp(2.4 * (to - e.out), J.lined ? (e.out < 0.06 ? -0.22 : -0.5) : -0.8, 0.4), vt = clamp(-3 * e.lat, -0.7, 0.7);
+    let vn = clamp(3 * (to - e.out), J.lined ? (e.out < 0.06 ? -0.3 : -0.85) : -1.2, 0.5), vt = clamp(-3.6 * e.lat, -1, 1);
     if (way === 'back') vn = 0.4; if (way === 'stay') vn = vt = turn = 0;
     if (!this.tank) {
       const x = vn * e.n.x + vt * e.t.x, z = vn * e.n.z + vt * e.t.z;

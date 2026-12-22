@@ -28,7 +28,7 @@ test('with flap open and intake running NECTAR goes straight up, through and out
 test('a NECTAR that cannot drop because of a wall waits on the flap, and drops once the robot backs off', async () => {
   const { r, B, go, all } = await lay([['nectarRed', 0, 0]], { wall: true }); go(3, { fwd: .5, intake: 1 }, all); go(1.2, { fwd: .3 }); go(1.5, { flower: true }); assert.ok(r.held.includes(B[0])); go(1.2, { flower: true, fwd: -.5 }); assert.equal(B[0].state, 'free'); assert.equal(r.held.length, 0);
 });
-test('match loader: with the flap down VESPA takes a FLOWER’s POLLEN, about one a second', async () => {
+test('match loader: with the flap down VESPA takes a FLOWER’s POLLEN, about three a second', async () => {
   const sim = await make([V]), r = sim.robots[0], f = sim.field.flowers[0], n = f.normal; for (let i = 0; i < 4; i++) sim.balls.spawn('pollen', { x: f.pos.x, y: .0356 + i * .0716, z: f.pos.z }); r.reset({ x: f.pos.x + n.x * .45, z: f.pos.z + n.z * .45, yaw: Math.atan2(n.z, -n.x) }); const T = [];
-  for (let i = 0; i < 6 / DT; i++) { Object.assign(r.cmd, { fwd: .35, intake: 1, flower: true }); sim.step(); if (r.held.length > T.length) T.push(i * DT); } assert.equal(r.held.length, 4); assert.equal(f.column().length, 0); assert.ok(T[3] - T[0] > 2.2 && T[3] - T[0] < 4, T.map(x => x.toFixed(1)).join()); assert.ok(r.telemetry.mech.nectar_gate > 1.3);
+  for (let i = 0; i < 6 / DT; i++) { Object.assign(r.cmd, { fwd: .35, intake: 1, flower: true }); sim.step(); if (r.held.length > T.length) T.push(i * DT); } assert.equal(r.held.length, 4); assert.equal(f.column().length, 0); assert.ok(T[3] - T[0] > .8 && T[3] - T[0] < 1.8, T.map(x => x.toFixed(1)).join()); assert.ok(r.telemetry.mech.nectar_gate > 1.3);
 });

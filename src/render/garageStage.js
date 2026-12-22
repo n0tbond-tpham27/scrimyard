@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RobotView } from './robotView.js';
 import { studioEnv } from './arena.js';
+import { robotModelPath } from './assets.js';
 
 export class GarageStage {
   constructor(renderer, { mobile, still }) {
@@ -20,9 +21,12 @@ export class GarageStage {
     for (const [a, r, c, R] of [[.5, .37, 0xd8bd12, .0355], [.72, .355, 0xd8bd12, .0355], [3.5, .37, 0xd8bd12, .0355], [2.45, .36, 0xd3222a, .0457], [5.55, .355, 0x1f4fd1, .0457]]) { const b = new THREE.Mesh(new THREE.SphereGeometry(R, 24, 16), new THREE.MeshStandardMaterial({ color: c, roughness: .42 })); b.position.set(Math.cos(a) * r, R, Math.sin(a) * r); b.castShadow = true; this.table.add(b); }
   }
   async show(spec, { onProgress, lo } = {}) {
-    if (this.view?.spec === spec) return; this.view?.dispose(); const v = this.view = new RobotView(spec, { lo }); this.table.add(v.group); this.size = Math.max(spec.dims?.l || .45, spec.dims?.w || .45, spec.dims?.h || .4);
-    return v.load(onProgress);
+    let v = this.view; if (v?.spec === spec) { if (!v.isBox || !robotModelPath(spec, v.lo)) return; if (v.busy) return v.busy; } // still a box because its model did not arrive: ask for it again
+    else { v?.dispose(); v = this.view = new RobotView(spec, { lo }); this.table.add(v.group); this.size = Math.max(spec.dims?.l || .45, spec.dims?.w || .45, spec.dims?.h || .4); }
+    return v.busy = v.load(onProgress).finally(() => { v.busy = null; });
   }
+  /** After a lost graphics context: the light of the room was drawn on the card and is gone. */
+  relight(renderer) { this.scene.environment = studioEnv(renderer, true); }
   /** Keep the robot centred in this CSS-pixel rectangle of the canvas. */
   setFrame(rect) { this.frame = rect; }
   drag(dx, dy) { this.angle -= dx * .008; this.pitch = Math.min(1.1, Math.max(.05, this.pitch + dy * .005)); this.grab = 1.5; }

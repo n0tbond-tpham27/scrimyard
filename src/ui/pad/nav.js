@@ -106,6 +106,7 @@ export class Nav {
 
   // ---- buttons ----------------------------------------------------------------------------------------------------------
   press(i, on) {
+    if (on && this.app.wayOut && i === menuButtons(this.input)[1]) return this.app.wayOut(); // the loading screen takes long
     if (!on || this.app.busy || !this.top && !this.scope()) return; const [yes, no] = menuButtons(this.input); if (this.scope() !== this.top) this.enter(this.scope());
     if (i === yes) { if (!this.shown_ || !this.cur) { this.show(); return; } this.go(this.cur); } else if (i === no) this.back(); else if (i === 4 || i === 5) this.tab(i === 5 ? 1 : -1); else if (i === 6 || i === 7) this.page(i === 7 ? 1 : -1); else if (i === START) this.start(); else if (this.top.padKey) this.top.padKey(i);
   }

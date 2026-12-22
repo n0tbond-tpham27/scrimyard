@@ -1,3 +1,7 @@
+import { MATCH } from '../shared/constants.js';
+export const fmtClock = s => { if (!isFinite(s)) return '0:00'; s = Math.max(0, Math.ceil(s - 1e-6)); return `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; };
+/** The FIELD timer (manual, Table 9-1): 2:30 at the start of the MATCH, 2:00 when AUTO ends, 0:08 in the change-over, 2:00 again for TELEOP. */
+export const showClock = (phase, clock) => fmtClock(phase === 'auto' || phase === 'pre' ? clock + MATCH.TELEOP : clock);
 // The time between two frames. Most browsers give it exactly. With fingerprinting protection (LibreWolf, an option in Firefox and Zen) the clock only
 // moves in steps of 17 or 100 ms, so frames seem to take 0, 0 and then 33 ms, and the robot would judder. This evens that out and still keeps real time.
 const SOFT = .03, JUMP = 250, on = (t, step) => Math.abs(t - Math.round(t / step) * step) < .03, coarse = t => on(t, 16.667) || on(t, 100); // Firefox today: 16.667, before that 100

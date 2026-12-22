@@ -12,16 +12,22 @@ const loader = new GLTFLoader();
 const cache = new Map();
 let packedKnown = STATIC ? false : null; // null = not tried yet, then true/false for the rest of the session
 
-/** Fetch with byte progress. onProgress(0..1) */
-export async function fetchBytes(url, onProgress, expected = 3e6) {
-  const res = await fetch(url);
+/** ms without a single byte after which a request counts as dead. A slow connection that still delivers is never cut off. */
+export const limits = { wait: 20000 };
+/** Fetch with byte progress. onProgress(0..1). A request that hangs is made once more, then it fails with `slow` set. */
+export async function fetchBytes(url, onProgress, expected = 3e6) { try { return await getBytes(url, onProgress, expected); } catch (e) { if (!e.slow) throw e; return getBytes(url, onProgress, expected); } }
+async function getBytes(url, onProgress, expected) {
+  const stop = new AbortController(); let t = 0, late; const dead = new Promise((_, no) => { late = () => { no(Object.assign(new Error(`${url} did not answer`), { slow: true })); stop.abort(); }; }), soon = p => { clearTimeout(t); t = setTimeout(late, limits.wait); return Promise.race([p, dead]); }; dead.catch(() => {});
+  try { return await readBytes(await soon(fetch(url, { signal: stop.signal })), url, onProgress, expected, soon); } finally { clearTimeout(t); }
+}
+async function readBytes(res, url, onProgress, expected, soon) {
   if (!res.ok) throw new Error(`${url} (${res.status})`);
   const encoded = res.headers.get('content-encoding');
   const total = (!encoded && +res.headers.get('content-length')) || 0;
-  if (!res.body?.getReader) { const b = new Uint8Array(await res.arrayBuffer()); onProgress?.(1); return b; }
+  if (!res.body?.getReader) { const b = new Uint8Array(await soon(res.arrayBuffer())); onProgress?.(1); return b; }
   const reader = res.body.getReader(), parts = []; let got = 0;
   for (;;) {
-    const { done, value } = await reader.read(); if (done) break;
+    const { done, value } = await soon(reader.read()); if (done) break;
     parts.push(value); got += value.length;
     onProgress?.(total ? Math.min(1, got / total) : 1 - Math.exp(-2 * got / expected));
   }
@@ -42,7 +48,7 @@ async function modelBytes(path, onProgress) {
       const raw = await fetchBytes(assetURL(path), onProgress, 4e6);
       const { glb } = JSON.parse(new TextDecoder().decode(raw)); packedKnown = true;
       return fromBase64(glb);
-    } catch (e) { if (packedKnown === true) throw e; }
+    } catch (e) { if (packedKnown === true || e.slow) throw e; }
   }
   const b = await fetchBytes(assetURL(path, false), onProgress, 3e6); packedKnown = false; return b;
 }

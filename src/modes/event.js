@@ -176,3 +176,14 @@ export function placeOf(ev, a) {
   if (ev.champion === a) return 1; if (a < 0 || losses(ev, a) < 2) return null;
   return 1 + ev.alliances.filter((x, i) => i !== a && (i === ev.champion || losses(ev, i) < 2 || x.out > ev.alliances[a].out)).length;
 }
+/** Is this a saved event that can go on? Also drops a last result that cannot be shown. */
+export function whole(ev) {
+  const obj = v => !!v && typeof v === 'object' && !Array.isArray(v), num = v => typeof v === 'number' && isFinite(v), list = (v, f) => Array.isArray(v) && v.every(f); if (!obj(ev) || ev.v !== 1 || !Object.hasOwn(DIFFICULTY, ev.difficulty) || !num(ev.rs)) return false;
+  const n = Array.isArray(ev.teams) ? ev.teams.length : 0, team = id => Number.isInteger(id) && id >= 0 && id < n, score = r => obj(r) && ['red', 'blue'].every(a => obj(r[a]) && ['total', 'fouls', 'tips', 'auto', 'rp'].every(k => num(r[a][k]))), side = i => i === null || Number.isInteger(i) && i >= 0 && i < ev.alliances.length;
+  if (n < 4 || !ev.teams.every((t, i) => obj(t) && t.id === i && typeof t.robot === 'string' && typeof t.name === 'string' && num(t.sort)) || !team(ev.you) || !ev.teams[ev.you].you) return false;
+  if (!list(ev.quals, m => obj(m) && num(m.n) && ['red', 'blue'].every(a => list(m[a], team) && m[a].length === 2) && (m.res === null || score(m.res))) || !ev.quals.length || !list(ev.alliances, a => obj(a) && list(a.teams, team) && a.teams.length)) return false;
+  if (ev.last && !(obj(ev.last) && typeof ev.last.t === 'string' && score(ev.last.res))) ev.last = null; if (ev.stage === 'quals') return ev.quals.some(m => !m.res);
+  const S = ev.sel; if (ev.quals.some(m => !m.res) || !list(ev.ranks, team) || ev.ranks.length !== n || !list(ev.own, num) || ev.own.length !== n || !obj(S) || !BRACKET[S.n] || !list(S.declined, team) || !list(S.log, l => obj(l) && team(l.from) && team(l.to)) || S.invite && !(obj(S.invite) && team(S.invite.from) && team(S.invite.to))) return false;
+  if (ev.stage === 'selection') return ev.alliances.length < S.n; if (!['playoffs', 'done'].includes(ev.stage) || ev.alliances.length !== S.n || !list(ev.playoffs, m => obj(m) && num(m.n) && list(m.from, s => typeof s === 'string') && side(m.red) && side(m.blue) && list(m.games, score) && [null, 'red', 'blue'].includes(m.winner)) || ev.playoffs.length !== BRACKET[S.n].length) return false;
+  return ev.stage === 'done' ? !!ev.alliances[ev.champion] : !!current(ev);
+}

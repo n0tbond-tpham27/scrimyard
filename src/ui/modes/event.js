@@ -11,7 +11,7 @@ const save = ev => Rec.saveEvent(ev);
 const num = t => t.number || (t.you ? '' : '?'), label = t => t.you ? 'You' : t.name;
 const teamTag = (t, extra) => h('span', { class: 'team' + (t.you ? ' me' : '') }, h('b', {}, label(t)), h('small', {}, [num(t), robotName(t.robot), extra].filter(Boolean).join(', ')));
 
-export function open(app) { const ev = Rec.loadEvent(); return ev && ev.teams.every(t => getSpec(t.robot)) ? home(app, ev) : fresh(app); }
+export function open(app) { const ev = Rec.loadEvent(); if (ev && ev.teams.every(t => getSpec(t.robot))) try { return home(app, ev); } catch (e) { console.warn('saved event', e); } return fresh(app); } // a damaged event must not lock the screen
 /** One line for a menu: what is waiting in the saved event, or null. */
 export function status() { const ev = Rec.loadEvent(); if (!ev) return null; if (ev.stage === 'quals') { const r = E.standings(ev).find(x => x.id === ev.you); return r.n ? `Ranked ${r.rank} of ${ev.teams.length}` : 'Ready for match 1'; } return { selection: 'ALLIANCE selection', playoffs: 'Playoffs', done: 'Finished' }[ev.stage]; }
 

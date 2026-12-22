@@ -1,5 +1,6 @@
 // Everything a player has achieved, in one plain JSON document. Storage may be missing (sandboxed page), so every access is guarded.
 // The document is merge-friendly: levels, counts and bests only grow, so a copy from another device or a server can be merged in any order.
+import { merge3 } from '../shared/merge3.js';
 export const KEY = 'biobuzz-drive.progress.v1', VERSION = 1;
 const KEEP = { tries: 12, days: 60, weeks: 12, ghosts: 24 };
 
@@ -23,7 +24,7 @@ const local = {  // default adapter: this device
 };
 let adapter = local;
 
-const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v), num = v => typeof v === 'number' && isFinite(v), SAFE = /^[\w:.\-]{1,48}$/;
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v), copy = v => JSON.parse(JSON.stringify(v)), num = v => typeof v === 'number' && isFinite(v), SAFE = /^[\w:.\-]{1,48}$/;
 /** Keep only what the current version understands. Anything odd from an imported file is dropped, never trusted. */
 export function clean(d) {
   const o = blank(); if (!isObj(d) || !num(d.v) || d.v > VERSION) return null;
@@ -48,11 +49,25 @@ function prune(d) {
   cut(d.daily, KEEP.days); cut(d.cups, KEEP.weeks); d.ghosts.length = Math.min(d.ghosts.length, KEEP.ghosts); return d;
 }
 
-export const get = () => doc ||= clean(adapter.load()) || blank();
-export function commit(why = 'change') { const d = prune(get()); d.at = Date.now(); const ok = adapter.save(d); for (const f of listeners) try { f(d, why); } catch (e) { console.warn(e); } return ok; }
+// `last` is the text in storage when this tab last read or wrote it, `base` this tab's document at that moment.
+let last = '', base = null; const text = () => { const d = adapter.load(); return d ? JSON.stringify(d) : ''; };
+export const get = () => { if (!doc) { const d = adapter.load(); last = d ? JSON.stringify(d) : ''; doc = clean(d) || blank(); base = copy(doc); } return doc; };
+export function commit(why = 'change') { const d = get(), now = text(); if (now !== last) join(d, now); prune(d); d.at = Date.now(); const ok = adapter.save(d); base = copy(d); last = ok === false ? text() : JSON.stringify(d); for (const f of listeners) try { f(d, why); } catch (e) { console.warn(e); } return ok; }
+/** Another tab saved since we last looked: keep what both have earned. Things counted in both add up, a ghost deleted in one stays deleted, and a choice changed here wins. */
+function join(d, now) {
+  const t = clean(now && JSON.parse(now)); if (!t) return; const b = base || blank(), m = merge(d, t), more = (x, y, z) => x + y - Math.min(z || 0, x, y);
+  for (const k in m.skills) if (d.skills[k] && t.skills[k]) m.skills[k].c = d.skills[k].c.map((v, i) => Math.min(99, more(v, t.skills[k].c[i], b.skills[k]?.c[i])));
+  for (const k in m.daily) for (const p in m.daily[k]) if (d.daily[k]?.[p] && t.daily[k]?.[p]) m.daily[k][p].n = more(d.daily[k][p].n, t.daily[k][p].n, b.daily[k]?.[p]?.n);
+  for (const k in m.cups) m.cups[k].forEach((s, i) => { const x = d.cups[k]?.[i], y = t.cups[k]?.[i]; if (x && y) s.n = more(x.n, y.n, b.cups[k]?.[i]?.n); });
+  const has = x => new Set(x.ghosts.map(g => g.id)), mine = has(d), theirs = has(t), gone = new Set([...has(b)].filter(i => !mine.has(i) || !theirs.has(i))); m.ghosts = m.ghosts.filter(g => !gone.has(g.id));
+  m.look = merge3(b.look, d.look, t.look); m.seen = merge3(b.seen, copy(d.seen), t.seen); Object.assign(d, m);
+}
+globalThis.addEventListener?.('storage', e => { // another tab saved, or deleted everything: with nothing unsaved here its copy is simply the newer one
+  if (adapter !== local || e.key !== null && e.key !== KEY) return; if (e.newValue == null) mem = null; if (!doc || JSON.stringify(doc) !== JSON.stringify(base)) return; doc = null; const d = get(); for (const f of listeners) try { f(d, 'tab'); } catch (e) { console.warn(e); }
+});
 export const onChange = f => { listeners.add(f); return () => listeners.delete(f); };
 export const reload = () => { doc = null; return get(); };
-export function reset() { doc = blank(); commit('reset'); }
+export function reset() { doc = blank(); base = copy(doc); last = text(); commit('reset'); }
 /** For tests and for a server account later: {load(): doc | null, save(doc): boolean}. Keep load synchronous and call merge() when remote data arrives. */
 export function useAdapter(a) { adapter = a || local; return reload(); }
 

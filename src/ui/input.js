@@ -1,5 +1,7 @@
 // Keyboard, gamepad and touch merged into one robot command. World frame: yaw 0 = +x, CCW positive.
+import { TRIM } from '../shared/constants.js';
 import { prefs } from './store.js';
+import { CTRL_OK, uses } from './saved.js';
 import { Pads } from './pad/pads.js';
 import { Binds, radial, curve } from './pad/feel.js';
 import { AXES, BACK, buttonName } from './pad/layouts.js';
@@ -32,11 +34,13 @@ export class Input {
   fire(name, arg) { for (const f of this.listeners[name] || []) f(arg); this.any?.(name, arg); }
 
   key(e, down) {
-    if (this.capture?.kind === 'kb' && down) { e.preventDefault(); const c = this.capture; this.capture = null; c.done(e.code); return; }
+    if (this.capture?.kind === 'kb' && down) { e.preventDefault(); const c = this.capture; if (c.refuse?.(e.code, e.key)) return; /* it says why and goes on waiting */ this.capture = null; c.done(e.code); return; }
     // Letting go always counts: also in a pause, under Alt or in a text field, or the robot would drive on by itself. A Mac does not tell about keys let go under Command.
     if (!down) this.keys.delete(e.code); if (e.key === 'Meta' || e.metaKey) { this.keys.clear(); return; }
     if (!this.active) return;
-    if (e.target.closest?.('input,select,textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target.closest?.('input,select,textarea')) return;
+    // Ctrl and Alt work as keys of the game once they are bound. Together with Ctrl, letters and digits still belong to the browser (Ctrl + R loads the page again), arrows and Space to the game.
+    if (!/^(Control|Alt)/.test(e.code) && (e.ctrlKey && !(uses(prefs.kb, 'Control') && CTRL_OK.test(e.code)) || e.altKey && !uses(prefs.kb, 'Alt'))) { if (down && this.keys.has(e.code)) e.preventDefault(); return; }
     if (e.key === '/' || e.key === "'") e.preventDefault(); // Firefox opens its search bar, which would take the keyboard away
     const act = Object.keys(prefs.kb).filter(a => prefs.kb[a].includes(e.code));
     if (!act.length) return;
@@ -48,7 +52,7 @@ export class Input {
   /** One-shot actions and toggles, from any device. */
   press(a) {
     if (a === 'intake' && this.toggles.intake && this.full && prefs.stopFull) this.fire('intakefull'); // it stands still because the robot is full: whoever presses now wants it to run, not to switch it off
-    else if (a in this.toggles) { this.toggles[a] = !this.toggles[a]; this.fire('toggle', a); }
+    else if (a in this.toggles) { this.toggles[a] = !this.toggles[a]; if (a === 'aim') this.rpmTrim = 0; this.fire('toggle', a); }
     else if (!HOLD.includes(a)) this.fire(a);
   }
   held(a) { return (prefs.kb[a] || []).some(k => this.keys.has(k)) || !!this.touch.hold[a] || !!this.padHold?.[a]; }
@@ -120,13 +124,13 @@ export class Input {
     }
     const e = face == null ? 0 : wrap(face - ctx.yaw), ft = Math.abs(e) < .03 ? 0 : clamp(2.4 * e - .2 * (ctx.rate || 0));
     const m = Math.max(1, Math.abs(fwd), Math.abs(strafe));
-    this.rpmTrim = clamp(this.rpmTrim + (h('rpmUp') - h('rpmDown')) * dt * 400, -800, 800);
+    const most = this.toggles.aim ? TRIM.rpm : 800, fine = h('slow') ? .4 : 1; this.rpmTrim = clamp(this.rpmTrim + (h('rpmUp') - h('rpmDown')) * dt * (this.toggles.aim ? 120 : 400), -most, most); // auto-aim can only be nudged
     const slewIn = h('reverse') ? -1 : (this.toggles.intake && !(ctx.full && prefs.stopFull) || h('intakeHold')) ? 1 : 0;
     const shoot = !!h('shoot') || !!T.burst; return { fwd: fwd / m, strafe: strafe / m, turn: face == null ? clamp(-t) : ft, intake: slewIn, shoot, spin: this.toggles.spin || shoot || !!T.aim?.r, autoAim: this.toggles.aim && !hand,
-      turret: h('turretL') - h('turretR'), hood: h('hoodUp') - h('hoodDown'), flower: !!h('flower'), rpmTrim: clamp(this.rpmTrim + lob, -1200, 1200) };
+      turret: (h('turretL') - h('turretR')) * fine, hood: (h('hoodUp') - h('hoodDown')) * fine, flower: !!h('flower'), rpmTrim: clamp(this.rpmTrim + lob, -1200, 1200) };
   }
 }
-const NAMES = { Space: 'Space', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', ArrowLeft: 'Left arrow', ArrowRight: 'Right arrow', ArrowUp: 'Up arrow', ArrowDown: 'Down arrow', Escape: 'Esc', Equal: '+', Minus: '−', Backspace: 'Backspace' };
+const NAMES = { Space: 'Space', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Left Alt', AltRight: 'Right Alt', ArrowLeft: 'Left arrow', ArrowRight: 'Right arrow', ArrowUp: 'Up arrow', ArrowDown: 'Down arrow', Escape: 'Esc', Equal: '+', Minus: '−', Backspace: 'Backspace' };
 export const keyName = c => NAMES[c] || c?.replace(/^(Key|Digit)/, '') || 'None';
 /** A pad binding in words: 'b7' is RT or R2, 'b8+b0' is View + A. */
 export const padName = (b, brand = 'xbox', p = null) => { if (!b) return 'None'; if (b[0] === 'a') return AXES[+b.slice(1)] || 'Axis ' + b.slice(1); return b.split('+').map(x => buttonName(+x.slice(1), prefs.pad.names === 'auto' ? brand : prefs.pad.names, { flipAB: prefs.flipAB, flipXY: prefs.flipXY, aFirst: p?.aFirst, back: p?.back, start: p?.start })).join(' + '); };

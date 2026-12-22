@@ -22,7 +22,7 @@ export class Shooter {
   constructor(robot, s = robot.spec.shooter) {
     this.robot = robot; this.s = s; this.cat = s.type === 'catapult';
     this.hoodMin = s.elevDeg.min * DEG; this.hoodMax = s.elevDeg.max * DEG; this.hood = this.hoodCmd = clamp(s.elevDeg.default, s.elevDeg.min, s.elevDeg.max) * DEG;
-    this.turret = this.turretCmd = this.turretV = 0; this.tMin = s.turret ? s.turret.min*DEG : 0; this.tMax = s.turret ? s.turret.max*DEG : 0; this.tRate = s.turret ? s.turret.rateDps*DEG : 0; this.free = !!s.turret?.continuous; if (this.free) { this.tMin = -1e9; this.tMax = 1e9; }
+    this.turret = this.turretCmd = this.turretV = 0; this.tMin = s.turret ? s.turret.min*DEG : 0; this.tMax = s.turret ? s.turret.max*DEG : 0; this.tRate = s.turret ? s.turret.rateDps*DEG : 0; this.turnMax = Math.max(1.5, this.tRate*0.5); this.free = !!s.turret?.continuous; /* rad/s the robot may turn while it fires: half of what the turret can take back */ if (this.free) { this.tMin = -1e9; this.tMax = 1e9; }
     this.az = (s.azimuthDeg || 0) * DEG; this.ratio = exitRatio(s); this.trimT = this.trimH = 0;
     const p = robot.spec.path.points.at(-1); this.pivot = s.turret?.pivot || [p[0], 0, p[2]];
     { const q = s.squeeze === undefined ? 0.003 : s.squeeze > 0.2 ? s.squeeze/1000 : s.squeeze; this.gripSigma = 0.009*clamp(0.003/Math.max(q, 0.0008), 0.7, 1.6); } // barely squeezed balls slip more

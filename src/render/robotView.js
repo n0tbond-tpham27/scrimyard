@@ -35,6 +35,7 @@ export class RobotView {
     if (plate) {
       const tex = plateTexture(plate, alliance), mat = new THREE.MeshStandardMaterial({ map: tex, roughness: .6 }), p = plateSpot(spec), geo = new THREE.PlaneGeometry(.15, .066);
       for (const s of [1, -1]) { const m = new THREE.Mesh(geo, mat); m.position.set(-.01, p.y, s * p.z); m.rotation.y = s > 0 ? 0 : Math.PI; m.castShadow = true; this.group.add(m); }
+      this.sign = { geo, mat };
     }
   }
   async load(onProgress, lo = this.lo) {
@@ -47,7 +48,7 @@ export class RobotView {
         const keep = new Set(); for (const n of this.spec.nodes || []) if (/^(wheel|turret|hood|catapult|flower)/.test(n.source || '')) { const o = m.getObjectByName(sanitize(n.node)); if (o && !(/^wheel/.test(n.source) && !(this.spec.drive?.wheels || []).some(w => w.node === n.node))) keep.add(o); }
         bake(m, keep);
       }
-      this.group.remove(this.model); this.model = m; this.group.add(m); this.bind(); this.isBox = false; this.lo = lo; return true;
+      this.freeBox(); this.group.remove(this.model); this.model = m; this.group.add(m); this.bind(); this.isBox = false; this.lo = lo; return true;
     } catch (e) { console.warn('robot model', this.spec.id, e.message); return false; }
   }
   bind() {
@@ -67,5 +68,7 @@ export class RobotView {
   }
   /** Garage idle: wheels and mechanisms turn slowly so the moving parts read. */
   idle(t) { for (const [k, n] of this.nodes) if (/^(wheel|intake|path|flywheel)/.test(n.source || '')) this.setNode(k, t * (n.source === 'flywheel' ? 5 : /wheel/.test(n.source) ? 0 : 1.6)); else if (n.source === 'turret') this.setNode(k, Math.sin(t * .5) * .5); }
-  dispose() { this.disposed = true; this.model.traverse(o => { if (o.userData.baked) o.geometry.dispose(); }); this.group.removeFromParent(); }
+  /** The box model and the sign belong to this robot alone; the CAD model is shared and stays. */
+  freeBox() { if (this.isBox) this.model.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
+  dispose() { this.disposed = true; this.freeBox(); this.model.traverse(o => { if (o.userData.baked) o.geometry.dispose(); }); if (this.sign) { this.sign.mat.map?.dispose(); this.sign.mat.dispose(); this.sign.geo.dispose(); this.sign = null; } this.group.removeFromParent(); }
 }

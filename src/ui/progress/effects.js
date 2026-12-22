@@ -46,11 +46,11 @@ export class Effects {
       const p = this.lastPos, line = this.look.trail === 'line', gap = line ? .046 : this.look.trail === 'comb' ? .085 : .05; if (speed > .35 && (!p || Math.hypot(p.x - pos.x, p.z - pos.z) > gap)) { const c = Math.cos(yaw), s = -Math.sin(yaw); for (const side of line ? [1, -1] : [0]) { const j = line ? 0 : Math.sin(this.t * 91.7) * this.w * .36, off = side * this.w * .42 + j; this.marks.push({ x: pos.x - c * this.l * .3 - s * off, z: pos.z - s * this.l * .3 + c * off, a: Math.atan2(-(pos.z - (p?.z ?? pos.z)), pos.x - (p?.x ?? pos.x)), t: 0 }); } this.lastPos = { x: pos.x, z: pos.z }; while (this.marks.length > this.max) this.marks.shift(); }
       const life = line ? 1.3 : .9; let i = 0; for (const m of this.marks) { m.t += dt; const k = 1 - m.t / life; if (k <= 0) continue; M.compose(Z.set(m.x, .004 + (this.look.trail === 'spark' ? Math.sin(m.t / life * Math.PI) * .07 : 0), m.z), Q.setFromAxisAngle(UP, m.a), S.set(line ? 1 : k, 1, k)); this.trail.setMatrixAt(i++, M); } this.trail.count = i; this.trail.instanceMatrix.needsUpdate = true; if (this.marks[0]?.t > life) this.marks.shift();
     }
-    const b = this.bits; if (b) { b.t += dt; if (b.t > b.life) { b.mesh.removeFromParent(); b.mesh.geometry.dispose(); b.mesh.material.dispose(); this.bits = null; } else { b.step(b.t, dt); b.mesh.instanceMatrix.needsUpdate = true; } }
+    const b = this.bits; if (b) { b.t += dt; if (b.t > b.life) { b.mesh.removeFromParent(); b.mesh.geometry.dispose(); b.mesh.material.dispose(); b.mesh.dispose(); this.bits = null; } else { b.step(b.t, dt); b.mesh.instanceMatrix.needsUpdate = true; } }
   }
   /** Your HIVE tipped. */
   burst(p) {
-    const kind = this.look.tip; if (kind === 'none' || this.still) return; if (this.bits) this.bits.mesh.removeFromParent(); const n = { pop: 46, rings: 3, drip: 40, swarm: 54 }[kind], life = { pop: 1.3, rings: 1.1, drip: 1.7, swarm: 1.9 }[kind], rnd = i => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
+    const kind = this.look.tip; if (kind === 'none' || this.still) return; if (this.bits) { const m = this.bits.mesh; m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose(); } const n = { pop: 46, rings: 3, drip: 40, swarm: 54 }[kind], life = { pop: 1.3, rings: 1.1, drip: 1.7, swarm: 1.9 }[kind], rnd = i => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
     const geo = kind === 'rings' ? new THREE.RingGeometry(.93, 1, 6).rotateX(-Math.PI / 2) : hexGeo(kind === 'drip' ? .014 : .02), mat = new THREE.MeshBasicMaterial({ color: 0xffc62e, transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }), mesh = new THREE.InstancedMesh(geo, mat, n); mesh.frustumCulled = false; this.root.add(mesh);
     const step = t => { const u = t / life; mat.opacity = Math.min(1, (1 - u) * 2.2); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + rnd(i), r1 = rnd(i + 50), r2 = rnd(i + 99);
       if (kind === 'rings') { const k = Math.max(0, t - i * .16) * 1.9; M.compose(Z.set(p.x, .012 + i * .002, p.z), Q.identity(), S.set(.2 + k, 1, .2 + k)); }
@@ -60,7 +60,7 @@ export class Effects {
       mesh.setMatrixAt(i, M); } };
     this.bits = { mesh, t: 0, life, step }; step(0);
   }
-  dispose() { this.root.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); this.root.removeFromParent(); this.glow?.removeFromParent(); this.glow?.geometry.dispose(); this.glow?.material.map.dispose(); this.glow?.material.dispose(); for (const s of this.strips || []) { s.removeFromParent(); s.geometry.dispose(); } }
+  dispose() { this.root.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); o.dispose?.(); }); this.root.removeFromParent(); this.glow?.removeFromParent(); this.glow?.geometry.dispose(); this.glow?.material.map.dispose(); this.glow?.material.dispose(); for (const s of this.strips || []) { s.removeFromParent(); s.geometry.dispose(); s.material.dispose(); } }
 }
 
 /** A see-through copy of a robot for ghosts. It has no body in the simulation. */

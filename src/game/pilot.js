@@ -6,7 +6,7 @@ import { clamp, wrap, dist2, yawTo, forward, right, extents, footprint, ballR, i
 
 export const TIP_MASS = 0.1985;          // 8 POLLEN = 199 g, 3 NECTAR + 3 POLLEN = 198.6 g (Field Guide calibration loads)
 const ACC = 2.6;                         // m/s^2 used to plan braking (estimate, well inside foam traction)
-const ZERO = () => ({ fwd: 0, strafe: 0, turn: 0, intake: 0, shoot: false, spin: false, autoAim: false, turret: 0, hood: 0, flower: false });
+const ZERO = () => ({ fwd: 0, strafe: 0, turn: 0, intake: 0, shoot: false, spin: false, autoAim: false, turret: 0, hood: 0, flower: false, pilot: true });
 const navs = new WeakMap(), spotCache = new Map();
 
 /**
@@ -388,7 +388,7 @@ export class Pilot {
     if (dist2(r.pos.x, r.pos.z, q.x, q.z) < 0.4) this.fT += this.dt;
     if (this.held >= this.cap || (!b && this.fT > 0.8) || (b && isNectar(b))) return false;
     if (this.fT > 5) { this.blocked.set(f, this.now + 25); return false; }
-    this.cmd.flower = out < 0.3; if (!side) this.intake(1);
+    this.cmd.flower = out < 0.3; if (!side) this.intake(1); if (this.cmd.intake < 0) { if ((this.fBad = (this.fBad || 0) + this.dt) > 1.5) { this.fBad = 0; this.blocked.set(f, this.now + 25); return false; } } else this.fBad = 0; // NECTAR that it must not take lies in the way: elsewhere there is more
     const lined = lat < (this.lined ? 0.06 : 0.03) && yawOff < (this.lined ? 0.25 : 0.1) && out < 0.36; this.lined = lined;
     if (lined && out < 0.12) this.stuck = 0;                                    // pressing against the FLOWER is the point here
     if (lined) this.drive(q.x - n.x * 0.05, q.z - n.z * 0.05, q.yaw, { direct: true, through: true, speed: out < 0.06 ? 0.16 : 0.35 });

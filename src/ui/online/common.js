@@ -4,7 +4,7 @@ import { prefs } from '../store.js';
 import { allSpecs, getSpec, withVariant } from '../../render/assets.js';
 import { PHRASES, SEATS } from '../../net/shared.js';
 
-const KEY = 'biobuzz-drive.online'; export let mem = {}; try { mem = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+const KEY = 'biobuzz-drive.online'; export let mem = {}; try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && typeof v === 'object' && !Array.isArray(v)) mem = v; } catch {}
 export const remember = p => { Object.assign(mem, p); try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch {} };
 export const nick = () => typeof mem.nick === 'string' && mem.nick || (mem.nick = 'Driver ' + (10 + Math.random() * 90 | 0));
 export const seatName = i => `${SEATS[i][0] === 'red' ? 'Red' : 'Blue'} ${SEATS[i][1]}`, LEVEL = { rookie: 'Easy', regional: 'Medium', worlds: 'Hard' };

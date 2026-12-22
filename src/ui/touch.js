@@ -5,7 +5,7 @@ import { prefs, save } from './store.js';
 import { pt, rect, view } from './view.js';
 import { buttonName } from './flower.js';
 
-const LABEL = { ready: 'Shoot', wait: 'Shoot', empty: 'Empty', wrong: 'Wrong side', far: 'Too far', angle: 'Bad angle', tipping: 'Tipping', jam: 'Jammed', over: 'Shoot' }, FIRES = ['ready', 'wait', 'over'];
+const LABEL = { ready: 'Shoot', wait: 'Shoot', empty: 'Empty', wrong: 'Wrong side', far: 'Too far', angle: 'Bad angle', tipping: 'Tipping', jam: 'Jammed', over: 'Shoot', nectar: 'No POLLEN', close: 'Too close', blocked: 'Blocked', moving: 'Shoot', turning: 'Shoot' }, FIRES = ['ready', 'wait', 'over', 'moving', 'turning'];
 const TAP = 260, DRAG = 20, CANCEL = 15; // ms, px, px
 export function buildTouch(input, me = null) {
   const T = input.touch; Object.assign(T, { lx: 0, ly: 0, rx: 0, ry: 0, fx: 0, fy: 0, hold: {}, burst: 0, aim: null });
@@ -46,7 +46,7 @@ export function buildTouch(input, me = null) {
     const old = prefs.layout[b.dataset.key] || [0, 0], r = rect(b); b._r = { ...r, x: r.x - old[0] * view.W, y: r.y - old[1] * view.H }; grab = { b, id: e.pointerId, p, old }; b.classList.add('grab'); }, true);
   root.addEventListener('pointermove', e => { if (!grab || e.pointerId !== grab.id) return; e.stopPropagation(); const p = pt(e), { b, old } = grab, [x, y] = inside(b, old[0] * view.W + p.x - grab.p.x, old[1] * view.H + p.y - grab.p.y); prefs.layout[b.dataset.key] = [x / view.W, y / view.H]; place(); }, true);
   for (const t of ['pointerup', 'pointercancel']) root.addEventListener(t, e => { if (!grab || e.pointerId !== grab.id) return; e.stopPropagation(); grab.b.classList.remove('grab'); grab = null; save(); }, true);
-  const edit = done => { if (root.classList.contains('editing')) return; root.classList.add('editing'); const close = () => { root.classList.remove('editing'); bar.remove(); save(); done?.(); }, bar = h('div', { class: 'padbar' }, h('p', {}, 'Drag each control where your thumb wants it.'), h('button', { type: 'button', onclick: () => { prefs.layout = {}; place(); save(); } }, 'Reset'), h('button', { type: 'button', class: 'yes', onclick: close }, 'Done')); root.append(bar); };
+  const edit = done => { if (root.classList.contains('editing')) return; root.classList.add('editing'); const close = () => { grab?.b.classList.remove('grab'); grab = null; root.classList.remove('editing'); bar.remove(); save(); done?.(); }, bar = h('div', { class: 'padbar' }, h('p', {}, 'Drag each control where your thumb wants it.'), h('button', { type: 'button', onclick: () => { prefs.layout = {}; place(); save(); } }, 'Reset'), h('button', { type: 'button', class: 'yes', onclick: close }, 'Done')); root.append(bar); return close; };
   place();
 
   return { root, edit, place, update(why, ctx = {}) {

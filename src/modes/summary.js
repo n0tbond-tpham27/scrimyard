@@ -9,3 +9,5 @@ export function compactScore(s) {
 export const winnerOf = r => r.red.total === r.blue.total ? 'tie' : r.red.total > r.blue.total ? 'red' : 'blue';
 /** Storable result of a finished sim: scores and the cards each robot index got (1 = yellow, 2 = red). */
 export const compactMatch = sim => ({ red: compactScore(sim.match.score.red), blue: compactScore(sim.match.score.blue), cards: { ...(sim.match.result?.cards || {}) } });
+/** Seconds between two volleys, TELEOP only: a gap that begins or ends in AUTO is no cycle (the observer counts the same way). */
+export const cycles = s => s.volleys.slice(1).map((t, i) => t - s.volleys[i]).filter((_, i) => !s.auto[i] && !s.auto[i + 1]);

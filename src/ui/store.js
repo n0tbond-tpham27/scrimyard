@@ -1,4 +1,6 @@
-// Saved preferences. Every storage call is guarded: the page may run in a sandbox without storage.
+// Saved preferences. Every storage call is guarded: the page may run in a sandbox without storage. What comes out of it is checked in saved.js.
+import { mend } from './saved.js';
+import { merge3, isObj } from '../shared/merge3.js';
 const KEY = 'biobuzz-drive.v1';
 export const KB_DEFAULT = {
   up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], turnL: ['KeyQ', 'ArrowLeft'], turnR: ['KeyE', 'ArrowRight'],
@@ -18,7 +20,7 @@ export const ACTIONS = {
   up: 'Drive away from you', down: 'Drive towards you', left: 'Strafe left', right: 'Strafe right', turnL: 'Turn left', turnR: 'Turn right',
   slow: 'Slow mode (hold)', intake: 'Intake on / off', intakeHold: 'Intake (hold)', reverse: 'Reverse intake (hold)', shoot: 'Shoot (hold)', aim: 'Auto-aim on / off', spin: 'Pre-spin flywheel on / off',
   flower: 'FLOWER: empty it, place or drop NECTAR (hold)', hoodUp: 'Hood up', hoodDown: 'Hood down', turretL: 'Turret left', turretR: 'Turret right', rpmUp: 'Flywheel faster', rpmDown: 'Flywheel slower',
-  nectar: 'Ask for a NECTAR', camera: 'Next camera', hud: 'Hide the display (for recording)', centric: 'Field / robot centric', map: 'Minimap', telemetry: 'Telemetry', path: 'Shot preview', pause: 'Pause', reset: 'Reset robot (practice)', skip: 'Skip AUTO or the lesson',
+  nectar: 'Ask for a NECTAR', camera: 'Next camera', hud: 'Hide the display (for recording)', centric: 'Field / robot centric', map: 'Minimap', telemetry: 'Telemetry', path: 'Shot preview', pause: 'Pause', reset: 'Reset the field (practice)', skip: 'Skip AUTO or the lesson',
   axX: 'Strafe axis', axY: 'Drive axis', axTurn: 'Turn axis',
 };
 const DEF = {
@@ -30,9 +32,9 @@ const DEF = {
   screen: 'landscape', autoFull: true, autoFace: true, stopFull: true, allButtons: false, turnHint: true, layout: {}, // phones
   kb: KB_DEFAULT, gp: GP_DEFAULT, pad: PAD_DEFAULT,
 };
-const merge = (d, s) => { const o = Array.isArray(d) ? d.slice() : { ...d }; if (!Object.keys(d).length) return { ...s }; for (const k in s || {}) if (k in d) o[k] = d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) ? merge(d[k], s[k]) : s[k]; return o; };
-let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
-export const prefs = merge(structuredClone(DEF), saved); // a copy: changing a setting must not change the defaults that Restore goes back to
-let t; export function save() { clearTimeout(t); t = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {} }, 200); }
+const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+export const prefs = mend(read(), DEF); // a copy: changing a setting must not change the defaults that Restore goes back to
+let t, base = structuredClone(prefs); // base: what this tab had when it last read or saved. Another tab may have saved since, so only what changed here is written over it.
+export function save() { clearTimeout(t); t = setTimeout(() => { const now = structuredClone(prefs), there = read(), all = isObj(there) ? merge3(base, now, mend(there, DEF)) : now; base = now; try { localStorage.setItem(KEY, JSON.stringify(all)); } catch {} }, 200); }
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const isTouch = () => matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1 && innerWidth < 1100 && matchMedia('(any-pointer: coarse)').matches; // LibreWolf claims 5 touch points on every computer

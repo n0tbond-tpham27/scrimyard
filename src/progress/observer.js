@@ -72,7 +72,7 @@ export class Observer {
       volleys: vol.length, cycles: gaps.map(R), cycle: gaps.length ? R(Math.min(...gaps)) : null, avgCycle: gaps.length ? R(gaps.reduce((a, b) => a + b, 0) / gaps.length) : null, got: this.got, nectarGot: this.nectarGot, dist: Math.round(this.dist), top: R(this.top), jams: this.jams,
       under: S.filter(s => s.under && s.in).length, afterPin: S.filter(s => s.pin && s.in).length, reload: made.filter(s => ownTips.some(t => s.inAt > t.t && s.inAt - t.t < 3)).length, close: R(this.close), pins: this.pins,
       tips: ownTips.length, tipsAuto: ownTips.filter(t => t.phase === 'auto' || t.phase === 'transition').length, tipLog: ownTips.map(t => ({ t: R(t.t), phase: t.phase, clock: isFinite(t.clock) ? R(t.clock) : null, pollen: t.pollen, nectar: t.nectar, mine: t.mine })), firstTip: ownTips[0] ? R(ownTips[0].t) : null,
-      score, foe, margin: score.total - foe.total, at60: this.at60 ?? null, won: matchEnd && score.total > foe.total,
+      score, foe, margin: score.total - foe.total, at60: this.at60 ?? null, won: matchEnd && score.total > foe.total && !res?.disqualified?.includes(me.index),
       parked, parkClock: parked && this.parkSince?.phase === 'teleop' ? R(this.parkSince.clock) : null, late: last ? R(last.clock) : null, autoParked: false, autoLeft: false,
       pulls: this.pulls, flowersEmptied: this.pulledFrom.size, flowers, caps: flowers.filter(f => f.owner === own && f.capped).length, myCaps: flowers.filter(f => f.owner === own && f.mine).length,
       fouls: this.fouls, warnings: this.warn, card: res?.cards?.[me.index] || 0, teamFouls: Math.round(foe.fouls), ...this.auto, ...extra,

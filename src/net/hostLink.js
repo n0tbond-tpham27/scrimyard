@@ -6,7 +6,7 @@ import { encodeSnap, decodeInput, packEvent, seqDiff, FLAG, EVENTS, MAX_BALLS } 
 
 export const SNAP_HZ = 20;
 const EVERY = Math.round(1 / DT / SNAP_HZ), STALE = 0.6, HOT = 0.4, REFRESH = 4, MOVED = 6e-4, EVENT_KEEP = 1.1, EVENT_BYTES = 1100;
-const IDLE = Object.freeze({ fwd: 0, strafe: 0, turn: 0, intake: 0, turret: 0, hood: 0, shoot: false, spin: false, autoAim: false, flower: false, rpmTrim: 0 });
+const IDLE = Object.freeze({ fwd: 0, strafe: 0, turn: 0, intake: 0, turret: 0, hood: 0, shoot: false, spin: false, autoAim: false, flower: false, rpmTrim: 0, pilot: false });
 const MECH = /^(wheel|intake|path|flywheel|turret|hood)/; // everything else is sent as a raw node angle
 
 export class HostLink {
@@ -32,7 +32,7 @@ export class HostLink {
   /** nobody drives robot i any more: an AI driver takes over (server) */
   toBot(i, level = 'regional') { const { sim } = this, r = sim.robots[i], s = this.seats[i]; if (!s.human) return; s.human = false; Object.assign(this.keep[i], IDLE); r.controller = 'bot'; sim.match.drivers[i] = new BotDriver(sim, r, { level, style: 'offense' }, sim.match); }
   /** and back */
-  toHuman(i) { const r = this.sim.robots[i]; this.resetInput(i); if (this.seats[i].human) return; this.seats[i].human = true; r.controller = 'player'; r.bot = null; r.pilot = null; this.sim.match.drivers[i] = null; }
+  toHuman(i) { const r = this.sim.robots[i]; this.resetInput(i); if (this.seats[i].human) return; this.seats[i].human = true; r.controller = 'player'; r.bot = null; r.pilot = null; r.cmd.pilot = false; this.sim.match.drivers[i] = null; }
   before() {
     const { sim } = this; if (this.wantStart != null && sim.match.phase === 'pre' && (this.loaded() || this.now() - this.wantStart > this.maxWait * 1000)) this.realStart();
     sim.robots.forEach((r, i) => {

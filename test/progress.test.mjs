@@ -18,7 +18,7 @@ test('licence: earned by results, never by repetition of easy ones, and never lo
   fresh(); const f = facts({ shots: 14, makes: 10 }); for (let i = 0; i < 30; i++) Skills.gradeMatch(f); assert.equal(Skills.levelOf('shooting'), 3, '71% stays class 3 however often'); Skills.gradeMatch(facts({ shots: 14, makes: 1 })); assert.equal(Skills.levelOf('shooting'), 3);
   assert.equal(Skills.licence(), 0); assert.deepEqual(Skills.gradeMatch({ ...f, kind: 'practice' }), []);
   for (const d of DRILLS) for (const s of Skills.SKILLS.filter(s => s.drill === d.id)) for (const [m, g] of [['gold', 4], ['silver', 3], ['bronze', 2]]) assert.equal(s.drillGrade({ value: d.medals[m], time: 50, splits: [{ ok: true }] }), g, `${d.id} ${m}`);
-  const p = Skills.pathOf(Skills.skillById('flowers'), spec('vespa')); assert.ok(p.blocked && p.match && p.drill); assert.ok(Skills.advice(spec('vespa')));
+  const p = Skills.pathOf(Skills.skillById('flowers'), spec('wxyz-ri3d')); assert.ok(p.blocked && p.match && p.drill); assert.ok(!Skills.pathOf(Skills.skillById('flowers'), spec('vespa')).blocked); assert.ok(Skills.advice(spec('vespa')));
   for (const s of Skills.SKILLS) assert.equal(s.matchText.length, 5);
 });
 test('nudge: one true line, near misses only when near', () => {
