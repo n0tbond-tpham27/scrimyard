@@ -1,4 +1,4 @@
-// Online play. Picks the transport: a Scrimyard server when it served this page, otherwise rooms for people invited to the claude.ai page. See docs/MULTIPLAYER.md and docs/SERVER.md.
+// Online play. Picks the transport: a Scrimyard server when it served this page, otherwise rooms of the site that hosts the page, if it has any. See docs/SERVER.md.
 import { h, btn } from './dom.js';
 import { isOnlineAvailable, DECLARATION, cleanCode } from '../net/room.js';
 import { ServerSession, serverBuild, wasPlaying } from '../net/wsSession.js';
@@ -22,7 +22,7 @@ export function boot(app) { const url = new URL(location.href), code = cleanCode
 export function mountOnline(root, { app, onStart, join = null, note = '' }) {
   styles(); root.classList.add('online'); let dead = false, down = null, watch = []; const show = f => { down?.(); down = f(); }, clear = () => { watch.forEach(f => f()); watch = []; down?.(); down = null; };
   const plain = (text, ...more) => { clear(); root.replaceChildren(top('Play online', () => app.go('menu')), h('div', { class: 'on-plain' }, h('p', { role: 'status' }, text), ...more)); };
-  if (!serverBuild()) { // claude.ai
+  if (!serverBuild()) { // no server
     const door = message => show(() => doorScreen(root, { app, message, enter: s => { keep(s); room(); } })), room = () => { const S = session; watch.push(S.on('closed', why => { if (session === S) { session = null; clearInterval(beat); } if (why && !dead) door(why); })); show(() => roomScreen(root, S, { app, onStart, quit: async () => { await leaveOnline(); if (!dead) door(); } })); }; session && !session.closed ? room() : door();
   } else {
     let shown = ''; const once = () => { const t = note; note = ''; return t; }, S = session && !session.closed ? session : keep(new ServerSession({ url: `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, build: serverBuild(), robots, profile: profile(app) }));

@@ -1,4 +1,4 @@
-// Rooms for people invited to the claude.ai page: name, code, open rooms, and how to get the rest.
+// Rooms on the site that hosts the page: name, code, open rooms, and how to get the rest.
 import { h, btn, toggle } from '../dom.js';
 import { getRoom, UNAVAILABLE, cleanCode } from '../../net/room.js';
 import { OnlineSession, publicRooms } from '../../net/session.js';

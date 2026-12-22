@@ -1,4 +1,4 @@
-// The room screen, the same for invited rooms on claude.ai (OnlineSession) and rooms on a server (ServerSession).
+// The room screen, the same for rooms of the hosting site (OnlineSession) and rooms on a server (ServerSession).
 import { h, btn, segmented, select, toggle } from '../dom.js';
 import { prefs, save } from '../store.js';
 import { LEVELS, SEATS } from '../../net/shared.js';

@@ -1,4 +1,4 @@
-// One online room: who is here, who sits where, who is host, and starting a match. No DOM. See docs/MULTIPLAYER.md.
+// One online room: who is here, who sits where, who is host, and starting a match. No DOM.
 import { createSim } from '../sim/engine.js';
 import { newCode, cleanCode, roomName } from './room.js';
 import { cleanText, PROTO } from './codec.js';

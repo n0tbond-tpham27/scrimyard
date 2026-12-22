@@ -74,10 +74,9 @@ Disks cost $0.15 to $0.25 per GB, traffic $0.02 to $0.15 per GB. One core means 
 - Players can report a name, messages or play. Reports only land in the database: **somebody has to read them** (`npm run admin -- reports`). The server does not keep chat.
 - Stored per driver: random id, chosen name and number, optional region, a hash of the device key, an optional scrypt hash of the passphrase, ratings, matches, replays with stick inputs, times. No email address, no real name. Network addresses are used in memory for limits and are not written down; your host may log them.
 - A driver can delete themselves on the Driver tab. Old matches then stay without the name. Replay files hold no names.
-- Before a public launch: an adult who is responsible, a contact address, an age and consent decision, and new text on the Privacy and Terms pages. They describe rooms on claude.ai, not this server.
+- Before a public launch: an adult who is responsible, a contact address, an age and consent decision, and new text on the Privacy and Terms pages.
 - The device key is the login. On plain `http` somebody on the same Wi-Fi could read it, so do not reuse a passphrase from elsewhere.
 
 ## Limits
 - A modified page can still aim or drive by itself. The server only guarantees that the physics and the score are real.
 - One process, one machine. No tournaments, friends list or skill-based AI yet.
-- The page on claude.ai cannot reach a server of yours: open the server's own address.
