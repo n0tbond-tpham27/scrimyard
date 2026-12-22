@@ -13,7 +13,7 @@ const parts = {}; let shown = 0;
 const progress = (k, w, v, text) => { parts[k] = [w, v]; let a = 0, b = 0; for (const [ww, vv] of Object.values(parts)) { a += ww * vv; b += ww; } shown = Math.max(shown, a / b); barFill.style.transform = `scaleX(${shown})`; boot.setAttribute('aria-valuenow', Math.round(shown * 100)); if (text) msg.textContent = text; };
 const showBoot = text => { shown = 0; for (const k in parts) delete parts[k]; boot.hidden = false; boot.style.display = ''; wake(); progress('x', 1, 0, text); };
 const hideBoot = () => { bot?.stop(); boot.hidden = true; boot.style.display = 'none'; };
-const fail = e => { console.error(e); bot?.play('loss'); boot.hidden = false; boot.style.display = ''; msg.textContent = `Could not start: ${e.message}. Reload the page to try again; a browser with WebGL 2 is needed.`; };
+const fail = e => { console.error(e); if (globalThis.__heal?.(e)) return; /* index.html loads itself afresh once */ bot?.play('loss'); boot.hidden = false; boot.style.display = ''; msg.textContent = `Could not start: ${e.message}. Reload the page to try again; a browser with WebGL 2 is needed.`; };
 
 const flags = location.hash;
 const app = {
