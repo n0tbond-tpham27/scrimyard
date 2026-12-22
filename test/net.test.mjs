@@ -6,7 +6,7 @@ import { OnlineSession, PHRASES, publicRooms } from '../src/net/session.js';
 import { UNAVAILABLE, getRoom, isOnlineAvailable } from '../src/net/room.js';
 import { party, begin, measure, world, settle, ticker } from './net-run.mjs';
 
-test('no room capability means null, not an error', async () => { assert.equal(await getRoom(), null); assert.equal(await isOnlineAvailable(), false); assert.match(UNAVAILABLE, /permission to interact/); });
+test('no room capability means null, not an error', async () => { assert.equal(await getRoom(), null); assert.equal(await isOnlineAvailable(), false); assert.match(UNAVAILABLE, /Scrimyard server/); });
 test('base64, quaternion and counter helpers', () => {
   const b = Uint8Array.from({ length: 257 }, (_, i) => i * 7 & 255); for (const n of [0, 1, 2, 3, 257]) assert.deepEqual([...fromB64(toB64(b, n))], [...b.subarray(0, n)]); for (const bad of [null, 5, 'a', 'a+b=', '<b>', 'x'.repeat(9999), {}]) assert.equal(fromB64(bad), null);
   for (let i = 0; i < 200; i++) { let q = [0, 0, 0, 0].map(() => Math.random() - .5); const n = Math.hypot(...q); q = q.map(v => v / n); const r = unpackQuat(packQuat({ x: q[0], y: q[1], z: q[2], w: q[3] })); assert.ok(Math.abs(Math.abs(r.x * q[0] + r.y * q[1] + r.z * q[2] + r.w * q[3]) - 1) < 1e-5); }
