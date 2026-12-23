@@ -1,6 +1,7 @@
 // Hooks the replays into the game: films every match while it runs, keeps it, and puts a way in on the results. The viewer itself loads only when somebody watches.
 // install(app) once, after the analysis: the film carries its log. If anything here fails, the match goes on without it.
 import { film } from '../../replay/film.js';
+import { Hands } from '../../driving/hands.js';
 import { h, btn, icon } from '../dom.js';
 
 const quiet = f => (...a) => { try { return f(...a); } catch (e) { console.warn('replay', e); } };
@@ -8,14 +9,14 @@ let css; export const styles = () => css ||= new Promise(ok => { const l = docum
 const newId = () => 'f' + Date.now().toString(36) + (crypto.getRandomValues(new Uint32Array(1))[0] % 46656).toString(36);
 
 /** Film one session. Practice and drills are not matches. */
-export function attach(app, play) { if (play.film || play.practice || play.sim?.mode !== 'match' || !play.analysis) return; play.film = { cam: film(play.sim), done: null }; }
+export function attach(app, play) { if (play.film || play.practice || play.sim?.mode !== 'match' || !play.analysis) return; const f = play.film = { cam: film(play.sim), done: null }; if (play.cfg?.watch || play.cfg?.couch) return; const H = f.hands = new Hands(), { step } = play; play.step = dt => { step.call(play, dt); if (play.sent) H.add(Math.floor(play.sim.steps / 4), play.sent, play.me.yaw); }; }
 /** The finished film of the match on screen, or null. The first call also stores it. */
 function finished(play) {
   const f = play.film; if (!f || f.done) return f?.done || null; const log = play.analysis?.finish(), m = play.sim.match; if (!log?.done || f.cam.broken || play.aborted) return null;
   f.done = (async () => {
     const [{ headOf, save }, Store] = await Promise.all([import('../../replay/code.js'), import('../../replay/store.js')]), R = play.sim.robots, me = play.cfg?.watch || play.cfg?.couch ? -1 : 0, at = Date.now(), id = newId(), kind = play.cfg?.ranked ? 'ranked' : play.online ? 'online' : play.cfg?.title || '';
-    const out = Object.assign(f.cam.finish(), { log, head: headOf(play.sim, { me, id, at, kind: String(kind).slice(0, 20), seed: play.cfg?.seed ?? 1, names: R.map(r => r.spec.name), plates: play.plates }) }), a = me < 0 ? 'red' : play.me.alliance, s = m.score;
-    out.kept = save(out).then(b => Store.put({ id, at, me, kind: out.head.kind, robots: out.head.robots.map(r => ({ id: r.id, a: r.a, slot: r.slot })), red: s.red.total, blue: s.blue.total, you: s[a].total, opp: s[a === 'red' ? 'blue' : 'red'].total }, b)).catch(e => { console.warn('replay', e); return false; }); return out;
+    const out = Object.assign(f.cam.finish(), { log, hands: f.hands?.s, head: headOf(play.sim, { me, id, at, kind: String(kind).slice(0, 20), seed: play.cfg?.seed ?? 1, names: R.map(r => r.spec.name), plates: play.plates }) }), a = me < 0 ? 'red' : play.me.alliance, s = m.score;
+    out.kept = save(out).then(b => Store.put({ id, at, me, kind: out.head.kind, robots: out.head.robots.map(r => ({ id: r.id, a: r.a, slot: r.slot })), red: s.red.total, blue: s.blue.total, you: s[a].total, opp: s[a === 'red' ? 'blue' : 'red'].total }, b)).catch(e => { console.warn('replay', e); return false; }); if (me >= 0) out.kept.then(() => (play.app.testMode ? 0 : Store.list().then(l => l.length))).then(n => { if (n >= Store.KEEP - 6) setTimeout(() => import('../driving/index.js').then(m => m.rescue(play.app)).catch(e => console.warn('driving', e)), 3000); }); return out;
   })().catch(e => { console.warn('replay', e); return null; }); return f.done;
 }
 /** Watch a film. opts: {t: second, follow: robot, show: true for the highlights, back()} */

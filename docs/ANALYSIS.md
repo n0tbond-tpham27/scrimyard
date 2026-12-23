@@ -13,7 +13,7 @@ Records every match, tells the player what to practise next. Trained and checked
 | words.js | the sentences of the screen that depend on the match |
 | store.js | last 8 logs, numbers of the last 60 matches (`biobuzz-drive.analysis.v1`) |
 | src/ui/analysis/index.js | `install(app)`: wraps `Play.create` and the results screen; `recordButton()` for Records |
-| screen.js, charts.js, live.js, analysis.css | the five tabs, hand-drawn SVG, the bar for spectators (`prefs.view.odds`, off) |
+| screen.js, charts.js, live.js, analysis.css | the six tabs (Driving comes from src/ui/driving, see DRIVING.md), hand-drawn SVG, the bar for spectators (`prefs.view.odds`, off) |
 
 `src/shared/verdict.js` decides won, lost, tied or RED CARD for ranked, records and analysis.
 

@@ -17,6 +17,8 @@ Watch any of your last matches again in 3D, from every camera, with a timeline, 
 
 Hooks elsewhere: main.js (install; `s.drawn()` after each picture, for videos; `s.rest` = 10 pictures a second on a phone while nothing moves), play.js (`pieces()`, `cells()`, `this.plates`), ranked/replay.js (`rerun(..., watch)`; text helpers exported), analysis/screen.js (Watch buttons), modes/records.js, ranked/index.js, modules.js, legal.js, store.js and saved.js (`prefs.replay`).
 
+**Sticks:** the player's own films also hold what his sticks did (`film.hands`, src/driving/hands.js, 2 to 5 kB), for docs/DRIVING.md. `save()` writes them, `encode()` never does.
+
 ## Why a film and not the inputs
 | | film (chosen) | seed and inputs | log of the analysis |
 |---|---|---|---|

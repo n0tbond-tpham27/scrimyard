@@ -20,9 +20,9 @@ function putSteps(o, s) { o.num(s.K.length); let p = 0; for (const k of s.K) { o
 function getSteps(q, max, end) { const n = q.num(); if (!n || n > KEYS || (q.keys = (q.keys || 0) + n) > KEYS) throw new Error('keys'); const K = new Int32Array(n), V = new Int32Array(n); let p = 0; for (let i = 0; i < n; i++) { p += q.num(); if (p > end || i && p <= K[i - 1]) throw new Error('time'); K[i] = p; } for (let i = 0; i < n; i++) { V[i] = q.num(); if (V[i] > max) throw new Error('value'); } return { K, V }; }
 const U = { pose: [.001, .001, .002], lean: [.001, .002, .002, .002], rpm: [20], part: [.01], ball: [.001, .001, .001], hive: [.001] }, FAR = { pose: [4, 4, 2000], lean: [4, 1.1, 1.1, 1.1], rpm: [30000], part: [5000], ball: [30, 30, 30], hive: [1.6] };
 
-/** film: what Camera.finish() gives, with head (who played) and log (of the analysis). All as bytes, not yet packed. */
-export function toBytes(film, head = film.head) {
-  const o = new Out(), { F, ...log } = film.log, h = { v: FILM_V, ...head, t0: film.t0, end: film.end, balance: film.balance, parts: film.robots.map(r => r.parts.map(p => p.s)), kinds: film.balls.map(b => b.kind), ids: film.balls.map(b => b.id), log: packLog({ ...log, F: new Int16Array(0) }) }; // the poses of the log are in the film already: frames() makes them again
+/** film: what Camera.finish() gives, with head (who played) and log (of the analysis). All as bytes, not yet packed. own: for the player's own store, with what the hands did (src/driving/hands.js); a shared replay never has that. */
+export function toBytes(film, head = film.head, own = false) {
+  const o = new Out(), { F, ...log } = film.log, h = { v: FILM_V, ...head, t0: film.t0, end: film.end, balance: film.balance, parts: film.robots.map(r => r.parts.map(p => p.s)), kinds: film.balls.map(b => b.kind), ids: film.balls.map(b => b.id), log: packLog({ ...log, F: new Int16Array(0) }), ...(own && film.hands ? { hands: film.hands } : null) }; // the poses of the log are in the film already: frames() makes them again
   putSteps(o, film.score); for (const t of film.hives) putTrack(o, t); for (const r of film.robots) { putTrack(o, r.pose); putTrack(o, r.lean); putTrack(o, r.rpm); putSteps(o, r.act); for (const p of r.parts) putTrack(o, p.t); } for (const b of film.balls) putTrack(o, b.t);
   const j = new TextEncoder().encode(JSON.stringify(h)), d = o.done(), b = new Uint8Array(8 + j.length + d.length); b.set([83, 86, 49, 10]); new DataView(b.buffer).setUint32(4, j.length); b.set(j, 8); b.set(d, 8 + j.length); return b;
 }
@@ -46,7 +46,7 @@ export function fromBytes(b) {
   const film = { v: FILM_V, t0: raw.t0, end, balance: [0, 1].map(i => num(raw.balance?.[i]) && raw.balance[i] > .01 && raw.balance[i] < 1 ? raw.balance[i] : .046), score: getSteps(q, 1048575, end), hives: [0, 1].map(() => getTrack(q, U.hive, -1, FAR.hive, end)) };
   film.robots = raw.parts.map(l => ({ pose: getTrack(q, U.pose, -1, FAR.pose, end), lean: getTrack(q, U.lean, -1, FAR.lean, end), rpm: getTrack(q, U.rpm, -1, FAR.rpm, end), act: getSteps(q, 1023, end), parts: l.map(s => ({ s, t: getTrack(q, U.part, -1, FAR.part, end) })) }));
   film.balls = raw.kinds.map((kind, i) => ({ id: raw.ids[i], kind, t: getTrack(q, U.ball, 1, FAR.ball, end, N + 1) })); if (q.i !== q.b.length) throw new Error('rest');
-  film.log = goodLog(unpackLog(raw.log), N); film.head = head; film.log.F = frames(film); return film;
+  film.log = goodLog(unpackLog(raw.log), N); film.head = head; film.log.F = frames(film); if (typeof raw.hands === 'string' && /^[\w-]{1,200000}$/.test(raw.hands)) film.hands = raw.hands; return film;
 }
 /** The poses that the analysis wants, 5 a second, on an exact grid. */
 export function frames(film) {
@@ -62,7 +62,7 @@ export function headOf(sim, { me = 0, names = [], plates = [], id = '', at = 0, 
 export const squash = b => pipe(b, new CompressionStream('deflate-raw'), MAX_BYTES * 4);
 export const unsquash = b => pipe(b, new DecompressionStream('deflate-raw'), MAX_BYTES); // stops there: a small file must not unfold into gigabytes
 /** Bytes for the store. */
-export const save = film => squash(toBytes(film));
+export const save = film => squash(toBytes(film, film.head, true));
 export const load = async bytes => fromBytes(await unsquash(bytes));
 
 /** For friends: what the match needs and nothing about you: no date, no names of other players, only robots, stations and the number you typed yourself. */
