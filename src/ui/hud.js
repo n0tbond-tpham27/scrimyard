@@ -61,8 +61,8 @@ export class Hud {
   update(sim, me, extra) {
     const n = this.n++, m = sim.match, set = (e, t) => { if (e.textContent !== String(t)) e.textContent = t; };
     if (n % 6 === 0) {
-      for (const a of ['red', 'blue']) { const s = m.score?.[a]; if (!s) continue; set(this[a].b, s.total); set(this[a].s, `${a === 'red' ? 'Red' : 'Blue'}, ${s.tips} tip${s.tips === 1 ? '' : 's'}`); this.hive(sim, a); }
-      const P = { pre: 'Ready', auto: 'Auto', transition: 'Get ready', teleop: 'Teleop', settle: 'Counting', post: 'Final', practice: 'Practice' }; set(this.phase, P[m.phase] || m.phase);
+      for (const a of ['red', 'blue']) { const s = m.score?.[a]; if (!s) continue; set(this[a].b, s.total); set(this[a].s, extra.words?.[a] || `${a === 'red' ? 'Red' : 'Blue'}, ${s.tips} tip${s.tips === 1 ? '' : 's'}`); this.hive(sim, a); }
+      const P = { pre: 'Ready', auto: 'Auto', transition: 'Get ready', teleop: 'Teleop', settle: 'Counting', post: 'Final', practice: 'Practice' }; set(this.phase, extra.phase || P[m.phase] || m.phase);
       set(this.clock, m.phase === 'practice' ? fmtClock(m.elapsed) : showClock(m.phase, m.clock)); this.clockBox.classList.toggle('low', m.phase === 'teleop' && m.clock <= 20);
     }
     const t = me.telemetry || {};

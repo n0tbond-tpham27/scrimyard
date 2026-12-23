@@ -42,7 +42,7 @@ export const relight = renderer => { if (arena) arena.scene.environment = studio
 export const fieldQuality = low => fieldView?.setQuality?.(low ? 'low' : 'high');
 
 export class Play {
-  static async create(app, onProgress, cfg) { const p = new Play(app, cfg); try { await p.build(onProgress); } catch (e) { p.dispose(); throw e; } return p; }
+  static async create(app, onProgress, cfg) { const p = cfg?.make ? cfg.make(app, cfg) : new Play(app, cfg); try { await p.build(onProgress); } catch (e) { p.dispose(); throw e; } return p; }
   constructor(app, cfg = null) { this.app = app; this.cfg = cfg; /* set by a mode (docs/MODES.md), null for an ordinary match */ this.acc = 0; this.paused = true; this.manual = null; this.fps = 60; this.simMs = 0; this.slowFor = 0; this.fN = this.saidT = this.hintT = 0; }
   async build(onProgress) {
     const { app } = this, wait = app.gate?.wait || (p => p) /* ends with an error when the player cancels */, game = this.online = this.cfg?.online || null; if (game) this.cfg = { mode: game.mode, robots: game.robots, watch: game.role === 'spectator', noReset: !game.host, online: game };
@@ -58,11 +58,11 @@ export class Play {
     this.sim = this.far ? this.far.sim : game ? await wait(game.createSim({ RAPIER: app.RAPIER, fieldData: app.fieldData })) : await createSim({ RAPIER: app.RAPIER, ...what });
     this.me = this.sim.robots[0]; this.flower = cfg?.watch ? null : new FlowerAssist(this.sim, this.me); this.tank = me.drive?.type === 'tank'; this.stats = new DriverStats(this.sim, this.me);
     this.scene = arena.scene; this.rig = new CameraRig(); this.rig.set(cfg?.watch ? 'broadcast' : prefs.view.camera); arena.stand[S.alliance].visible = false; arena.stand[other(S.alliance)].visible = true;
-    const lo = app.mobile || app.quality === 'low', part = robots.map(() => 0), prog = (i, v) => { part[i] = v; onProgress?.(part.reduce((a, b) => a + b, 0) / part.length); };
-    this.plates = []; this.views = robots.map((r, i) => { const v = new RobotView(r.spec, { alliance: r.alliance, lo: i > 0 || lo, simple: i > 0, cell: cellOf(app.mobile), plate: this.plates[i] = r.plate || i === 0 && prefs.number || plateNumber(r.spec, (r.alliance === 'red' ? 'R' : 'B') + r.slot) }); this.scene.add(v.group); return v; });
+    const people = cfg?.couch ? cfg.couch.sharp : 1 /* robots drawn with every part: those that are looked at closely */, lo = app.mobile || app.quality === 'low', part = robots.map(() => 0), prog = (i, v) => { part[i] = v; onProgress?.(part.reduce((a, b) => a + b, 0) / part.length); };
+    this.plates = []; this.views = robots.map((r, i) => { const v = new RobotView(r.spec, { alliance: r.alliance, lo: i >= people || lo, simple: i >= people, cell: cellOf(app.mobile), plate: this.plates[i] = r.plate || i === 0 && prefs.number || plateNumber(r.spec, (r.alliance === 'red' ? 'R' : 'B') + r.slot) }); this.scene.add(v.group); return v; });
     await wait(Promise.all(this.views.map((v, i) => v.load(p => prog(i, p)).finally(() => prog(i, 1)))));
     this.extras(); fieldView.reset?.(this.sim);
-    this.touch = isTouch() || app.forceTouch ? buildTouch(app.input, me && { spec: me }) : null;
+    this.touch = (isTouch() || app.forceTouch) && !cfg?.couch ? buildTouch(app.input, me && { spec: me }) : null;
     this.hud = new Hud({ alliance: S.alliance, practice: this.practice, tank: this.tank, touch: !!this.touch, actions: { pause: () => app.pause(), camera: () => this.nextCamera(), map: () => this.flip('map'), telemetry: () => this.flip('telemetry'), reset: () => this.resetField(), mute: () => app.mute() } });
     if (this.touch && !cfg?.watch) { this.hud.root.append(this.touch.root); this.hud.root.classList.toggle('onpad', app.input.device === 'gamepad'); } if (cfg?.watch) this.hud.root.classList.add('watching'); if (game?.el) this.hud.root.append(game.el);
     this.placed = () => { this.balls.clear(); this.snap(); }; // a mode moved robots or balls: do not draw a slide
@@ -83,9 +83,10 @@ export class Play {
   }
   command(dt) {
     if (this.cfg?.watch) { this.app.input.poll(dt, { yaw: 0, heading: null }); const p = this.app.input.pads.cur, x = p ? p.ax[2] : 0; if (Math.abs(x) > .2) this.rig.dragOrbit(x * 420 * dt, 0); return; } // bots drive every robot
-    this.full = this.me.held.length >= (this.me.spec.path?.capacity || 4); let c = this.manual || this.app.input.poll(dt, { yaw: this.me.yaw, heading: this.rig.heading(this.me.alliance, prefs.view.centric), tank: this.tank, full: this.full, ...(this.touch || this.app.input.oneStick ? this.aimInfo() : null) });
+    this.full = this.me.held.length >= (this.me.spec.path?.capacity || 4); let c = this.manual || this.app.input.poll(dt, { yaw: this.me.yaw, heading: this.rig.heading(this.me.alliance, this.centric), tank: this.tank, full: this.full, ...(this.touch || this.app.input.oneStick ? this.aimInfo() : null) });
     this.sent = c; if (this.flower && !this.manual) c = this.flowerButton(c, dt); if (!this.far) Object.assign(this.me.cmd, c); this.cmd = c; this.intakeHint(dt); this.aimHints(c);
   }
+  get centric() { return prefs.view.centric; }
   /** The player drives, not the AUTO routine. */
   get driving() { return !['auto', 'transition'].includes(this.sim.match.phase) || prefs.setup.driveAuto && this.solo; }
   /** Holding the FLOWER button near a FLOWER does the whole job (flower.js). As long as it can do nothing, the display says why. */
@@ -176,20 +177,26 @@ export class Play {
     if (s !== this.lastS) { this.lastS = s; if (m.phase === 'teleop' && s === 60) { sfx.flowers(); this.hud.say('Flowers open', 'All NECTAR can enter. Own a FLOWER with yours on top.', 2600); } if (m.phase === 'teleop' && s === 20) { sfx.last20(); this.hud.say('20 seconds', 'Get to your LOADING ZONE to park', 1700); } if (m.phase === 'transition' && s <= 3 && s > 0) { sfx.count(); this.hud.say(String(s), null, 900); } }
   }
   // ---- drawing -------------------------------------------------------------------------------------------------------
-  draw(dt, W, H) {
-    const { sim, me, far } = this, t = Math.min(1, this.acc / DT); if (far) this.lend(); else sim.robots.forEach((r, i) => { const o = this.pose[i], p = this.prev[i]; o.p.set(lerp(p.p.x, r.pos.x, t), lerp(p.p.y, r.pos.y, t), lerp(p.p.z, r.pos.z, t)); o.q.copy(p.q).slerp(TQ.copy(r.quat), t); this.views[i].pose(o.p, o.q); this.views[i].telemetry(r.telemetry); });
+  draw(dt, W, H) { this.move(dt); const d = this.see(dt, W, H); this.screen(); this.autoBar(); this.hear(); return d; }
+  /** Robots, balls and FIELD go to where they are between two steps. */
+  move(dt) {
+    const { sim, far } = this, t = Math.min(1, this.acc / DT); if (far) this.lend(); else sim.robots.forEach((r, i) => { const o = this.pose[i], p = this.prev[i]; o.p.set(lerp(p.p.x, r.pos.x, t), lerp(p.p.y, r.pos.y, t), lerp(p.p.z, r.pos.z, t)); o.q.copy(p.q).slerp(TQ.copy(r.quat), t); this.views[i].pose(o.p, o.q); this.views[i].telemetry(r.telemetry); });
     // Lend the field view interpolated positions, then put the simulation's own values back.
     const keep = this.kept || []; this.kept = null; if (!far) for (const b of sim.balls.list) { const s = this.balls.get(b); if (!s || s.st !== b.state || (b.pos.x - s.x) ** 2 + (b.pos.y - s.y) ** 2 + (b.pos.z - s.z) ** 2 > .04) continue; keep.push(b, b.pos.x, b.pos.y, b.pos.z); b.pos.x = lerp(s.x, b.pos.x, t); b.pos.y = lerp(s.y, b.pos.y, t); b.pos.z = lerp(s.z, b.pos.z, t); }
     const ha = {}; for (const a of ['red', 'blue']) { const v = sim.field.hives[a]; ha[a] = v.angle; v.angle = far ? this.hives[a] : lerp(this.hives[a], v.angle, t); }
     fieldView.update(sim, dt); for (let i = 0; i < keep.length; i += 4) { const p = keep[i].pos; p.x = keep[i + 1]; p.y = keep[i + 2]; p.z = keep[i + 3]; } for (const a in ha) sim.field.hives[a].angle = ha[a];
-    const o = this.pose[0]; this.rig.update(dt, { pos: o.p, quat: o.q, yaw: me.yaw, alliance: me.alliance, slot: me.slot, seat: prefs.view.seat, spec: me.spec, centric: prefs.view.centric, fov: prefs.view.fov, aspect: W / H, shift: H * (H > W ? 0 : H < 520 ? this.touch ? -.03 : .1 : .055), frame: this.touch && (H > W || H < 520) ? { band: H < W ? .56 : H < 700 ? .4 : .5, hive: this.hiveTop() } : null, W, H, floorY: this.app.fieldData.floorOutsideY });
+  }
+  /** Camera, display and helpers of the player. */
+  see(dt, W, H) {
+    const { sim, me } = this, o = this.pose[me.index]; this.rig.update(dt, { pos: o.p, quat: o.q, yaw: me.yaw, alliance: me.alliance, slot: me.slot, seat: prefs.view.seat, spec: me.spec, centric: this.centric, fov: prefs.view.fov, aspect: W / H, shift: H * (H > W ? 0 : H < 520 ? this.touch ? -.03 : .1 : .055), frame: this.touch && (H > W || H < 520) ? { band: H < W ? .56 : H < 700 ? .4 : .5, hive: this.hiveTop() } : null, W, H, floorY: this.app.fieldData.floorOutsideY });
     if (this.markT > 0) this.markT -= dt; this.mark.visible = this.markT > 0; const inside = this.rig.mode === 'robot'; this.ring.visible = !inside; this.ring.position.set(o.p.x, .003, o.p.z); this.ring.rotation.z = me.yaw; this.scene.fog.near = this.rig.mode === 'top' ? 30 : 10; this.scene.fog.far = this.rig.mode === 'top' ? 60 : 24; arena.cone.visible = this.rig.mode !== 'top';
     this.frameN = (this.frameN || 0) + 1; if (this.frameN % 8 === 0) this.flowerTip(); this.hud.drop = !!this.flower && dropsNectar(me.spec) && this.flower.nectar > 0; if (this.frameN % 2 === 0) this.preview();
-    const m = sim.match; if (this.frameN % 12 === 0) arena.screen(m.score.red.total, m.score.blue.total, this.hud.clock.textContent, this.hud.phase.textContent);
-    const c = this.cmd || {}, why = this.why(); this.hud.update(sim, me, { why, trim: this.trimText(), spin: this.app.input.toggles.spin, autoAim: c.autoAim, intake: this.intakeState(), slow: this.app.input.held('slow'), input: this.app.input, camera: CAMERAS.find(x => x[0] === this.rig.mode)[1], centric: this.tank ? 'Arcade drive' : this.rig.heading(me.alliance, prefs.view.centric) == null ? 'Robot centric' : 'Field centric', fps: this.fps, simMs: this.simMs }); const say = why === 'spin' || why === 'idle' ? 'wait' : why; this.hud.state(say); if (this.touch) { this.touch.update(say, this.padInfo()); this.tag(o.p, W, H); } this.autoBar();
-    if (this.paused) hush(); else drone(me);
+    const c = this.cmd || {}, why = this.why(); this.hud.update(sim, me, { why, trim: this.trimText(), spin: this.app.input.toggles.spin, autoAim: c.autoAim, intake: this.intakeState(), slow: this.app.input.held('slow'), input: this.app.input, camera: CAMERAS.find(x => x[0] === this.rig.mode)?.[1], centric: this.tank ? 'Arcade drive' : this.rig.heading(me.alliance, this.centric) == null ? 'Robot centric' : 'Field centric', fps: this.fps, simMs: this.simMs }); const say = why === 'spin' || why === 'idle' ? 'wait' : why; this.hud.state(say); if (this.touch) { this.touch.update(say, this.padInfo()); this.tag(o.p, W, H); }
     return { scene: this.scene, camera: this.rig.cam };
   }
+  /** The big screen in the hall. */
+  screen() { const m = this.sim.match; if (this.frameN % 12 === 0) arena.screen(m.score.red.total, m.score.blue.total, this.hud.clock.textContent, this.hud.phase.textContent); }
+  hear() { if (this.paused) hush(); else drone(this.me); }
   /** The same from a simulation in the worker: between two moments that it has sent (aside/link.js). */
   lend() {
     const { sim } = this, [A, B, t] = this.far.between(), a = A.r, b = B.r, far2 = .04 * Math.max(1, B.step - A.step) ** 2, keep = this.kept = [];
@@ -222,7 +229,7 @@ export class Play {
   autoBar() {
     const m = this.sim.match, on = ['auto', 'transition'].includes(m.phase) && !(prefs.setup.driveAuto && this.solo) && !this.cfg?.watch; if (!on) { this.bar?.remove(); this.bar = null; return; }
     if (!this.bar) { this.barT = h('p', {}); this.bar = h('div', { class: 'autobar' }, this.barT, this.solo && h('button', { type: 'button', onclick: () => this.skipAuto() }, 'Skip AUTO')); this.barK = null; this.hud.root.append(this.bar); }
-    const s = Math.ceil(m.clock + (m.phase === 'auto' ? 8 : 0)), t = `Your robot drives itself. You take over in ${s} s.`; if (this.barT.textContent !== t) this.barT.textContent = t; const c = this.app.input, k = c.device === 'gamepad' && this.solo ? c.name(c.gp.skip) : ''; if (k !== this.barK) { this.barK = k; this.bar.querySelector('.gks')?.remove(); if (k) { const g = forAction('skip', c); if (g) this.bar.querySelector('button').append(g); } } const stick = c.device === 'gamepad' && (c.padAxes.x || c.padAxes.y) || this.touch && (c.touch.lx || c.touch.ly) || Object.keys(prefs.kb).slice(0, 6).some(k => c.held(k)); this.bar.classList.toggle('ask', !!stick);
+    const s = Math.ceil(m.clock + (m.phase === 'auto' ? 8 : 0)), t = `${this.cfg?.couch ? 'The robots drive themselves' : 'Your robot drives itself'}. You take over in ${s} s.`; if (this.barT.textContent !== t) this.barT.textContent = t; const c = this.app.input, k = c.device === 'gamepad' && this.solo ? c.name(c.gp.skip) : ''; if (k !== this.barK) { this.barK = k; this.bar.querySelector('.gks')?.remove(); if (k) { const g = forAction('skip', c); if (g) this.bar.querySelector('button').append(g); } } const stick = c.device === 'gamepad' && (c.padAxes.x || c.padAxes.y) || this.touch && (c.touch.lx || c.touch.ly) || Object.keys(prefs.kb).slice(0, 6).some(k => c.held(k)); this.bar.classList.toggle('ask', !!stick);
   }
   skipAuto() { const m = this.sim.match; if (!this.solo || !['auto', 'transition'].includes(m.phase)) return; this.skipped = true; if (m.skipAuto) return m.skipAuto(); /* in the worker */ m.scoring.assessAuto(); m.setPhase('teleop', MATCH.TELEOP); }
   preview() {

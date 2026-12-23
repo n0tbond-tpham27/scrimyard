@@ -2,7 +2,8 @@
 import { STATIC } from './contact.js';
 export const MODULES = [
   { id: 'ranked', tab: 'compete', name: 'Ranked', ic: 'chart', line: 'Even matches, a rating and a division', load: () => import('./ranked/index.js') },
-  { id: 'online', tab: 'compete', name: 'Online', ic: 'link2', line: 'Drive with and against people in a room', load: () => import('./online.js') },
+  { id: 'together', tab: 'compete', name: 'Play together', ic: 'link2', line: 'With and against friends: on this device or online', load: () => import('./together.js') },
+  { id: 'online', tab: '' /* reached through Play together */, name: 'Online', ic: 'link2', line: 'Drive with and against people in a room', load: () => import('./online.js') },
   { id: 'event', tab: 'compete', name: 'Event', ic: 'cup', line: 'Qualification matches, alliance selection, playoffs', load: () => import('./modes/event.js') },
   { id: 'draft', tab: 'compete', name: 'Draft', ic: 'draft', line: 'Pick the robots, then play the match', load: () => import('./modes/draft.js') },
   { id: 'today', tab: 'you', name: 'Today', ic: 'day', line: 'One drill and one match a day, the weekly cup and ghosts', load: () => import('./progress/today.js') },

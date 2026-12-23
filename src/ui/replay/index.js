@@ -13,7 +13,7 @@ export function attach(app, play) { if (play.film || play.practice || play.sim?.
 function finished(play) {
   const f = play.film; if (!f || f.done) return f?.done || null; const log = play.analysis?.finish(), m = play.sim.match; if (!log?.done || f.cam.broken || play.aborted) return null;
   f.done = (async () => {
-    const [{ headOf, save }, Store] = await Promise.all([import('../../replay/code.js'), import('../../replay/store.js')]), R = play.sim.robots, me = play.cfg?.watch ? -1 : 0, at = Date.now(), id = newId(), kind = play.cfg?.ranked ? 'ranked' : play.online ? 'online' : play.cfg?.title || '';
+    const [{ headOf, save }, Store] = await Promise.all([import('../../replay/code.js'), import('../../replay/store.js')]), R = play.sim.robots, me = play.cfg?.watch || play.cfg?.couch ? -1 : 0, at = Date.now(), id = newId(), kind = play.cfg?.ranked ? 'ranked' : play.online ? 'online' : play.cfg?.title || '';
     const out = Object.assign(f.cam.finish(), { log, head: headOf(play.sim, { me, id, at, kind: String(kind).slice(0, 20), seed: play.cfg?.seed ?? 1, names: R.map(r => r.spec.name), plates: play.plates }) }), a = me < 0 ? 'red' : play.me.alliance, s = m.score;
     out.kept = save(out).then(b => Store.put({ id, at, me, kind: out.head.kind, robots: out.head.robots.map(r => ({ id: r.id, a: r.a, slot: r.slot })), red: s.red.total, blue: s.blue.total, you: s[a].total, opp: s[a === 'red' ? 'blue' : 'red'].total }, b)).catch(e => { console.warn('replay', e); return false; }); return out;
   })().catch(e => { console.warn('replay', e); return null; }); return f.done;
@@ -27,7 +27,7 @@ export async function stored(id) { const [Store, Code] = await Promise.all([impo
 export async function lineOf(e) { return (await import('../../replay/store.js')).find(e).catch(() => null); }
 /** The film that belongs to a log of the analysis. Without one: a simple film from the log itself, without balls. */
 export async function forLog(app, { log, at, names }) {
-  const p = app.session; if (p?.film && p.analysis?.log === log) return finished(p); const a = log.me >= 0 ? log.robots[log.me].a : 0, S = [log.score.red.total, log.score.blue.total], l = at && await lineOf({ at, you: S[a], opp: S[1 - a] }); if (l) { const f = await stored(l.id); if (f) return f; } return (await import('../../replay/old.js')).fromLog(log, { names, at });
+  const p = app.session; if (p?.film && p.analysis?.log && p.analysis.log.S === log.S) return finished(p); /* the same match, whoever is looked at */ const a = log.me >= 0 ? log.robots[log.me].a : 0, S = [log.score.red.total, log.score.blue.total], l = at && await lineOf({ at, you: S[a], opp: S[1 - a] }); if (l) { const f = await stored(l.id); if (f) return f; } return (await import('../../replay/old.js')).fromLog(log, { names, at });
 }
 /** For the sheet of a match: a button, or null. Without a stored film the log of the analysis gives a simple one; useLog false: not that (the caller has a proof, which gives the whole match). */
 export async function recordButton(app, e, back, useLog = true) {

@@ -20,12 +20,12 @@ export class PadUI {
   // ---- coming and going -------------------------------------------------------------------------------------------------
   async connected(p) {
     const I = this.input; if (p.how === 'guess' && !dbReady()) { const quiet = () => {}; I.grab ||= quiet; const ok = await loadDb(); if (I.grab === quiet) I.grab = null; if (ok) I.pads.reload(); } p = I.pads.all[p.index]; if (!p) return; // the big table of layouts comes only for a pad that needs it; until then its buttons do nothing
-    const A = this.app; while (A.busy || !A.screen) { await new Promise(r => setTimeout(r, 200)); if (this.input.pads.all[p.index] !== p) return; }
-    if (this.wait && this.wait === A.overlay) { this.go(); return; } this.key = ''; this.say(`${p.name} connected`);
+    const A = this.app; if (A.session?.padBack?.(p)) return; while (A.busy || !A.screen) { await new Promise(r => setTimeout(r, 200)); if (this.input.pads.all[p.index] !== p) return; }
+    if (this.wait && this.wait === A.overlay) { this.go(); return; } this.key = ''; if (!this.input.pads.many) this.say(`${p.name} connected`); /* the join page shows it by itself */
     if (p.how !== 'guess' || prefs.pad.maps[p.id] || p !== this.input.pads.cur) return; if (this.nav.driving) { if (A.session?.online) return this.say('This controller is new to the game, so buttons may be mixed up. Settings, Controller sets them up.'); A.pause(); } openSetup(A, { fresh: true });
   }
   lost({ pad, mine }) {
-    const A = this.app, s = A.session; if (!mine || !s || A.screen !== 'play') { if (mine) this.say(`${pad.name} disconnected`); return; }
+    const A = this.app, s = A.session; if (s?.padLost?.(pad)) return; if (!mine || !s || A.screen !== 'play') { if (mine) this.say(`${pad.name} disconnected`); return; }
     if (this.input.device !== 'gamepad') return this.say(`${pad.name} disconnected`);
     if (s.online) return this.say(`${pad.name} disconnected. The match goes on, the keyboard works too.`);
     if (A.overlay) return; A.pause(); if (!A.overlay) return; this.wait = A.overlay; const t = 'Controller disconnected'; A.overlay.querySelector('h2').textContent = t; A.overlay.querySelector('.sheet').setAttribute('aria-label', t);
@@ -45,7 +45,7 @@ export class PadUI {
   // ---- prompts while driving ----------------------------------------------------------------------------------------------
   /** Main buttons, in practice and until a match is under way. */
   hints() {
-    const s = this.app.session, m = s?.sim?.match, on = !!s && this.app.screen === 'play' && this.input.device === 'gamepad' && !!this.input.pads.cur && prefs.pad.hints && !s.cfg?.watch && !s.bare && !this.app.overlay && (s.practice || m.phase === 'pre' || m.phase === 'auto' || m.phase === 'transition' || m.phase === 'teleop' && m.clock > 100);
+    const s = this.app.session, m = s?.sim?.match, on = !!s && this.app.screen === 'play' && this.input.device === 'gamepad' && !!this.input.pads.cur && prefs.pad.hints && !s.cfg?.watch && !s.cfg?.couch && !s.bare && !this.app.overlay && (s.practice || m.phase === 'pre' || m.phase === 'auto' || m.phase === 'transition' || m.phase === 'teleop' && m.clock > 100);
     if (!on) { if (this.box) { this.box.remove(); this.box = null; this.key = ''; } return; } if (this.box && this.box.parentElement === s.hud.root && this.key && ((this.n = (this.n || 0) + 1) % 15 || this.key === this.sig())) return;
     this.key = this.sig(); this.box?.remove(); const f = buttonName(s.me.spec), L = [['shoot', 'Shoot'], ['intake', 'Intake on / off'], ['reverse', 'Reverse intake'], ['slow', 'Slow'], f && ['flower', f === 'FLOWER' ? 'FLOWER (hold)' : f], ['nectar', 'Ask for NECTAR'], ['pause', 'Pause']].filter(Boolean), B = this.input.gp, side = b => (+(b || 'a0').slice(1) > 1) !== prefs.pad.swap ? 'R' : 'L';
     this.box = h('dl', { class: 'padhints' }, h('div', {}, h('dt', {}, stick(side(B.axY))), h('dd', {}, 'Drive')), h('div', {}, h('dt', {}, stick(side(B.axTurn))), h('dd', {}, 'Turn')), L.map(([a, t]) => { const g = forAction(a, this.input); return g && h('div', {}, h('dt', {}, g), h('dd', {}, t)); })); s.hud.root.append(this.box);

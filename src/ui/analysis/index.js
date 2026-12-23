@@ -9,7 +9,7 @@ import { keysOf } from './keys.js';
 const quiet = f => (...a) => { try { return f(...a); } catch (e) { console.warn('analysis', e); } };
 /** Watches one session. Practice and drills have no analysis. */
 export function attach(app, play) {
-  if (play.analysis || play.practice || play.cfg?.online && !play.sim?.match) return null; const me = play.cfg?.watch ? -1 : 0, rec = new Recorder(play.sim, { me, balance: play.sim.options?.hiveCalibration || 'official' }), A = play.analysis = { rec, off: false, log: null, at: null }, { event, step } = play;
+  if (play.analysis || play.practice || play.cfg?.online && !play.sim?.match) return null; const me = play.cfg?.watch || play.cfg?.couch ? -1 : 0, rec = new Recorder(play.sim, { me, balance: play.sim.options?.hiveCalibration || 'official' }), A = play.analysis = { rec, off: false, log: null, at: null }, { event, step } = play;
   const safe = f => (...a) => { if (!A.off) try { f(...a); } catch (e) { A.off = true; console.warn('analysis', e); } }, ev = safe(e => rec.event(e)), sm = safe(() => rec.sample()); play.event = e => { event.call(play, e); ev(e); }; play.step = dt => { step.call(play, dt); sm(); };
   A.finish = () => { if (A.log || A.off || rec.S.length < 20) return A.log; try { A.log = rec.finish(); } catch (e) { A.off = true; console.warn('analysis', e); } return A.log; }; if (play.cfg?.watch && prefs.view.odds) import('./live.js').then(m => m.bar(play, rec)).catch(e => console.warn(e)); return A;
 }

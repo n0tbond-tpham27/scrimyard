@@ -51,8 +51,13 @@ function tick(quick) {
 /** Once per drawn frame: the sound follows this robot (sim/robot.js: telemetry, speed, current). */
 export function drone(r) { if (!live() || broken) return; try { follow(r); } catch (e) { broken = true; console.warn('robot sound', e); try { robot.quiet(ac.currentTime); } catch {} } } // sound never stops the game
 let broken = false; function follow(r) { if (still) { still = false; clearTimeout(off); robot.bus.connect(duck); } if (robot.set(r, ac.currentTime)) sfx.ready(); }
+/** Several robots at once, one per person (ui/couch/): the first from the left, the second from the right. [] = none any more. */
+let crew = []; export function drones(l) {
+  if (!live() || broken) return; try { while (crew.length > l.length) { const c = crew.pop(); c.s.quiet(ac.currentTime); setTimeout(() => c.pan.disconnect(), 400); }
+    l.forEach((r, i) => { if (!crew[i]) { const s = robotSound(ac, duck, noise), pan = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain(); s.bus.disconnect(); s.bus.gain.value = .8; s.bus.connect(pan); pan.connect(duck); crew[i] = { s, pan }; } if (crew[i].pan.pan) crew[i].pan.pan.value = l.length < 2 ? 0 : i % 2 ? .55 : -.55; if (crew[i].s.set(r, ac.currentTime)) sfx.ready(); }); } catch (e) { broken = true; console.warn('robot sound', e); }
+}
 /** Silence the robot: paused, results, page hidden, match left. `cues`: end a running match cue as well. */
-export function hush(cues) { if (!ac) return; if (cues) { stopCues(); for (const n of [duck, fx, mduck]) { n.gain.cancelScheduledValues(ac.currentTime); n.gain.setTargetAtTime(1, ac.currentTime, .1); } } tick(); if (still) return; still = true; robot.quiet(ac.currentTime); clearTimeout(off); off = setTimeout(() => still && robot.bus.disconnect(), 400); /* unplugged, it costs no battery */ }
+export function hush(cues) { if (!ac) return; for (const c of crew) c.s.quiet(ac.currentTime); if (cues) { stopCues(); for (const n of [duck, fx, mduck]) { n.gain.cancelScheduledValues(ac.currentTime); n.gain.setTargetAtTime(1, ac.currentTime, .1); } } tick(); if (still) return; still = true; robot.quiet(ac.currentTime); clearTimeout(off); off = setTimeout(() => still && robot.bus.disconnect(), 400); /* unplugged, it costs no battery */ }
 
 // ---- short effects -----------------------------------------------------------------------------------------------------
 function tone(freq, dur, { type = 'triangle', vol = .25, at = 0, to = freq } = {}) {

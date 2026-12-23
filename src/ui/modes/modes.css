@@ -94,3 +94,7 @@ button.mrow:hover,.rec:hover,.pickrow:hover,.drill:hover,button.bm:hover{backgro
   .strip{width:min(420px,calc(100*var(--vw) - 230px));min-height:50px;padding:5px 12px;gap:10px}.strip b{font-size:17px}.strip .time{font-size:22px}.pips i{width:13px;height:11px}.versus>div{padding:8px 12px;gap:5px}.drillres .body{padding:12px 20px;gap:9px}.award{gap:14px}
 }
 @media (max-height:520px) and (max-width:760px) and (orientation:landscape){.mode.event .split{grid-template-columns:minmax(0,.82fr) minmax(0,1fr);gap:16px}}
+/* Play together (ui/together.js) */
+.mode .tgpick{align-content:safe center;justify-items:center}.tgcards{padding-bottom:9vh}.tgcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;width:min(900px,100%)}.tgcard{background:var(--wax);display:grid;gap:12px;justify-items:center;align-content:start;text-align:center;padding:34px 26px;min-height:270px}.tgcard:hover:not([disabled]){background:#fff}.tgcard[disabled]{opacity:.6;cursor:default}
+.tgcard .hx{width:104px;height:90px;display:grid;place-items:center;background:var(--ink);color:var(--honey);clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}.tgcard b{font:400 clamp(24px,calc(2.6*var(--vw)),34px)/1.05 var(--disp)}.tgcard .tx{font-size:18px;font-weight:600;max-width:26ch}.tgcard em{font-style:normal;font-weight:700}
+@media(max-width:560px){.tgcards{grid-template-columns:minmax(0,1fr)}.tgcard{min-height:0;padding:20px}}@media(max-height:520px) and (orientation:landscape){.tgcard{min-height:0;padding:14px;gap:7px}.tgcard .hx{width:70px;height:60px}}

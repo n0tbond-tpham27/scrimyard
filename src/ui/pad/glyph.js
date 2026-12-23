@@ -20,12 +20,13 @@ export function glyph(i, input) {
 /** A stick to push: 'L' or 'R'. */
 export const stick = side => h('span', { class: 'gk stk', role: 'img', 'aria-label': side === 'L' ? 'Left stick' : 'Right stick' }, side);
 /** The buttons of an action, for example [View][A] for a combination; null without one. */
-export function forAction(a, input) { const b = input.gp[a]; if (!b) return null; if (b[0] === 'a') { const right = (+b.slice(1) > 1) !== (prefs.pad.swap && !input.pads.cur?.one); return stick(right ? 'R' : 'L'); } return h('span', { class: 'gks' }, b.split('+').map(x => glyph(+x.slice(1), input))); }
+export function forAction(a, input) { input = input.of?.(a) || input; const b = input.gp[a]; if (!b) return null; if (b[0] === 'a') { const right = (+b.slice(1) > 1) !== (prefs.pad.swap && !input.pads.cur?.one); return stick(right ? 'R' : 'L'); } return h('span', { class: 'gks' }, b.split('+').map(x => glyph(+x.slice(1), input))); }
+/** input.of(a): with two people on one robot, the input of the one who has that button. */
 /** 'Hold {shoot}. It aims for you.' with pictures on a pad and key names on a keyboard. */
-export function say(text, input) { return text.split(/(\{\w+\})/).filter(Boolean).map(t => { const a = /^\{(\w+)\}$/.exec(t)?.[1]; if (!a) return t; return input.device === 'gamepad' ? forAction(a, input) || h('b', {}, 'a button of your choice') : h('b', {}, keyName(prefs.kb[a]?.[0])); }); }
+export function say(text, input) { return text.split(/(\{\w+\})/).filter(Boolean).map(t => { const a = /^\{(\w+)\}$/.exec(t)?.[1]; if (!a) return t; const I = input.of?.(a) || input; return I.device === 'gamepad' ? forAction(a, I) || h('b', {}, 'a button of your choice') : h('b', {}, keyName(I.kb[a]?.[0])); }); }
 /** The control for an action in one word: 'Space' on a keyboard, 'RT' on a pad, 'Shoot' (what the button says) on a touch screen. touch: the page is driven by touch. */
 export const TOUCH = { shoot: 'Shoot', reverse: 'Reverse', flower: 'Flower', nectar: 'Nectar', intake: 'Intake', aim: 'Aim' };
-export const named = (a, input, touch) => input.device === 'gamepad' ? input.gp[a] ? input.name(input.gp[a]) : 'a button of your choice' : touch ? TOUCH[a] || a : keyName(prefs.kb[a]?.[0]);
+export const named = (a, input, touch) => (input = input.of?.(a) || input).device === 'gamepad' ? input.gp[a] ? input.name(input.gp[a]) : 'a button of your choice' : touch ? TOUCH[a] || a : keyName(input.kb[a]?.[0]);
 /** say() that also knows the touch buttons. */
 export const tell = (text, input, touch) => touch && input.device !== 'gamepad' ? text.split(/(\{\w+\})/).filter(Boolean).map(t => { const a = /^\{(\w+)\}$/.exec(t)?.[1]; return a ? h('b', {}, TOUCH[a] || a) : t; }) : say(text, input);
 /** [yes, back] in the menus. A pad without those two buttons uses the first ones it has. */

@@ -34,13 +34,14 @@ export function home(app) {
   const mode = segmented('Mode', [['match', 'Match'], ['practice', 'Practice']], S.mode, v => { S.mode = v; save(); draw(); });
   const draw = () => { mode.set(S.mode); line.textContent = summary(S); play.lastChild.textContent = S.mode === 'match' ? 'Play' : 'Practice'; lesson.classList.toggle('done', prefs.coached); };
   const lesson = h('button', { type: 'button', class: 'lesson', onclick: () => app.lesson() }, icon('wheel', 18), h('b', {}, 'Driving lesson'), h('span', {}, '40 seconds'));
+  const friends = h('button', { type: 'button', class: 'lesson friends', onclick: () => app.openModule({ name: 'Play together', load: () => import('./together.js') }) }, icon('link2', 20), h('b', {}, 'Play together'));
   const setRobot = sp => { name.textContent = sp.name; const c = creditOf(sp), l = c.links[0]; team.replaceChildren(!l ? teamLine(sp) : h('a', { href: l[1], target: '_blank', rel: 'noopener noreferrer', 'aria-label': `${c.who}: ${l[0]} (opens a new tab)` }, c.who, icon('link', 16))); };
   const chev = (d, label) => h('button', { type: 'button', class: 'chev', 'aria-label': label, onclick: () => app.stepRobot(d) }, icon(d < 0 ? 'back' : 'next', 26));
   const root = h('main', { class: 'screen pass home' },
     h('header', { class: 'brand' }, h('span', { class: 'mark', html: symbolSVG({ size: 120, variant: 'yard' }) }), h('h1', { html: wordmarkSVG({ height: 40, ball: '#fff', title: NAME }) }), h('p', {}, TAGLINE), full),
     h('div', { class: 'stagebox' }, h('div', { 'data-stage': '' }), chev(-1, 'Previous robot'), chev(1, 'Next robot')),
     h('div', { class: 'who' }, name, team),
-    h('div', { class: 'deck' }, lesson, mode,
+    h('div', { class: 'deck' }, h('div', { class: 'thin' }, lesson, friends), mode,
       h('button', { type: 'button', class: 'sumline', onclick: () => app.openSetup() }, h('span', { class: 'tx' }, line), h('b', {}, 'Change')), play),
     h('p', { class: 'note2' }, NOTE), tabs(app, 'play'));
   root.setRobot = setRobot; root.refresh = () => { draw(); full.sync(); }; if (s) setRobot(s); draw(); return root;

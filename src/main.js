@@ -103,7 +103,7 @@ const app = {
     else { if (this.el?.matches('.setup,.opaque')) return; this.stage.update(dt, W, H); d = this.stage; }
     // Phones refresh shadows every other frame; a robot's shadow is at most one frame old. At 30 frames a second it would show, so there every frame has its own.
     const sm = this.renderer.shadowMap; sm.autoUpdate = !(this.mobile && s) && this.ql < 4; if (!sm.autoUpdate && this.ql < 4 && ((this.fn = (this.fn || 0) + 1) % 2 === 0 || dt > .025)) sm.needsUpdate = true;
-    this.work += (performance.now() - t0 - this.work) * .05; this.renderer.render(d.scene, d.camera); s?.drawn?.(this.renderer.domElement); /* a replay that is being saved as a video */
+    this.work += (performance.now() - t0 - this.work) * .05; if (d.paint) d.paint(this.renderer); /* split screen (ui/couch/) */ else this.renderer.render(d.scene, d.camera); s?.drawn?.(this.renderer.domElement); /* a replay that is being saved as a video */
   },
   /** Frames a second worth drawing now. A phone in the menus or in a pause has nothing to show that needs more, and stays cool. */
   fpsLimit() {
