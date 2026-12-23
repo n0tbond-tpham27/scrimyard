@@ -1,0 +1,16 @@
+// How well does a bot pick up one ball? One robot alone, one POLLEN on the floor, at a wall or in a corner, random start. Prints how often it gets it at the first try and how long it takes.
+// node --import ./test/loader.mjs test/bots/fetch.mjs [tries] [robot,robot] ['{"near":0.5}'] [--loud]
+import { mk, loadSpecs, DT, rngOf } from '../fuzz-lib.mjs'; import { Pilot } from '../../src/game/pilot.js'; const S = loadSpecs();
+export async function fetch({ id, where, n = 20, K, seed = 1, loud = false, speed = 1 }) {
+  const rng = rngOf(seed * 7919 + where.length * 13), sim = await mk([{ spec: S[id], alliance: 'red', slot: 1, controller: 'bot', bot: { level: 'worlds' } }], { seed: 40 + seed }), r = sim.robots[0], T = [], miss = []; sim.match.drivers[0] = null; const H = sim.match.half;
+  for (let k = 0; k < n; k++) {
+    r.path.clear(); r.syncHeld(); for (const b of [...sim.balls.list]) sim.balls.remove(b); const p = new Pilot(sim, r, { speed, K }); let bx, bz;
+    for (;;) { const s = rng() < .5 ? 1 : -1, q = rng() < .5 ? 1 : -1, w = H - .036; if (where === 'wall') { const u = (rng() - .5) * 2.6; [bx, bz] = rng() < .5 ? [s * w, u] : [u, s * w]; } else if (where === 'corner') { const u = H - .04 - rng() * .2; [bx, bz] = rng() < .5 ? [s * w, q * u] : [q * u, s * w]; } else [bx, bz] = [(rng() - .5) * 2.8, (rng() - .5) * 2.8];
+      if (sim.field.flowers.every(f => Math.hypot(f.pos.x - bx, f.pos.z - bz) > .16) && !p.nav.rails.some(q => bx > q.minX - .05 && bx < q.maxX + .05 && Math.abs(bz) < .56)) break; }
+    let at; do at = { x: (rng() - .5) * 2.4, z: (rng() - .5) * 2.8, yaw: rng() * 6.28 }; while (!p.fits(at, 0) || Math.hypot(at.x - bx, at.z - bz) < .5 || Math.hypot(at.x - bx, at.z - bz) > 1.6); r.reset(at); r.enabled = true; const b = sim.balls.spawn('pollen', { x: bx, y: .036, z: bz }, null, { fresh: true }); let t = 0, res = null; sim.drainEvents(); const L = [];
+    for (let i = 0; i < 8 / DT && !res; i++) { if (i % 4 === 0) { p.begin(4 * DT); res = p.collect(b); Object.assign(r.cmd, p.cmd); if (loud && i % 72 === 0) L.push(`${t.toFixed(1)} me ${r.pos.x.toFixed(2)},${r.pos.z.toFixed(2)},${(r.yaw * 57.3).toFixed(0)} ball ${b.pos.x.toFixed(2)},${b.pos.z.toFixed(2)} cmd ${r.cmd.fwd.toFixed(2)},${r.cmd.strafe.toFixed(2)},${r.cmd.turn.toFixed(2)} jam${+r.telemetry.jam}`); } sim.step(); t += DT; }
+    if (res === 'got') T.push(t - Math.hypot(at.x - bx, at.z - bz) / 1.6); else miss.push([bx.toFixed(2), bz.toFixed(2), res, t.toFixed(1)].join(' ')); if (loud && (res !== 'got' || t > 3.5)) console.log(id, where, k, res, t.toFixed(2), '\n   ' + L.slice(-14).join('\n   '));
+  }
+  sim.dispose(); return { got: T.length / n, extra: T.reduce((a, b) => a + b, 0) / (T.length || 1), miss };
+}
+if (process.argv[1].endsWith('fetch.mjs')) { const a = process.argv.slice(2).filter(x => x !== '--loud'), [n = 24, ids = 'lambdabot,vespa,wxyz-ri3d', K] = a; for (const id of ids.split(',')) console.log(id.padEnd(10), (await Promise.all([])).join(''), ...(await (async () => { const o = []; for (const w of ['floor', 'wall', 'corner']) { const q = await fetch({ id, where: w, n: +n, K: K && JSON.parse(K), loud: process.argv.includes('--loud') }); o.push(`${w}: ${(100 * q.got).toFixed(0)} % in ${q.extra.toFixed(2)} s more than the drive |`); } return o; })())); }

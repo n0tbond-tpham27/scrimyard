@@ -95,7 +95,7 @@ export class AutoRoutine {
   update(dt) {
     const p = this.pilot; p.t += dt; p.begin(dt);
     if (!this.done && this.script.next().done) { this.done = true; p.begin(0); }
-    p.purge();
+    p.purge(); p.clearArm();
     return this.cmd;
   }
 }

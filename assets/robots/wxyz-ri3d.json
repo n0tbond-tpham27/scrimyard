@@ -4,7 +4,7 @@
  "team": 19705,
  "builder": "FTC 19705 WXYZ",
  "category": "team",
- "blurb": "WXYZ's Robot in 3 Days: full-width moulded roller intake and a turret-mounted two-flywheel shooter.",
+ "blurb": "WXYZ's Robot in 3 Days: full-width moulded roller intake and a turret-mounted two-flywheel shooter. Its front flap folds down as a match loader and takes POLLEN out of FLOWERS.",
  "source": {
   "url": "https://wxyz19705.xyz/seasons/2027-en.html",
   "file": "https://wxyz19705.xyz/downloads/2027-ri3d.zip",
@@ -652,8 +652,24 @@
   "wrapDeg": 67
  },
  "flower": {
-  "extract": false,
-  "how": "Not possible with this geometry: the intake roller stands 119 mm above the tile and the cross tube in front of it spans 84-116 mm, so neither fits under the FLOWER pipes that start about 90 mm up, and the roller stays at least 30 mm short of the bottom POLLEN."
+  "extract": true,
+  "how": "Match loader: the front flap swings down in front of the intake (108 deg from folded, 58 deg past the pose drawn in the CAD) and lies there as a ramp that falls 15 deg towards the intake. The robot pushes it over the bottom ring of the FLOWER (9 mm high) into the retrieval opening: the flap gets under the bottom POLLEN, which rolls down the ramp to the running intake, and the next one drops onto the flap. It needs room to swing down, so a robot that stands right in front of a FLOWER has to back up first. POLLEN only. The team shows a flower intake in its Ri3D video (another team calls it a VEX pushback-style mechanism); how it works in detail is worked out here from the CAD.",
+  "tip": [0.306, 0.04, 0],
+  "reach": 0.06,
+  "node": "front_flap",
+  "cycleS": 0.4,
+  "arm": {
+   "pivot": [0.1875, 0.056],
+   "angle": 1.885,
+   "armS": 0.33,
+   "crest": [0.3115, 0.0287],
+   "rest": 11,
+   "half": 0.152,
+   "mu": 0.15,
+   "cen": [0.006, 0.11],
+   "bars": [[0.0136, 0.0828, -0.0069, 0.1345, 0.006, 0.152], [0.003, 0.06, -0.003, 0.13, 0.012, 0.153, 0.164]],
+   "faces": [[[0.0205, 0.079], [-0.0124, 0.1264]], [[-0.0121, 0.1299], [0.0005, 0.1433]], [[0.0043, 0.138], [0.0215, 0.081]]]
+  }
  },
  "nodes": [
   {
@@ -836,12 +852,14 @@
     -1
    ],
    "source": "flower",
-   "ratio": 0.8727,
+   "ratio": 1.885,
    "min": 0,
-   "max": 0.8727
+   "max": 1.885
   }
  ],
  "prov": {
+  "flower.cycleS": "estimate: the next ball drops 70 mm onto the flap (0.12 s), settles and rolls; same pace as VESPA",
+  "flower.arm": "cad: blade 304 mm wide, 62 mm long, 17 mm thick at the outer edge, thin edge towards the intake. The angle is chosen, not given: at 107 deg the underside lies level 12 mm above the tile, at 108 deg the outer edge just clears the 9 mm ring. A POLLEN passes between ramp and cross tube with 1 mm to spare; in the simulation the lower edge of the ramp is 2 mm lower. Speed: estimate, 330 deg/s, Axon Max under load, rods 1:1. friction 0.15 is an estimate; pushed in, a flap this smooth lifts the ball by itself, a rougher one does not",
   "mass": "estimate: CAD volumes x densities + typical part weights + 12 % for wiring and fasteners",
   "com": "estimate: same model",
   "inertia": "estimate: same model",
@@ -871,9 +889,9 @@
   "shooter.turret.rateDps": "estimate: Axon Max no-load speed / 1.5",
   "shooter.maxRPM": "estimate: 5900 rpm / gear",
   "shooter.feedInterval": "estimate: balls in contact arrive every 0.03 s at 2.4 m/s; 0.07 s allows for gaps and wheel recovery (sister robot VESPA publishes 0.2 s per set)",
-  "flower.extract": "cad",
+  "flower.extract": "cad + estimate: pivot, blade and free swing are measured in the CAD. Two Axon Max servos stand one on each side (x 0.057, y 0.110, shafts parallel to the flap axis, 40 mm discs); the rods from them to the flap are missing in the CAD. That the robot has a flower intake: FTC 14343, build thread on Chief Delphi, 'a VEX pushback-style mechanism for flower intaking like the one 19705 WXYZ demonstrated in their Ri3D'. That it is this flap is concluded from the geometry",
   "nodes": "cad",
-  "nodes.front_flap": "cad: bearing pivot at x 0.1875, y 0.056 and free swing of 0-50 deg checked against the other parts (chassis plates stop it at about 52 deg); estimate: that 50 deg is the rest position",
+  "nodes.front_flap": "cad: bearing pivot at x 0.1875, y 0.056; free swing from folded (50 deg up from the drawn pose, chassis plates stop it at about 52 deg) down to the tile, checked against all other parts; estimate: that 50 deg is the rest position. Working pose: see flower.arm",
   "intake.reachesWall": "cad, marginal: with the front flap folded the cross tube (x 0.243) meets the wall first and a wall POLLEN then sits exactly under the roller axis, squeezed about 2 mm; with the flap as drawn the roller stopped 37 mm short",
   "path.zones": "cad: positions, radii, squeeze (71 mm ball against roller-to-chute gap). grip material estimate: moulded rubber wheels by part name. Flywheel zone speed estimate",
   "path.width": "cad",
@@ -887,7 +905,7 @@
   "Both wheels ride on the turret and the launch angle is fixed at 60 deg.",
   "Reach: 19.3 m/s surface speed at full voltage, about 16 m/s ball speed; the middle of the 53.5-65.6 in CELL opening needs 5.9 m/s from 1.5 m and 8.2 m/s from 4 m (drag trajectory, Cd 0.47), so it is reachable with margin.",
   "The two rear linear slides are drawn retracted and are not simulated.",
-  "The front flap is shown folded 50 deg up and back, not as drawn in the CAD (drawn: 476 mm long, over the 18 in start size; folded: 421 mm). It has a bearing pivot and clears the intake; what the team uses it for is undocumented, so it stays folded and is never dropped in play.",
+  "The front flap is shown folded 50 deg up and back, not as drawn in the CAD (drawn: 476 mm long, over the 18 in start size; folded: 421 mm). Held down it is the match loader; the robot is then 500 mm long, inside the 24 in that R105 allows after the start.",
   "slip is the ratio exit speed / wheel surface speed.",
   "Positive source angle = forward drive / ball inward / launching; axis signs already account for it.",
   "One bare motor drives the intake roller and all three feed rollers through 43T:43T belts, so they all start, stop and reverse together.",
@@ -895,5 +913,5 @@
   "Rear linear slides stand behind the chute and never touch the ball path.",
   "The turret axis runs through the ball channel, so turning the turret does not bend the feed."
  ],
- "measured": {"speed":2.19,"accel":3.21,"sprint":1.02,"brake":0.58,"strafe":1.72,"turn":456,"half":0.55,"push":86,"range":[1.4,2.1],"spinup":0.31,"volley":0.9,"shots":4,"load":0.16,"of":"b80958bee5"}
+ "measured": {"speed":2.19,"accel":3.21,"sprint":1.02,"brake":0.58,"strafe":1.72,"turn":456,"half":0.55,"push":86,"range":[1.4,2.1],"spinup":0.31,"volley":1.21,"shots":4,"load":0.16,"of":"c1f3800b83"}
 }

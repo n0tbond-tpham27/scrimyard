@@ -1,10 +1,12 @@
 // AI drivers of any strength, not only Easy, Medium and Hard. `s` runs from 0 (first day with a controller) over 1 (about Easy) and 3 (about Medium) to 4 (Hard).
 // Every habit of a driver changes smoothly with it. What a value of s is worth in rating points was measured: src/ranked/scale.js, docs/RANKED.md.
 const T = { // at s = 0, 1, 2, 3, 4; straight lines in between. Units as in LEVELS (bots.js)
-  speed: [.24, .33, .52, .75, 1], settle: [2.2, 1.4, .55, .2, .05], aimNoise: [3, 2.2, 1, .2, 0], aimTol: [.045, .045, .038, .032, .024], think: [2.6, 1.8, .8, .35, .12],
+  speed: [.24, .33, .52, .75, 1], settle: [2.2, 1.4, .55, .2, .05], aimNoise: [3, 2.2, 1, .2, 0], aimTol: [.045, .045, .038, .032, .024], think: [2.6, 1.8, .8, .35, .2],
   margin: [6, 4.5, 3.4, 2.5, 1.2], pause: [8, 5, 1.6, .35, 0], fumble: [6, 4, 1.1, .25, 0],
   cap: [1.5, 2, 3, 4, 4],                                   // balls per trip; 2.4 means 2 or 3, drawn before each trip
   flowers: [0, 0, .4, 1, 1], plan: [0, 0, .4, 1, 1],        // chance per trip that the driver thinks of FLOWERS, and looks ahead to the next CELL
+  hands: [0, 0, .2, .35, 1],                                // how fluently it takes balls: 0 stops and lines up, 1 rolls through them (feel() in pilot.js)
+  fly: [0, 0, 0, .3, 1],                                    // chance per trip that it launches while driving
 };
 const AUTO = { 'leave': [.85, .75, .2, 0, 0], 'preloads-leave': [.15, .25, .4, 0, 0], 'preloads-park': [0, 0, .25, .5, 0], 'preloads-garden': [0, 0, .15, .5, 0], 'max-tips': [0, 0, 0, 0, 1] };
 /** Good and bad days: before every match a driver's strength moves by a draw with this spread. Without it the same four drivers would play almost the same match every time,

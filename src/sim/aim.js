@@ -62,12 +62,23 @@ function blocked(obs, E, bx, bz, r) {
   for (const b of obs) for (const [s, h] of _rec) { const x = E[0]+bx*s, y = E[1]+h, z = E[2]+bz*s, q = r + 0.03; if (x > b[0]-q && x < b[1]+q && y > b[2]-q && y < b[3]+q && z > b[4]-q && z < b[5]+q) return true; }
   return false;
 }
+/** The launch (relative to the moving robot) that gives the ball the path wanted over ground: k = what solveFrom found, n = rounds. False when there is none. */
+function lead(k, E, ve, n) {
+  const dx = k.cx - E[0], dz = k.cz - E[2], D = Math.hypot(dx, dz), bx = dx/D, bz = dz/D, { lo, hi } = k;
+  for (let i = 0; i < n; i++) {
+    const vw = speedFor(k.kind, k.el, D, k.dh - E[1], k.spinK, k.v); if (!(vw > 0)) return false; k.v = vw; k.tof = out.t;
+    const c = vw*Math.cos(k.el), rx = c*bx - ve[0], ry = vw*Math.sin(k.el) - ve[1], rz = c*bz - ve[2], h = Math.hypot(rx, rz);
+    k.rel = Math.hypot(h, ry); k.relEl = Math.atan2(ry, h); k.yaw = Math.atan2(-rz, rx);
+    if (i < n - 1) k.el += clamp(clamp(k.relEl, lo, hi) - k.relEl, -0.3, 0.3);
+  }
+  return true;
+}
 /** Core. E exit point (world), ve its velocity, sh = Shooter, op = opening(). Returns best solution. */
 export function solveFrom(E, ve, sh, op, kind, hoodNow = null, obs = null) {
   const c = op.center, n = op.normal, r = BALL[kind].r, m = BALL[kind].m, spinK = spinOf(sh.s)/r;
   let cx = c.x ?? c[0], cy = c.y ?? c[1], cz = c.z ?? c[2]; const nx = n.x ?? n[0], ny = n.y ?? n[1], nz = n.z ?? n[2];
   const nh = Math.hypot(nx, nz) || 1, ux = -nx/nh*ny, uy = nh, uz = -nz/nh*ny;          // "up" direction inside the opening plane
-  const res = { ok:false, reason:'', yaw:0, hood:sh.hood, rpm:0, speed:0, tof:0, margin:0, dist:0, yawTol:1*DEG };
+  const res = { ok:false, reason:'', yaw:0, hood:sh.hood, rpm:0, speed:0, tof:0, margin:0, dist:0, yawTol:1*DEG, lo:0.02, hi:0.02 };
   const ap = op._ap || aperture(op, ux, uy, uz, cx, cy, cz); cx += ux*ap.off; cy += uy*ap.off; cz += uz*ap.off; res.yaw = Math.atan2(-(cz-E[2]), cx-E[0]); res.dist = Math.hypot(cx-E[0], cz-E[2]);
   const front = (E[0]-cx)*nx + (E[2]-cz)*nz;                                              // must be on the open side
   if (front < 0.12) { res.reason = 'wrong-side'; return res; }
@@ -95,22 +106,18 @@ export function solveFrom(E, ve, sh, op, kind, hoodNow = null, obs = null) {
     fly(kind, el, v*1.02, spinK*v, D); const b1 = offs(out.y - dhi); fly(kind, el + 0.8*DEG, v, spinK*v, D); const b2 = offs(out.y - dhi);
     const margin = halfH - Math.max(Math.abs(b1), Math.abs(b0)) - 0.6*Math.abs(b2 - (fixed ? b0 : 0)) - 0.5*Math.abs(el0);
     const score = (fixed ? fit(b0, el0) : margin) - 0.012*tof - 0.004*Math.max(0, vi - 5) - (hoodNow !== null ? 0.02*Math.abs(el - hoodNow) : 0) - (vy > 0 ? 0.05 + 0.02*vy : 0);
-    if (!best || score > best.score) best = { score, margin: fixed ? fit(b0, el0) : margin, el, v, tof, b0, el0, dh:dhi };
+    if (!best || score > best.score) best = { score, margin: fixed ? fit(b0, el0) : margin, el, v, tof, b0, el0, dh:dhi, per:Math.abs(b1 - b0)/0.02 };
   }
   if (!best) { res.reason = res.reason || (D < 0.9 ? 'too-close' : 'too-far'); return res; }
   // A backspinning ball that hits the back skin high up runs back out of the CELL; a low one stays in. As a team tuning on scored shots would, aim lower
   // (up to LOW at the full backspin of a one-wheel hood), but only by the margin this shot can spare, so the scoring range is unchanged. best.margin stays that of the middle.
-  const low = Math.min(LOW*clamp(spinK*r/0.8, 0, 1), best.margin - KEEP); if (!fixed && low > 0.002) { fly(kind, best.el, best.v, spinK*best.v, D); const per = offs(1);
+  const low = Math.min(LOW*clamp(spinK*r/0.8, 0, 1), best.margin - KEEP), room = halfH - 0.5*Math.abs(best.el0); if (!fixed) { res.lo = Math.max(0, room - Math.max(0, low))/best.per; res.hi = (room + Math.max(0, low))/best.per; } // how much too slow or too fast (share of the speed) still goes in
+  if (!fixed && low > 0.002) { fly(kind, best.el, best.v, spinK*best.v, D); const per = offs(1);
     if (Math.abs(per) > 0.05) { const h = best.dh - low/per, v2 = speedFor(kind, best.el, D, h, spinK, best.v); if (v2 > 0.5 && v2 < vMax) { best.v = v2; best.dh = h; best.tof = out.t; } } }
   // refine with robot motion: world velocity needed = hood/speed vector + exit-point velocity
-  let { el, v, tof } = best, evw = el, yaw = res.yaw, rel = v, relEl = el;
+  let { el, v, tof } = best, yaw = res.yaw, rel = v, relEl = el; const k = res.track = fixed ? null : { kind, spinK, lo, hi, el, v, tof, dh:best.dh + E[1], y:E[1], cx, cz, rel:v, relEl:el, yaw };
   const moving = Math.hypot(ve[0], ve[1], ve[2]) > 0.03;
-  if (moving && !fixed) for (let i = 0; i < 4; i++) {
-    const vw = speedFor(kind, evw, D, best.dh, spinK, v); if (!(vw > 0)) { res.reason = 'moving'; return res; } v = vw; tof = out.t;
-    const rx = vw*Math.cos(evw)*bx - ve[0], ry = vw*Math.sin(evw) - ve[1], rz = vw*Math.cos(evw)*bz - ve[2], h = Math.hypot(rx, rz);
-    rel = Math.hypot(h, ry); relEl = Math.atan2(ry, h); yaw = Math.atan2(-rz, rx);
-    if (i < 3) evw += clamp(clamp(relEl, lo, hi) - relEl, -0.3, 0.3);
-  }
+  if (moving && !fixed) { if (!lead(k, E, ve, 4)) { res.reason = 'moving'; return res; } ({ v, tof, rel, relEl, yaw } = k); }
   else if (moving) { // fixed speed: lead by time of flight
     const tx = dx - ve[0]*tof, tz = dz - ve[2]*tof; yaw = Math.atan2(-tz, tx);
     fly(kind, el, v, spinK*v, Math.hypot(tx, tz)); if (out.ok) { best.b0 = offs(out.y + ve[1]*tof - dh); best.margin = fit(best.b0, best.el0); }
@@ -137,6 +144,13 @@ export function solveShot(sim, robot, opts = {}) {
   s.yaw += pe[2];
   s.path = opts.path ? predictPath(sim, robot, s) : [];
   return s;
+}
+
+/** Between two full solutions: the same shot for where the robot is and how fast it moves right now. A tenth of the work, so it runs in every loop of the robot's code while it drives. */
+export function followShot(robot, s) {
+  const k = s.track; if (!k || !s.ok) return false; const sh = robot.launcher, E = robot.toWorld(sh.exitLocal(), robot._E || (robot._E = [0,0,0])), ve = robot.velAt(E, robot._ve2 || (robot._ve2 = [0,0,0])), pe = robot.poseErr || [0,0,0]; if (Math.hypot(ve[0], ve[2]) < 0.04) return false;
+  E[0] += pe[0]; E[2] += pe[1]; E[1] = k.y; if (!lead(k, E, [ve[0], 0, ve[2]], 2) || Math.abs(k.relEl - clamp(k.relEl, k.lo, k.hi)) > 1.2*DEG) return false;
+  s.yaw = k.yaw + pe[2]; s.hood = clamp(k.relEl, k.lo, k.hi); s.speed = k.rel; s.tof = k.tof; s.rpm = Math.min(sh.maxRPM, sh.rpmFor(k.rel, BALL[k.kind].m)); return true;
 }
 
 /** Trajectory points [{x,y,z}] of the shot the robot would take right now (or of a given solution). */

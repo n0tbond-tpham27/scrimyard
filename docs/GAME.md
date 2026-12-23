@@ -50,11 +50,39 @@ Contact is judged between the real parts of the robots (one box per collider and
 There are no protected zones in this game: 10.5.3 says so for the GARDENS, and no rule protects the LOADING ZONES. Not judged: G405 (intent), G411 (hoarding), G412-G416, human conduct. Cards do not change the score; `result.disqualified` lists robots with a red card (their team gets 0 points and 0 RP, the partner is unaffected; the results say so). The speed and time limits above are estimates of what a referee would notice. Absent robots leave their 4 POLLEN in the LOADING ZONE (10.3.1), so the FIELD always has 40.
 
 ## AI drivers
-Decision loop: collect (travel time over TIP weight nearby) -> launch when full, when the load on board finishes the TIP, or when time is short -> park with a level-dependent margin. They plan for the CELL that will be up next (a TIP in progress, or one the partner is about to finish), hold fire when the CELL is already loaded, empty FLOWERS if the spec says `flower.extract` (pose from `flower.tip`/`pos`/`side`; the Robits side wheel only on the mecanum version, because a tank drive hits the ring first), release contact before a PIN counts, and keep off the opponents' NECTAR and (in AUTO) half.
-Levels change top speed, aim settling, reaction time and planning, not physics. Shooting places are found by asking the same solver as auto-aim about a grid of poses, per robot spec (computed once, about 0.1 s); on the way there a bot stops early when the solver says the shot already works.
-NECTAR into FLOWERS (last 60 s) only for robots whose spec has `flower.score` (placing arm): they fetch an own NECTAR and put one on every FLOWER they do not own yet. Robots without it never try.
-Rookies also bump the aim trims (a new random error per volley), carry 3, hesitate and do not use FLOWERS.
+Decision loop (`bots.js`): collect -> launch when full, when the load on board finishes the TIP, or when time is short -> park with a level-dependent margin. They plan for the CELL that will be up next (a TIP in progress, or one the partner is about to finish), hold fire when the CELL is already loaded, empty FLOWERS if the spec says `flower.extract` (pose from `flower.tip`/`pos`/`side`; the Robits side wheel only on the mecanum version, because a tank drive hits the ring first), release contact before a PIN counts, and keep off the opponents' NECTAR and (in AUTO) half.
+`LEVELS` changes top speed, aim settling, reaction time, planning and how fluently a driver works, not physics. Shooting places are found by asking the same solver as auto-aim about a grid of poses, per robot spec (computed once, about 0.1 s); on the way there a bot stops early when the solver says the shot already works.
+
+**`FEEL` (pilot.js)** holds what a good driver does by feel, `PLAIN` the same for somebody who stops and lines up, `feel(u)` everything in between (habit `hands`):
+- rolls through a ball instead of stopping in front of it (`exit`, `line`, `near`), and goes along with a ball that rolls (`ride`);
+- leaves balls that another robot reaches first (`race`), and gives one up after 1.8 s without getting closer (`stop`);
+- fetches another ball while the HIVE tips (`fill`);
+- launches while driving (`fly`, Hard only): a robot with a turret aims all the time and fires when the shot is good from right there. It never slows down for it.
+
+**With a person as partner** (`people`, `wants`, `giveWay`): balls close to the person's robot or ahead of it are the person's, unless the bot is much closer. The bot gives up its own target when the person gets there first, does not shoot from the place where the person stands with a load, plans its way around where the person will be, and steps aside when the person drives at it.
+
+**Defenders** play like everybody else and stand in the way only when it pays: an opponent with 3 or 4 balls, less than a second away, for at most 4 s, and only with one ball or none on board (`GUARD`).
+
+NECTAR into FLOWERS (last 60 s) only for robots whose spec has `flower.score` (placing arm): they fetch an own NECTAR and put one on every FLOWER they do not own yet. Robots without it never try. A robot that takes only POLLEN pushes NECTAR aside with the intake running, which is allowed (G407 box, D). VESPA lets go of NECTAR it has picked up when it is not after a ball.
+Easy also bumps the aim trims (a new random error per volley), carries 2, hesitates and does not use FLOWERS.
+
+Points per ALLIANCE and match, both sides alike, 60 matches nobody had looked at while the habits were chosen (numbers 1000 to 1059, Chrome, three public robots, 23 December 2026):
+
+| level | points before | now | difference (95 %) | balls picked up per robot | launches that go in | s stuck | s still | robots parked | fouls in 60 matches |
+|---|---|---|---|---|---|---|---|---|---|
+| Easy | 54 | 55 | +1 ± 2 | 12 -> 13 | 48 -> 47 % | 6.7 -> 5.4 | 35 -> 38 | 76 -> 90 % | 9 -> 3 |
+| Medium | 179 | 200 | +21 ± 4 | 32 -> 37 | 93 -> 95 % | 9.6 -> 7.2 | 10 -> 11 | 80 -> 99 % | 0 -> 0 |
+| Hard | 208 | 266 | +58 ± 6 | 39 -> 51 | 93 -> 95 % | 7.5 -> 4.7 | 6.0 -> 4.2 | 73 -> 94 % | 2 -> 2 |
+
+"Stuck" = the driver pushes and the robot does not move, which includes the start of every drive and pressing against a FLOWER. "Still" = neither driving nor firing, seconds per robot in TELEOP. Hard launches 3 of its 50 balls faster than 0.4 m/s, and 95 % of those go in (before: 1 in 20 matches, 1 in 4 of them in). The CPU time is the same: 0.94 ms a step for a whole match with four drivers on the test machine, of which the drivers 0.12 ms (before 0.15).
+
+A partner that is a person: in 9 matches a Medium bot was labelled a person, so that its Hard partner behaved accordingly. The two were within half a metre of each other for 1.6 s a match instead of 4.6 s, the "person" got 2 balls more, and the points of the ALLIANCE stayed the same (60 duels: +4 ± 6).
+
+What had cost Hard the most, found by following every robot through about 20 matches step by step, and by counting in some hundreds: at least a third of the collecting time went into balls that it never got. It stood in front of balls at the wall, 6 cm off to the side, because "there" and "lined up" did not fit together; it followed rolling balls at a distance; it stopped the intake for any NECTAR nearby and then pushed the POLLEN across the FIELD; VESPA did so for as long as it had NECTAR on board; it planned poses inside the FLOWER ring; it looked for the place where a rolling ball would be behind the wall. And at the end nearly one robot in four was not parked: some reached the LOADING ZONE and backed out of it again in the last second.
+
+**Try something out:** `test/bots/study.mjs worlds 0 10` plays matches and prints where the time went, `fetch.mjs` measures one ball at a time, `cost.mjs` CPU time, `farm.mjs` prints code that plays hundreds of matches in a browser. Habits can be changed per robot: `bot: {level, own: {K: {fly: 0}}}`. Compare with duels (`duelJob`: the same robots on both sides, new against old). Two versions playing themselves are no good test: they fetch the same balls from each other. 60 duels tell differences of about 7 points, no less.
 
 ## Test
+`node --import ./test/loader.mjs --test test/bots.test.mjs`: how the AI drivers behave, one test per fixed fault.
 `node --import ./test/loader.mjs test/game-skills.mjs [id ...]`: every robot of index.json alone: launch, empty a FLOWER, pick up from the floor.
 `node --import ./test/loader.mjs --test test/game.test.mjs` (rules on stubs). `node --import ./test/loader.mjs test/game-run.mjs --red=worlds,worlds --blue=rookie,regional --specs=vespa,wxyz-ri3d,lambdabot,ph --seed=3 --trace=2` plays a real match and prints a timeline.

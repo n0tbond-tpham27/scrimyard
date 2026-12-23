@@ -495,17 +495,27 @@
  },
  "flower": {
   "extract": true,
-  "tip": [
-   0.305,
-   0.04,
-   0
-  ],
+  "how": "Match loader: the servo flap that also holds back the NECTAR swings down in front of the bumper until its sides are 5 mm above the tile (102 deg from folded) and lies there as a ramp that falls 22 deg towards the intake. The robot pushes it over the bottom ring of the FLOWER (9 mm high) into the retrieval opening: the flap gets under the bottom POLLEN, which rolls down the ramp to the running intake, and the next one drops onto the flap. It needs room to swing down, so a robot that stands right in front of a FLOWER has to back up first. POLLEN only. With NECTAR on board the flap only opens to 79 deg and the NECTAR rolls out over it; then it goes all the way down. The team does not write about this use; an FTC team that built its own robot from this CAD uses the arm as a match loader.",
+  "tip": [0.307, 0.04, 0],
   "reach": 0.06,
-  "how": "Match loader: the servo flap that also holds back the NECTAR swings forward over the bumper (79 deg). With the bumper close to the FLOWER its hooked edge goes through the retrieval opening and over the bottom POLLEN, pulls it across the 9 mm ring and the running intake takes it, about one ball per second. The way through is free in the CAD, but tight: about 4 deg of flap angle and some friction between flap and ball. The team does not write about this use; an FTC team that built its own robot from this CAD uses the arm as a match loader. NECTAR on board rolls out as soon as the flap goes down. POLLEN only.",
   "node": "nectar_gate",
-  "cycleS": 0.4
+  "cycleS": 0.4,
+  "arm": {
+   "pivot": [0.178, 0.0846],
+   "angle": 1.78,
+   "armS": 0.31,
+   "crest": [0.3146, 0.0382],
+   "nectar": 0.775,
+   "rest": 13,
+   "half": 0.158,
+   "mu": 0.15,
+   "cen": [0.034, 0.135],
+   "bars": [[0.045, 0.1025, 0.019, 0.143, 0.006, 0.152], [0.019, 0.1445, 0.0315, 0.155, 0.005, 0.152], [0.012, 0.06, 0.03, 0.146, 0.016, 0.157, 0.166]],
+   "faces": [[[0.0475, 0.0998], [0.017, 0.142]], [[0.017, 0.1433], [0.0308, 0.1565]]]
+  }
  },
  "prov": {
+  "flower.arm": "cad: plate and lip of the flap, free swing down to the tile. The angle is chosen, not given: at 102 deg the sides are 5 mm above the tile, the lip clears the 9 mm ring and a POLLEN on the ramp fits under the middle ring and the bumper tube. At 79 deg, used here before, only 57 mm stay free under the plate, less than a POLLEN needs. nectar: 79 deg, estimate. Speed: estimate, 330 deg/s. friction 0.15 is an estimate; pushed in, a flap this smooth lifts the ball by itself, a rougher one does not",
   "intake.mouth": "cad: 304 mm roller axle at 93 mm height, outermost vane 140.5 mm from centre; box depth widened to the hand-over to feed roller 1",
   "intake.reachesWall": "cad: with the bumper tubes on the wall a wall POLLEN is centred within 1 mm of the roller axis; in a corner it is still under the last vane",
   "intake.floating": "cad: the side plates carrying the roller are only held on the idler shaft, so the roller can lift; no stop seen",
@@ -528,10 +538,10 @@
   "shooter.wrapDeg": "cad: per wheel, 17 mm of travel",
   "shooter.spin": "estimate: light backspin from rubbing up the deflector",
   "shooter.feedInterval": "published launch speed 0.2 s/set, read as 4 POLLEN",
-  "flower.extract": "estimate: possible in CAD (a free pose exists against the field geometry; a force sketch needs flap friction above about 0.14) and used as a match loader by an FTC team whose robot comes from this CAD; not documented by the team itself",
-  "flower.cycleS": "estimate: hook over the ball, pull it across the ring, next one drops",
+  "flower.extract": "estimate: a robot built from this CAD uses the arm as a match loader; not documented by the team itself",
+  "flower.cycleS": "estimate: the next ball drops onto the flap, settles and rolls",
   "path.nectar.out": "cad: over the bumper tube and the lowered flap, 91 mm ball; rolling speed estimate",
-  "nodes.nectar_gate.max": "cad: 78 to 81 deg is the free pose at a FLOWER"
+  "nodes.nectar_gate.max": "see flower.arm; 79 deg with NECTAR on board"
  },
  "notes": [
   "Ball path has two bare motors: the intake motor turns intake roller, sorter wheel and feed rollers 1-2; the path motor turns the lift and pre-shooter rollers.",

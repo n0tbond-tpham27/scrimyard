@@ -3,12 +3,13 @@
 export const PHASES = ['pre', 'auto', 'transition', 'teleop', 'settle', 'post', 'practice'], KINDS = ['pollen', 'nectarRed', 'nectarBlue'], STATES = ['free', 'held', 'staged', 'out'];
 export const REASONS = ['', 'ok', 'wrong-side', 'angle', 'too-far', 'too-close', 'blocked', 'moving', 'margin', 'low', 'high', 'tipping', 'no-hive'], SIDES = ['red', 'blue'];
 const BALL = 13, HEAD = 8, HIVE = 5, none = v => v == null ? -1 : v, one = v => v < 0 ? null : v;
+const STOPS = ['', 'flower', 'wall', 'robot'];
 const bits = (...l) => { let n = 0; for (let i = 0; i < l.length; i++) if (l[i]) n += 2 ** i; return n; };
 /** Names of the moving parts of a robot, in a fixed order. */
 export const partsOf = spec => [...new Set((spec.nodes || []).map(n => n.node))];
 const wheelsOf = spec => spec.drive.wheels.length;
 /** How many numbers one moment takes. */
-export const sizeOf = (sim, parts) => HEAD + 2 * HIVE + sim.robots.reduce((n, r, i) => n + 62 + wheelsOf(r.spec) * 5 + parts[i].length + 2 * r.held.length, 0) + 1 + sim.balls.list.length * BALL;
+export const sizeOf = (sim, parts) => HEAD + 2 * HIVE + sim.robots.reduce((n, r, i) => n + 64 + wheelsOf(r.spec) * 5 + parts[i].length + 2 * r.held.length, 0) + 1 + sim.balls.list.length * BALL;
 
 export function write(sim, F, o, parts) {
   const m = sim.match, H = sim.field.hives; F[o++] = sim.steps; F[o++] = sim.time; F[o++] = PHASES.indexOf(m.phase); F[o++] = m.clock; F[o++] = m.elapsed; o += 3;
@@ -21,7 +22,7 @@ export function write(sim, F, o, parts) {
     F[o++] = bits(r.enabled, c.shoot, c.spin, c.autoAim, c.flower, c.pilot, T.ready, T.jam, T.over, T.brownout, A.locked, A.inRange, S, S?.ok, r.ready);
     F[o++] = T.battery; F[o++] = T.current; F[o++] = T.speed; F[o++] = T.flywheelRPM; F[o++] = T.targetRPM; F[o++] = T.hoodDeg; F[o++] = T.turretDeg; F[o++] = A.yawError;
     F[o++] = S ? Math.max(0, REASONS.indexOf(S.reason)) : 0; F[o++] = S ? S.yaw : 0; F[o++] = S ? S.hood : 0; F[o++] = S ? S.rpm : 0; F[o++] = S ? S.dist : 0; F[o++] = S ? S.margin : 0;
-    F[o++] = r.trimAz; F[o++] = r.trimEl; F[o++] = r.chassisErr; F[o++] = r.path.inMouth;
+    F[o++] = r.trimAz; F[o++] = r.trimEl; F[o++] = r.chassisErr; F[o++] = r.path.inMouth; F[o++] = r.flowerArm || 0; F[o++] = STOPS.indexOf(r.loaderStop || '');
     F[o++] = s.turret; F[o++] = s.hood; F[o++] = s.shaft ? s.shaft.w : 0; F[o++] = s2 ? s2.turret : 0; F[o++] = s2 ? s2.hood : 0; F[o++] = s2?.shaft ? s2.shaft.w : 0;
     for (const x of T.wheels) { F[o++] = x.angle; F[o++] = x.omega; F[o++] = x.slip; F[o++] = x.load; F[o++] = x.steer; } for (const k of parts[i]) F[o++] = T.mech[k] ?? 0;
     const L = r.path.lane, held = r.held; F[o++] = held.length; for (const b of held) { F[o++] = b.id; F[o++] = r.carry?.it.ball === b ? 2 : L && L.items.some(x => x.ball === b) ? 1 : 0; }
@@ -43,7 +44,7 @@ export function read(sim, F, o, parts) {
     const f = F[o++]; r.enabled = !!(f & 1); c.shoot = !!(f & 2); c.spin = !!(f & 4); c.autoAim = !!(f & 8); c.flower = !!(f & 16); c.pilot = !!(f & 32); T.ready = !!(f & 64); T.jam = !!(f & 128); T.over = !!(f & 256); T.brownout = !!(f & 512); A.locked = !!(f & 1024); A.inRange = !!(f & 2048); r.ready = !!(f & 16384);
     T.battery = F[o++]; T.current = F[o++]; T.speed = F[o++]; T.flywheelRPM = F[o++]; T.targetRPM = F[o++]; T.hoodDeg = F[o++]; T.turretDeg = F[o++]; A.yawError = F[o++];
     if (f & 4096) { const S = r._sol ||= { path: [] }; S.ok = !!(f & 8192); S.reason = REASONS[F[o++]]; S.yaw = F[o++]; S.hood = F[o++]; S.rpm = F[o++]; S.dist = F[o++]; S.margin = F[o++]; A.solution = r.solution = S; } else { A.solution = r.solution = null; o += 6; }
-    r.trimAz = F[o++]; r.trimEl = F[o++]; r.chassisErr = F[o++]; r.path.inMouth = F[o++];
+    r.trimAz = F[o++]; r.trimEl = F[o++]; r.chassisErr = F[o++]; r.path.inMouth = F[o++]; r.flowerArm = F[o++]; r.loaderStop = STOPS[F[o++]] || '';
     s.turret = F[o++]; s.hood = F[o++]; if (s.shaft) s.shaft.w = F[o]; o++; if (s2) { s2.turret = F[o]; s2.hood = F[o + 1]; if (s2.shaft) s2.shaft.w = F[o + 2]; } o += 3;
     for (const x of T.wheels) { x.angle = F[o++]; x.omega = F[o++]; x.slip = F[o++]; x.load = F[o++]; x.steer = F[o++]; } for (const k of parts[i]) T.mech[k] = F[o++];
     r._at = o; o += 1 + 2 * F[o]; // the balls on board: below, when all balls are there

@@ -1,0 +1,7 @@
+// What do the AI drivers cost? CPU time per simulated step of a match with four of them, whole and for the drivers alone (their share of each step).
+// node --import ./test/loader.mjs test/bots/cost.mjs [level] [seconds of match]
+import { env } from './study.mjs'; import { levelJob } from './core.js'; import { createSim } from '../../src/sim/engine.js'; import { startPoseFor } from '../../src/sim/field.js';
+const [lv = 'worlds', T = 90] = process.argv.slice(2), cpu = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; }; let sum = 0, bot = 0, n = 0, worst = 0;
+for (const k of [0, 1]) { const j = levelJob(k, lv), sim = await createSim({ RAPIER: env.RAPIER, fieldData: env.fieldData, mode: 'match', seed: j.seed, robots: j.r.map(([id, level], i) => { const a = i < 2 ? 'red' : 'blue', slot = 1 + i % 2; return { spec: env.spec(id), alliance: a, slot, controller: 'bot', bot: { level }, start: startPoseFor(env.fieldData, a, slot, env.spec(id)) }; }) }), m = sim.match, up = m.updateBots.bind(m);
+  m.updateBots = dt => { const t = cpu(); up(dt); const d = cpu() - t; bot += d; worst = Math.max(worst, d < 40 ? d : 0); }; m.start(); while (sim.time < 38) sim.step(); sum -= cpu(); bot = k ? bot : 0; const s0 = sim.steps; while (sim.time < 38 + +T) sim.step(); sum += cpu(); n += sim.steps - s0; sim.dispose(); }
+console.log(`${lv}: ${(sum / n).toFixed(3)} ms CPU per step (240 a second), of which the four drivers about ${(bot / n).toFixed(3)} ms; longest single think ${worst.toFixed(1)} ms`);

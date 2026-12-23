@@ -1,56 +1,65 @@
 // AI drivers. A small decision layer on top of Pilot: collect, launch into the CELL that is (or is about to be) up, empty FLOWERS,
 // play legal defence, park. Everything goes through robot.cmd, so a bot has exactly the robot a human would have.
-import { Pilot, canExtract } from './pilot.js';
-import { clamp, dist2, yawTo, sideOf, isNectar, nectarAlliance, footprint, polyGap, other } from './geom.js';
+import { Pilot, canExtract, feel } from './pilot.js';
+import { clamp, dist2, yawTo, sideOf, isNectar, nectarAlliance, footprint, polyGap } from './geom.js';
 import { habits, nearest, form, FORM } from './strength.js';
 
 export const LEVELS = {
   // speed: share of top speed used; settle: s of steady aim before firing; think: s between decisions; margin: s kept for parking
+  // hands: how fluently it takes balls (feel() in pilot.js), fly: launches while driving
   // pause: hesitation after a change of plan, fumble: after each ball; flowers: knows how to empty FLOWERS; plan: looks ahead to the next CELL
-  rookie:   { speed: 0.33, settle: 1.40, aimNoise: 2.2, aimTol: 0.045, think: 1.80, margin: 4.5, pause: 5.0, fumble: 4.0, cap: 2, autos: ['leave', 'leave', 'leave', 'preloads-leave'], plan: false, flowers: false }, // tuned to 20-60 alliance points, also with the best robots
-  regional: { speed: 0.75, settle: 0.20, aimNoise: 0.2, aimTol: 0.032, think: 0.35, margin: 2.5, pause: 0.35, fumble: 0.25, cap: 4, autos: ['preloads-park', 'preloads-garden'], plan: true, flowers: true },
-  worlds:   { speed: 1.00, settle: 0.05, aimNoise: 0, aimTol: 0.024, think: 0.12, margin: 1.2, pause: 0, fumble: 0, cap: 4, autos: ['max-tips'], plan: true, flowers: true },
+  rookie:   { speed: 0.33, settle: 1.40, aimNoise: 2.2, aimTol: 0.045, think: 1.80, margin: 4.5, pause: 5.0, fumble: 4.0, cap: 2, autos: ['leave', 'leave', 'leave', 'preloads-leave'], plan: false, flowers: false, hands: 0, fly: 0 }, // tuned to 20-60 alliance points, also with the best robots
+  regional: { speed: 0.75, settle: 0.20, aimNoise: 0.2, aimTol: 0.032, think: 0.35, margin: 2.5, pause: 0.35, fumble: 0.25, cap: 4, autos: ['preloads-park', 'preloads-garden'], plan: true, flowers: true, hands: 0.35, fly: 0 },
+  worlds:   { speed: 1.00, settle: 0.05, aimNoise: 0, aimTol: 0.024, think: 0.20, margin: 1.2, pause: 0, fumble: 0, cap: 4, autos: ['max-tips'], plan: true, flowers: true, hands: 1, fly: 1 },
 };
+/** A defender: how close (s) an opponent has to be, for how long it is guarded at most, what this robot may have on board itself, and the break in between */
+const GUARD = { near: 1, long: 4, held: 1, rest: 4 };
 export const STYLES = ['offense', 'defense'];
 
 export class BotDriver {
   /** strength (0 to 4, strength.js) instead of a level: a driver in between the three. */
-  constructor(sim, robot, { level = 'regional', style = 'offense', strength = null, spread = FORM, but } = {}, match) {
+  constructor(sim, robot, { level = 'regional', style = 'offense', strength = null, spread = FORM, but, own } = {}, match) {
     const fine = Number.isFinite(strength); if (fine) level = nearest(strength);
     this.sim = sim; this.robot = robot; this.match = match; this.level = LEVELS[level] ? level : 'regional'; this.style = style;
-    this.L = this.base = fine ? habits(strength + spread * form(sim.rng), but) : LEVELS[this.level];
+    this.L = this.base = fine ? habits(strength + spread * form(sim.rng), but) : LEVELS[this.level]; if (own) this.L = this.base = { ...this.base, ...own };
     robot.bot = { ...(robot.bot || {}), level: this.level, style, goal: 'Ready' };
     this.reset();
   }
   reset() {
-    const { speed, settle, aimTol, aimNoise, cap } = this.L;
-    this.p = new Pilot(this.sim, this.robot, { speed, settle, aimTol, aimNoise }); this.p.capMax = Math.min(this.p.capMax, cap); this.robot.pilot = this.p;
-    this.mode = 'collect'; this.t = 0; this.next = 0; this.pause = 0; this.up = null; this.upWant = 0; this.upT = -9; this.stable = 0; this.touch = 0; this.backOff = 0; this.leave = null;
+    const { speed, settle, aimTol, aimNoise, cap } = this.L, K = this.feel();
+    this.p = new Pilot(this.sim, this.robot, { speed, settle, aimTol, aimNoise, K }); this.p.capMax = Math.min(this.p.capMax, cap); this.robot.pilot = this.p;
+    this.mode = 'collect'; this.t = 0; this.next = 0; this.pause = 0; this.up = null; this.upWant = 0; this.upT = -9; this.stable = 0; this.touch = 0; this.backOff = 0; this.leave = null; this.mark = null; this.restT = 0; this.aside = 0;
     this.trip();
   }
+  feel() { const { hands = 1, fly = 1, K } = this.L; return feel(hands, { fly: fly === true || fly > 0 && (fly >= 1 || this.sim.rng() < fly) ? 1 : 0, ...K }); }
   /** Before each trip a driver of a strength in between draws how it will play this one. */
   trip() {
     const B = this.base; if (!B.trips) return; const rng = this.sim.rng, n = Math.floor(B.cap + rng());
-    this.p.capMax = Math.min(4, this.robot.spec.path?.capacity ?? 4, Math.max(1, n)); this.L = { ...B, flowers: rng() < B.flowers, plan: rng() < B.plan };
+    this.p.capMax = Math.min(4, this.robot.spec.path?.capacity ?? 4, Math.max(1, n)); this.L = { ...B, flowers: rng() < B.flowers, plan: rng() < B.plan }; this.p.K = this.feel();
   }
   /** AUTO is code, not driving: a little slower than top speed, but as good as the team. */
-  get autoOpts() { return { speed: Math.max(0.45, 0.85 * this.L.speed), settle: Math.max(0.1, 0.5 * this.L.settle) }; }
+  get autoOpts() { return { speed: Math.max(0.45, 0.85 * this.L.speed), settle: Math.max(0.1, 0.5 * this.L.settle), K: feel(Math.max(0.5, this.L.hands ?? 1), { fly: this.L.fly >= 1 ? 1 : 0 }) }; }
   autoChoice() { const a = this.L.autos; return a[Math.floor(this.sim.rng() * a.length)]; }
   get goal() { return this.robot.bot.goal; }
   set goal(g) { this.robot.bot.goal = g; }
+  /** Partners that a person drives: nobody can ask them what they are up to. Their robot may still carry the pilot of its AUTO routine, which says nothing about TELEOP */
+  get people() { return this.mates.filter(r => r.controller !== 'bot'); }
+  get crew() { return this.mates.filter(r => r.controller === 'bot'); }
   get mates() { return this.sim.robots.filter(r => r !== this.robot && r.alliance === this.robot.alliance); }
 
   update(dt) {
     const p = this.p; if (this.robot.pilot !== p) this.robot.pilot = p;
     this.t += dt; p.begin(dt);
-    this.run(dt); p.purge();
+    this.run(dt); p.purge(); p.clearArm();
     Object.assign(this.robot.cmd, p.cmd);
   }
   run(dt) {
-    if (this.pause > 0) { this.pause -= dt; return; }
+    if (this.pause > 0) { this.pause -= dt; if (this.leave || this.match.rules.pins.some(x => x.pinner === this.robot && x.count > 0.8)) this.keepLegal(dt); return; }      // a slow driver thinks for a while, but not while an opponent is stuck behind the robot
     if (this.keepLegal(dt)) return;
+    if (this.people.length && this.L.polite !== false && this.giveWay(dt)) return;
     if ((this.next -= dt) <= 0) { this.next = this.L.think; const m = this.decide(); if (m !== this.mode) { if (this.mode === 'shoot') this.trip(); this.mode = m; this.pause = this.L.pause * this.sim.rng(); this.p.target = null; } }
-    this[this.mode]();
+    this[this.mode](); const p = this.p, K = p.K, c = p.cmd;
+    if (!c.shoot && p.held && this.mode !== 'shoot') { if (K.fly && (this.mode === 'collect' || this.mode === 'flower') && p.held >= K.flyMin) p.snap(); if (p.held >= K.warm) c.spin = true; }
   }
 
   // ---- decisions -----------------------------------------------------------------------------------------------------
@@ -61,11 +70,9 @@ export class BotDriver {
     const shotNeed = spot ? p.travelTime(spot.x, spot.z) + 0.8 + 0.45 * held : 0;
     if (left < parkNeed + 0.2) return 'park';
     if (held && left < shotNeed + parkNeed + 2.5) return left > shotNeed + parkNeed - 0.8 ? 'shoot' : 'park';
-    if (this.style === 'defense' && left > 30) {                                 // still launch what it picked up, when the opponents are not about to
-      if (held && !p.stalled && (this.mode === 'shoot' || (held >= Math.min(3, p.cap) && (!this.oppBusy() || this.t - (this.shotAt || 0) > 15)))) { this.shotAt = this.t; return 'shoot'; }
-      return 'defense';
-    }
+    if (this.style === 'defense' && left > 12 && this.worthIt(held)) return 'defense';     // in between it plays like everybody else: a defender that only follows somebody is worth less than one that scores
     if (this.placeJob()) return 'place';
+    if (p.K.fill && held && held < p.cap && this.sim.field.hives[this.robot.alliance].state === 'tipping') { const b = p.pick(this.partnerTargets()); if (b && p.travelTime(b.pos.x, b.pos.z) < p.K.fill) { this.want = b; return 'collect'; } }
     if (this.mode === 'shoot' && held && !(p.stalled && held < p.cap)) return 'shoot';
     if (held >= p.cap) return 'shoot';
     const mine = b => nectarAlliance(b) === this.robot.alliance;
@@ -86,21 +93,54 @@ export class BotDriver {
   upSide() {
     const h = this.sim.field.hives[this.robot.alliance];
     let up = h.state === 'tipping' ? -h.stableSide : h.upSide;
-    const mate = this.mates.find(m => m.pilot?.firing && this.sim.time - m.pilot.lastShot < 1.5);
+    const mate = this.crew.find(m => m.pilot?.firing && this.sim.time - m.pilot.lastShot < 1.5);
     if (this.L.plan && h.state !== 'tipping' && mate && this.p.cellLoad() + mate.pilot.ammo >= 1.05) up = -up;       // the partner is emptying into it right now
+    else if (this.p.K.flip && h.state !== 'tipping' && this.p.cellLoad() >= 1.0 && !this.p.firing) up = -up;
     // a TIP settles it at once; a mere forecast has to hold for a moment and is not taken back for 3 s
     const sure = h.state === 'tipping' || h.stableSide !== this.stable; this.stable = h.stableSide;
     if (this.up === null || sure) { this.up = up; this.upT = this.t; }
     else if (up !== this.up && this.t - this.upT > 3) { if ((this.upWant += this.L.think) > 0.3) { this.up = up; this.upT = this.t; this.upWant = 0; } } else this.upWant = 0;
     return this.up;
   }
-  partnerSpots() { return this.mates.map(m => m.pilot?.spot).filter(Boolean); }
-  partnerTargets() { return new Set(this.mates.map(m => m.pilot?.target).filter(Boolean)); }
-  oppBusy() { return this.sim.robots.some(r => r.alliance !== this.robot.alliance && r.held.length >= 3); }
+  partnerSpots() { const l = this.crew.map(m => m.pilot?.spot).filter(Boolean); for (const h of this.people) if (h.held.length > 1) l.push({ x: h.pos.x + 0.3 * h.vel.x, z: h.pos.z + 0.3 * h.vel.z }); return l; }
+  partnerTargets() { const s = new Set(this.crew.map(m => m.pilot?.target).filter(Boolean)); for (const h of this.people) this.wants(h, s); return s; }
+  /** Balls a person is about to take: those close to the robot, and those ahead of it. They stay the person's unless this robot is much closer. */
+  wants(h, s) {
+    const v = Math.hypot(h.vel.x, h.vel.z), it = h.spec.intake, k = it?.side === 'back' ? -1 : 1, d = v > 0.25 ? [h.vel.x / v, h.vel.z / v] : [k * Math.cos(h.yaw), -k * Math.sin(h.yaw)], me = this.robot.pos;
+    if (h.held.length < 4) for (const b of this.sim.balls.list) { if (b.state !== 'free') continue; const x = b.pos.x - h.pos.x, z = b.pos.z - h.pos.z, L = Math.hypot(x, z); if (L < 0.6 || L < 0.6 + 0.9 * Math.min(1, v) && (x * d[0] + z * d[1]) > 0.7 * L) if (dist2(me.x, me.z, b.pos.x, b.pos.z) > 0.6 * L) s.add(b); }
+  }
+  /** Out of the way of a person who drives here: a step aside, across the way that robot goes. */
+  giveWay(dt) {
+    const r = this.robot, p = this.p; if ((this.aside || 0) > 0) { this.aside -= dt; this.goal = 'Make room'; p.drive(this.asideTo.x, this.asideTo.z, null, { tol: 0.1, direct: true }); return true; }
+    p.away = p.firstAway || (p.firstAway = p.away);
+    for (const h of this.people) {
+      const v = Math.hypot(h.vel.x, h.vel.z); if (v > 0.3) p.away = [...p.firstAway, { x: h.pos.x + 0.8 * h.vel.x, z: h.pos.z + 0.8 * h.vel.z, r: 0.45, c: 3 }];
+      const x = r.pos.x - h.pos.x, z = r.pos.z - h.pos.z; if (v < 0.35 || p.cmd.shoot || p.firing) continue;
+      const u = [h.vel.x / v, h.vel.z / v], along = x * u[0] + z * u[1], side = x * u[1] - z * u[0]; if (along < 0 || along > 0.45 + 0.8 * v || Math.abs(side) > 0.42) continue;
+      if (Math.hypot(r.vel.x, r.vel.z) > 0.3 && r.vel.x * u[0] + r.vel.z * u[1] > 0.6 * v) continue;                              // already going the same way, ahead of it
+      const lim = p.half - p.ext.radius, at = k => ({ x: clamp(r.pos.x + k * u[1] * 0.5, -lim, lim), z: clamp(r.pos.z - k * u[0] * 0.5, -lim, lim) }), k = Math.sign(side) || 1, a = at(k), b = at(-k);
+      this.asideTo = Math.hypot(a.x - r.pos.x, a.z - r.pos.z) > 0.25 && p.fits({ ...a, yaw: r.yaw }, 0) ? a : b; this.aside = 0.45; return true;
+    }
+    return false;
+  }
+  /** Is it worth standing in the way now? An opponent with a load, on its way to launch, that this robot can still cut off. */
+  worthIt(held) {
+    const r = this.robot, p = this.p, D = this.L.guard || GUARD; if (this.mode === 'defense' && this.mark && this.t - this.markT < D.long && this.mark.held.length >= 2) return true;
+    if (this.t < (this.restT || 0) || held > D.held) return false; let best = null;
+    for (const o of this.sim.robots) if (o.alliance !== r.alliance && o.held.length >= 3) { const g = this.lane(o), t = p.travelTime(g.x, g.z), to = dist2(o.pos.x, o.pos.z, g.gx, g.gz) / 1.4; if (t < D.near && to > 0.35 && (!best || t < best.t)) best = { t, o }; }
+    if (!best) { if (this.mode === 'defense') this.restT = this.t + D.rest; return false; }
+    if (this.mark !== best.o || this.mode !== 'defense') { this.mark = best.o; this.markT = this.t; } return true;
+  }
+  /** Where to stand: between an opponent and the place most shots come from. */
+  lane(o) {
+    const h = this.sim.field.hives[o.alliance], up = h.state === 'tipping' ? -h.stableSide : h.upSide, c = h.opening().center, gx = c.x, gz = up * 1.15, dx = gx - o.pos.x, dz = gz - o.pos.z, d = Math.hypot(dx, dz) || 1, k = Math.min(0.55, d * 0.6) / d, lim = this.p.half - 0.25;
+    return { x: clamp(o.pos.x + dx * k + o.vel.x * 0.35, -lim, lim), z: clamp(o.pos.z + dz * k + o.vel.z * 0.35, -lim, lim), gx, gz };
+  }
 
   // ---- behaviours ----------------------------------------------------------------------------------------------------
   collect() {
     const p = this.p; let b = p.target || this.want;
+    if (p.target && this.people.length && this.partnerTargets().has(p.target)) b = p.target = null;                       // the person got there first
     if (!b || !p.usable(b)) b = this.want = p.pick(this.partnerTargets());
     if (!b) { this.wait(); return; }
     this.goal = `Collect ${isNectar(b) ? 'NECTAR' : 'POLLEN'} (${p.held}/4)`;
@@ -121,7 +161,7 @@ export class BotDriver {
   /** Nearest FLOWER whose bottom POLLEN this robot can pull out. */
   flowerJob() {
     const p = this.p; if (!this.L.flowers || !canExtract(this.robot.spec)) return null;
-    const busy = this.mates.map(m => m.pilot?.flowerId).filter(Boolean); let best = null;
+    const busy = this.crew.map(m => m.pilot?.flowerId).filter(Boolean); let best = null;
     for (const f of this.sim.field.flowers) {
       if (p.blocked.has(f) || busy.includes(f.id) || !f.bottomBall?.() || isNectar(f.bottomBall())) continue;
       const q = p.flowerPose(f); if (!q) continue;
@@ -179,17 +219,13 @@ export class BotDriver {
   }
   /** Legal defence: stand in the lane between the most dangerous opponent and its shooting place, without ramming. */
   defense() {
-    const p = this.p, r = this.robot, opp = other(r.alliance);
+    const p = this.p, r = this.robot;
     if (this.backOff > 0) { this.goal = 'Give room'; return; }
-    let mark = null, s = -1;
-    for (const o of this.sim.robots) if (o.alliance === opp) { const v = o.held.length * 2 + (o === this.mark ? 1.5 : 0) - 0.4 * dist2(o.pos.x, o.pos.z, r.pos.x, r.pos.z) + 3; if (v > s) { s = v; mark = o; } }
+    let mark = this.mark; if (!mark || mark.alliance === r.alliance) { const l = this.sim.robots.filter(o => o.alliance !== r.alliance).map(o => ({ o, v: 2 * o.held.length - 0.4 * dist2(o.pos.x, o.pos.z, r.pos.x, r.pos.z) })).sort((a, b) => b.v - a.v); mark = this.mark = l[0]?.o; } // told to defend without having chosen anybody
     if (!mark) { this.wait(); return; }
-    this.mark = mark; this.goal = `Defend ${mark.spec.team || mark.spec.name || 'opponent'}`;
-    const h = this.sim.field.hives[opp], up = h.upSide, c = h.opening().center, gx = c.x, gz = up * 1.15;     // where most shots come from
-    const dx = gx - mark.pos.x, dz = gz - mark.pos.z, d = Math.hypot(dx, dz) || 1, k = Math.min(0.62, d * 0.6) / d;
-    const x = mark.pos.x + dx * k + mark.vel.x * 0.3, z = mark.pos.z + dz * k + mark.vel.z * 0.3, lim = p.half - 0.25;
+    this.goal = `Defend ${mark.spec.team || mark.spec.name || 'opponent'}`; const g = this.lane(mark);
     const close = dist2(mark.pos.x, mark.pos.z, r.pos.x, r.pos.z) < 0.9;
-    p.drive(clamp(x, -lim, lim), clamp(z, -lim, lim), yawTo(mark.pos.x - r.pos.x, mark.pos.z - r.pos.z), { tol: 0.12, yawTol: 0.4, speed: close ? 0.55 : 1 });
+    p.drive(g.x, g.z, yawTo(mark.pos.x - r.pos.x, mark.pos.z - r.pos.z), { tol: 0.12, yawTol: 0.4, speed: close ? 0.55 : 1 });
     if (p.held < p.cap) p.intake(1);
   }
 }

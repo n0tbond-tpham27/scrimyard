@@ -4,7 +4,7 @@ import { Worker } from 'node:worker_threads';
 import { createHash, randomInt } from 'node:crypto';
 import * as Book from '../../src/ranked/book.js';
 import { propose, chance, cfgOf } from '../../src/ranked/match.js';
-import { decode } from '../../src/ranked/replay.js';
+import { decode, SIM, OLD } from '../../src/ranked/replay.js';
 import { PLACEMENT, tier } from '../../src/ranked/rating.js';
 
 export const LADDER = 'solo', LIMIT = { early: 150e3 /* ms: a match takes 158 s, nobody can send it sooner */, late: 45 * 60e3, code: 200000, waiting: 40, perHour: 40 };
@@ -45,7 +45,7 @@ export class SoloRanked {
   async finish(id, { match, code } = {}) {
     const o = this.doc(id).open[match]; if (!o || this.busy.has(match)) throw say(409, 'This match is not open.'); if (typeof code !== 'string' || code.length > this.L.code) throw say(413, 'This replay is too long.'); if (this.now() - o.at < this.L.early) throw say(425, 'A match takes longer than that.'); if (this.verifier.waiting >= this.L.waiting) throw say(503, 'The server is checking many matches. Send it again in a minute.');
     let out = null, err = null; this.busy.add(match); // from here on a second copy is refused
-    try { let rep; try { rep = await decode(code); } catch (e) { throw say(400, e.message); } if (JSON.stringify(rep.cfg) !== JSON.stringify(cfgOf(o, { robot: o.robot, variant: o.variant, auto: o.auto }))) throw say(400, 'This is another match.'); try { out = await this.verifier.run(rep); } catch (e) { err = e; } } finally { this.busy.delete(match); } const d = this.doc(id); if (!d.open[match]) throw say(409, 'This match is not open.'); const t = this.now();
+    try { let rep; try { rep = await decode(code); } catch (e) { throw say(400, e.message); } if (rep.sim !== SIM) throw say(409, rep.sim > SIM ? 'The server still runs an older version of the game. Try again later.' : OLD); if (JSON.stringify(rep.cfg) !== JSON.stringify(cfgOf(o, { robot: o.robot, variant: o.variant, auto: o.auto }))) throw say(400, 'This is another match.'); try { out = await this.verifier.run(rep); } catch (e) { err = e; } } finally { this.busy.delete(match); } const d = this.doc(id); if (!d.open[match]) throw say(409, 'This match is not open.'); const t = this.now();
     if (err && /closed|too long|exit/.test(err.message)) throw say(503, 'The server could not check the match. Send it again.'); // our fault: the match stays open
     if (!out?.ok) { const r = Book.orphan(d, match, t, 'differs'); return { ok: false, counted: r.counted, text: r.counted ? 'The replay does not give the same match, for the second time in ten matches. It counts as a loss.' : 'The replay does not give the same match here. It does not count. Reload the page, the game may have been updated.', me: this.view(id, this.save(id, d)) }; }
     const R = out.result, mine = o.side.startsWith('red') ? 'red' : 'blue', you = R[mine], opp = R[mine === 'red' ? 'blue' : 'red'], score = R.red0 || you < opp ? 0 : you > opp ? 1 : .5; Book.finish(d, match, { score, how: 'played', you, opp, card: !!R.red0 }, t); this.saveReplay(match, code); return { ok: true, result: { red: R.red, blue: R.blue, winner: R.winner }, score, me: this.view(id, this.save(id, d)) };

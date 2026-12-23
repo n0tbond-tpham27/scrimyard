@@ -37,13 +37,14 @@ function pointAt(seg, s, o) { let g = seg[0]; for (const x of seg) if (s >= x.s0
 export class NectarLane {
   constructor(robot, n, speed) { this.robot = robot; this.n = n; this.L = segments(n.points).L; this.seg = segments(n.out ? n.points.concat(n.out) : n.points).seg; this.end = this.L + (n.out ? segments([n.points.at(-1), ...n.out]).L : 0); this.items = []; this.speed = Math.min(1.2, speed || 1); this.open = 0; }
   get full() { return this.items.length >= (this.n.capacity || 1); }
+  get past() { return this.items.some(x => x.s > this.L + 0.002); }
   entryFree(b) { const t = this.items.at(-1); return !this.full && (!t || t.s > 2*b.r); }
   at(s, o = [0,0,0]) { return pointAt(this.seg, s, o); }
   take(b, l) { const rb = this.robot, p = pointAt(this.seg, 0, [0,0,0]); rb.sim.balls.capture(b, rb.index); this.items.push({ ball:b, s:0, v:0.3, off:[l[0]-p[0], l[1]-p[1], l[2]-p[2]], roll:0, local:l.slice(), lane:this }); rb.syncHeld(); rb.sim.emit('intake', { robot:rb.index, alliance:rb.alliance, kind:b.kind, ball:b.id }); }
   /** Room for the ball at s, outside the robot? A wall, a FLOWER, a robot or another ball in front stops it on its way over the edge. */
   clear(b, s) { const rb = this.robot, w = rb.toWorld(this.at(s)), S = rb.sim.RAPIER; return !rb.sim.world.intersectionWithShape({ x:w[0], y:w[1], z:w[2] }, { x:0, y:0, z:0, w:1 }, new S.Ball(b.r - 0.008), S.QueryFilterFlags?.EXCLUDE_SENSORS, (4 << 16) | 7, undefined, rb.body); }
   step(dt, power, gate) {
-    const past = this.items.some(x => x.s > this.L + 0.002); this.open = clamp(this.open + (gate || past ? dt : -dt)*5, 0, 1); let lim = (gate || !this.n.out) && this.open > 0.8 ? Infinity : this.L; const rb = this.robot; // a ball already on the lowered flap keeps it down
+    const past = this.past; if (!this.robot.arm) this.open = clamp(this.open + (gate || past ? dt : -dt)*5, 0, 1); /* a flap that is also the match loader moves in arm.js */ let lim = (gate || !this.n.out) && this.open > 0.8 ? Infinity : this.L; const rb = this.robot; // a ball already on the lowered flap keeps it down
     for (const x of this.items) {
       if (x.s > this.L + 0.002) { let g = this.seg[0]; for (const q of this.seg) if (x.s >= q.s0) g = q; x.v = Math.max(0.3, x.v - ROLL*9.81*g.d[1]*dt); const s = Math.min(this.end, x.s + x.v*dt); if (this.clear(x.ball, s)) x.s = s; else x.v = 0; lim = x.s - 2*x.ball.r; const f = Math.exp(-dt*18); for (let i = 0; i < 3; i++) x.off[i] *= f; continue; } // rolls down over the edge by itself
       const v = this.open > 0.8 ? Math.max(0.5, power*this.speed) : power*this.speed; x.v += clamp(v - x.v, -GRIP*dt, GRIP*dt); x.s = Math.min(lim, Math.max(x.s, 0) + Math.max(0, x.v)*dt); if (x.s === lim) x.v = 0; lim = x.s - 2*x.ball.r;
@@ -67,7 +68,7 @@ export class BallPath {
   constructor(robot) {
     const sp = robot.spec, p = sp.path, it = sp.intake; this.robot = robot; this.p = p; this.it = it;
     this.pts = p.points; const { seg, L } = segments(this.pts); this.seg = seg;
-    this.L = L; this.items = [];                          // front of path (next to be shot) first: {ball,s,v,off:[3],spin}
+    this.L = L; this.items = []; this.sent = 0; /* balls fired since the gate opened */                         // front of path (next to be shot) first: {ball,s,v,off:[3],spin}
     this.gate = Math.max(0, L - BALL.pollen.r - 0.004);   // the front ball waits just short of the wheel
     // Hoppers are often wider than one ball: balls then stagger, so the pitch is what fits `capacity` balls between entry and gate.
     this.pitch = clamp(this.gate / Math.max(1e-3, (p.capacity - 1) * 2 * BALL.pollen.r), 0.3, 1);
@@ -138,7 +139,7 @@ export class BallPath {
     // --- shafts
     let load = (this.press || 0) * MU_ROLLER * 0.35 * this.it.rollerR + (this.jam > 0 ? this.roller.m.torqueStall(9) * this.roller.g * 0.7 : 0);
     this.roller.step(dt, power, vbat, load);
-    const settled = items.length > 0 && items[0].s >= this.gate - 1e-4 && items.every((x, i) => !i || items[i-1].s - x.s <= this.gap(items[i-1].ball, x.ball, x.s) + 0.002);
+    const settled = items.length > 0 && items[0].s >= this.gate - 1e-4 && items[0].s <= this.gate + 0.003 /* one past the gate is brought on to the wheel */ && items.every((x, i) => !i || items[i-1].s - x.s <= this.gap(items[i-1].ball, x.ball, x.s) + 0.002);
     const beltCmd = power < -0.05 ? power : feed || (advance && !settled) ? 1 : power > 0.05 && !(settled && this.full) ? power : 0;
     this.belt.brake = true;
     for (const sh of this.shafts) { let l = 0; for (const it of items) { const z = this.zoneAt(it.s); if (z && z.sh === sh) l += (isNectar(it.ball) ? 1.6 : 0.8) * z.R * 0.5; } sh.step(dt, sh.feeder ? (beltCmd < 0 ? beltCmd : feed || advance ? 1 : 0) : beltCmd, vbat, l + (this.stuck ? sh.m.torqueStall(9)*sh.g*0.6 : 0)); } // 0.8 / 1.6 N drag per ball, estimate

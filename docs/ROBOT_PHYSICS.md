@@ -1,6 +1,6 @@
 # Robot physics
 
-Files: `src/sim/robot.js` (class Robot), `src/sim/robot/{motor,drivetrain,intake,shooter,spec,mathx}.js`, `src/sim/aim.js`, `src/sim/placeholderSpec.js`.
+Files: `src/sim/robot.js` (class Robot), `src/sim/robot/{motor,drivetrain,intake,arm,shooter,spec,mathx}.js`, `src/sim/aim.js`, `src/sim/placeholderSpec.js`.
 Run `node --import ./test/loader.mjs test/robot.test.mjs [quick]` for the checks and `test/robot.bench.mjs [drive|shoot|all] [id|all] [seeds]` for the tables.
 "Estimate" below means: chosen by hand to be plausible, not taken from CAD or a data sheet.
 
@@ -29,7 +29,15 @@ Run `node --import ./test/loader.mjs test/robot.test.mjs [quick]` for the checks
 - Wide mouths: with `path.width` a ball is taken where it meets the roller and has to slide along the funnel walls until it fits the narrower channel.
 - Jams: two balls meeting at the throat from both sides (30 % per encounter), or a listed tight spot (0.6 % x `risk` per ball, doubled with a ball close behind, doubled under 10.5 V; causes that need a second ball, NECTAR or a 4th ball only count then). All estimates. Reverse for 0.2 s clears it; it may also shake loose. `telemetry.jam`, `telemetry.jamCause`.
 - FLOWER: `flower.extract` + `cmd.flower` pulls the bottom POLLEN when the mechanism is at the opening. Any robot whose real geometry reaches in can also do it with just the intake. `flower.score {height,cycleS,tip?}` + `cmd.flower` with the intake off lifts a ball over the FLOWER top and drops it (event `place`). Balls come one after another, every `flower.cycleS` (0.5 s where the spec says nothing, estimate). `flower.tips` lists more than one contact point.
-- FLOWER button for people: `src/ui/flower.js` (Settings, Game: FLOWER assist) turns the held button into the driver's command: line up, drive in, take or place, stop at 4 in CONTROL. The sim and the network only see the command.
+- Match loader as a solid flap (`flower.arm`, `src/sim/robot/arm.js`; Chilicola v2, VESPA, WXYZ Ri3D). All fields are explained at the top of that file.
+  - How it works on all three: the flap swings down in front of the intake and lies just above the tile as a ramp towards the robot. Pushed over the 9 mm bottom ring of a FLOWER it gets under the lowest POLLEN, which rolls down to the intake; the next one drops onto the flap and stays there until there is room on board. The ramp is a real shape for the balls.
+  - Angles from folded to down: Chilicola 105 deg (side plates on the tile, from the team), VESPA 102 deg and Ri3D 108 deg (chosen: lowest position in which the edge clears the ring and the sides clear the tile). VESPA stood at 79 deg before; a POLLEN does not fit under the plate there. With NECTAR on board VESPA still opens to 79 deg only, so that the NECTAR rolls out over the flap.
+  - It takes 0.31 to 0.33 s (330 deg/s, estimate). Before every bit of the swing the new position is checked against the field and other robots; if something is there, the flap stays where it is and `robot.loaderStop` says what: `flower`, `wall` (also the HIVE frame) or `robot`. So the servo never pushes anything away. In front of a FLOWER it needs the robot 0.40 to 0.41 m from the FLOWER's axis (`armRoom`), 0.10 m further back than for taking balls.
+  - Under the middle ring it cannot come up: it stays down until the robot has backed off, also when the button is let go.
+  - The balls it comes down on are left alone (`sweep`). The TILES do not stop it.
+  - Estimates: friction 0.15 and that the push lifts the first ball. Tried with nothing but the solid shapes: a push at the stick lifts it as long as the flap is smooth (friction below 0.15 to 0.2). In the game the lift is helped along, so that it works every time.
+  - `test/loader-arm.test.mjs`; pictures from the side: `src/front/loaderpics.mjs`; success rates as a player: `src/front/loader.mjs`.
+- FLOWER button for people: `src/ui/flower.js` (Settings, Game: FLOWER assist) turns the held button into the driver's command: line up, back up if the match loader has no room, lower it, drive in, take or place, stop at 4 in CONTROL, back out, raise it. The sim and the network only see the command.
 - A NECTAR channel (`path.nectar`) fills independently of the POLLEN path. Only where it leads to a second launcher (one tray for both) the total stays at `path.capacity`. `path.nectar.out` is the way from its gate over the front edge; the ball is let go at its end, clear of the robot, once there is room.
 
 ## Launcher
@@ -41,10 +49,34 @@ Run `node --import ./test/loader.mjs test/robot.test.mjs [quick]` for the checks
 - Turret and hood have rate limits; `turret.continuous` turrets never unwind.
 
 ## Aim (`src/sim/aim.js`)
-- `solveShot(sim, robot)` -> `{ok, reason, yaw, hood, rpm, speed, tof, margin, dist, yawTol, path}`. Uses the ball's own aerodynamics, aims up to 40 mm below the largest circle, less when the shot has little margin, inside the house-shaped CELL opening, allows for the 4.5 cm rib in front of it, leads for robot motion, and rejects shots blocked by the other HIVE. Refreshed at 20 Hz.
+- `solveShot(sim, robot)` -> `{ok, reason, yaw, hood, rpm, speed, tof, margin, dist, yawTol, path}`. Uses the ball's own aerodynamics, aims up to 40 mm below the largest circle, less when the shot has little margin, inside the house-shaped CELL opening, allows for the 4.5 cm rib in front of it, leads for robot motion, and rejects shots blocked by the other HIVE. The whole problem (which arc, is the way free) is solved 20 times a second. While the robot drives, `followShot` follows the chosen arc 48 times a second for the place and speed of that moment, which costs a tenth.
 - Reasons: `wrong-side, angle, too-close, too-far, margin, moving, blocked, low, high, tipping, no-hive`.
+- `lo`, `hi`: how much too slow or too fast (share of the speed) the ball may leave and still go in. At 1.1 m about 4.5 %.
 - `shotEnvelope(sim, robot)` or `robot.envelope` -> `{min,max,best}` distance (robot centre to opening, straight on) or null. `predictPath(sim, robot)` -> preview points.
 - Auto-aim turns the turret, or the chassis (fixed launcher, or turret at its limit) while `shoot` is held with balls on board; the driver keeps translation. `spin` alone steers only for `cmd.pilot`. It fires while the robot turns at up to half the turret's own speed (`shooter.turnMax`, 1.5 rad/s without a turret). A person's trims are limited by `TRIM` in shared/constants.js. With `autoAim:false` the wheel speed alone gates the feed.
+
+### On the move
+What was wrong until 23 December 2026: bots let go of the aim while a ball was already past the gate (it left with the turret standing and the wheel running down: 2 of 35 of those went in), and with a person driving the solution was up to 50 ms old, the turret did not know that the target angle was changing, the wheel followed a change of speed too late, and the gate only asked whether the wheel had its target speed within 8 %, although 4.5 % too slow is a miss. Full stick one way and then the other (`weave` below) changes the speed the ball needs by up to 10 % in a tenth of a second.
+Now, in `robot.js`:
+- `trace()`: the speed at which yaw and wheel speed of the solution change goes to the turret as feed-forward, and the wheel target looks 60 ms ahead (`WHEEL_LAG`, estimate).
+- The gate and `ready` compare the wheel, as the next ball will find it, with the speed this very shot needs: at most 80 % (`SURE`) of what it forgives. So "Ready" on the display means that the shot fits now. Robots with heavy wheels may still fire their four balls in one go.
+- A ball past the gate cannot be held back: launcher, turret and feed stay on the job until it has left, whatever the driver does.
+- The wheel target sits 0.7 % high (`BIAS`): a slow ball misses sooner than a fast one.
+Turning on the spot and driving at a steady speed cost almost nothing, hard changes of direction still cost some shots. That is the scatter of ball and grip plus what is left of the lag; a wheel cannot brake.
+
+`node --import ./test/loader.mjs test/moving.mjs [volleys] [robots] [patterns] [--why]` is the firing range for this.
+
+| shots that go in, before -> now | Chilicola v2 | VESPA | WXYZ Ri3D |
+|---|---|---|---|
+| stands still | 98 -> 99 % | 95 -> 92 % | 89 -> 90 % |
+| steady speed in any direction | 92 -> 96 % | 93 -> 96 % | 91 -> 93 % |
+| drives off while firing | 97 -> 99 % | 85 -> 90 % | 88 -> 91 % |
+| brakes while firing | 94 -> 97 % | 94 -> 97 % | 91 -> 95 % |
+| full stick one way, then the other, every 0.4 to 1 s | 94 -> 97 % | 70 -> 82 % | 70 -> 87 % |
+| turns on the spot | 98 -> 98 % | 85 -> 84 % | 88 -> 89 % |
+| drives in an arc and turns | 91 -> 94 % | 93 -> 93 % | 87 -> 93 % |
+
+150 volleys each from random places (130 to 600 shots, so 2 to 3 points of uncertainty). A volley that never became ready is not in the numbers.
 
 ## Useful extras on Robot
 `shootable`, `itemCount`, `launcher`, `envelope`, `tipped`, `preload(balls)`, `reset(pose)` (also resets battery, launcher, arms, timers), `path.clear()`, `headingHold` (on for a robot with a person driving, off for AI drivers and AUTO routines, whose commands carry `cmd.pilot`). Node angles are positive for forward / inward / launching; the sign sits in `nodes[].axis`. Extra node sources: `steer:<i>`, `zone:<i>`, `nectar`, `elevator`.

@@ -6,6 +6,10 @@ import { DT } from '../shared/constants.js';
 import { useExact } from '../shared/exact.js';
 import { forgetSpots } from '../game/pilot.js';
 
+/** Goes up with every change that makes a match run differently: physics, aiming, referee, AI drivers, robot files. A replay only works with the same number (test/ranked.test.mjs watches it).
+ *  1: 23 December 2026, 2: aiming on the move and better AI drivers */
+export const SIM = 3;
+export const OLD = 'This match was played with an earlier version of the game. Robots and AI drivers have changed since then, so it cannot be played again here. Nothing is wrong with it: its result and your rating stay as they are.';
 export const VERSION = 1, MARK = 2400;                      // steps between two check marks: 10 s of match
 const MAX_STEPS = Math.ceil(200 / DT), MAX_OPS = 60000, MAX_BYTES = 1 << 20, SIDES = ['red1', 'red2', 'blue1', 'blue2'], ID = /^[\w.:-]{0,48}$/;
 const AXES = ['fwd', 'strafe', 'turn', 'intake', 'turret', 'hood'], KEYS = ['shoot', 'spin', 'autoAim', 'flower'];
@@ -53,7 +57,7 @@ export class Recorder {
     m.requestNectar = (a, o) => { if (!this.inside && a === me.alliance) { this.ops.push([sim.steps, 'n']); return ask(a); } return ask(a, o); };
   }
   /** null until the match is over */
-  replay(more = {}) { return this.done && { v: VERSION, cfg: this.cfg, ops: this.ops, marks: this.marks, result: this.done, ...more }; }
+  replay(more = {}) { return this.done && { v: VERSION, sim: SIM, cfg: this.cfg, ops: this.ops, marks: this.marks, result: this.done, ...more }; }
 }
 export function outcome(sim) { const m = sim.match, r = m.result; return { steps: sim.steps, red: m.score.red.total, blue: m.score.blue.total, winner: r.winner, red0: r.disqualified?.includes(0) || false, hash: stateHash(sim) }; }
 
@@ -61,7 +65,7 @@ export function outcome(sim) { const m = sim.match, r = m.result; return { steps
 /** env = {RAPIER, fieldData, resolve}. Plays the match again as fast as it can. Returns {ok, result, at}: `at` = seconds until the first check mark that differs, null when none does.
  *  Everything it says about the result comes from this run, nothing from the file. tick(fraction) may be async: it lets a page breathe, or throws to stop. watch(sim): called once, may return a function that runs after every step (src/replay/make.js films the match that way); it then takes the events. */
 export async function rerun(rep, env, tick = null, watch = null) {
-  const cfg = goodCfg(rep.cfg), { robots, options } = setup(cfg, env.fieldData, env.resolve), sim = await createSim({ RAPIER: env.RAPIER, fieldData: env.fieldData, robots, mode: 'match', seed: cfg.seed, options });
+  if ((rep.sim || 1) !== SIM) throw new Error(OLD); const cfg = goodCfg(rep.cfg), { robots, options } = setup(cfg, env.fieldData, env.resolve), sim = await createSim({ RAPIER: env.RAPIER, fieldData: env.fieldData, robots, mode: 'match', seed: cfg.seed, options });
   try {
     const m = sim.match, me = sim.robots[0], ops = rep.ops; let k = 0, cmd = unpack(pack({})), at = null, n = 0; const each = watch?.(sim);
     while (m.phase !== 'post' && sim.steps < MAX_STEPS) {
@@ -99,6 +103,6 @@ export async function decode(text) {
   try {
     const b = await pipe(from64(m[1]), new DecompressionStream('deflate-raw'), MAX_BYTES), n = new DataView(b.buffer).getUint32(0); if (n > b.length - 4 || n > 20000) throw new Error('head'); const h = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))), int = v => Number.isInteger(v) && v >= 0 && v < 1e5, str = (v, l) => typeof v === 'string' && v.length <= l ? v : '';
     const R = h.result || {}; if (!int(R.steps) || !int(R.red) || !int(R.blue)) throw new Error('result');
-    return { v: VERSION, id: str(h.id, 40), at: Number.isFinite(h.at) ? h.at : 0, build: str(h.build, 40), data: str(h.data, 20), ticket: str(h.ticket, 200), cfg: goodCfg(h.cfg), ops: bytesToOps(b, 4 + n), marks: (Array.isArray(h.marks) ? h.marks : []).slice(0, 40).map(x => str(x, 16)), result: { steps: R.steps, red: R.red, blue: R.blue, winner: ['red', 'blue', 'tie'].includes(R.winner) ? R.winner : '', red0: R.red0 === true, hash: str(R.hash, 16) } };
+    return { v: VERSION, sim: Number.isInteger(h.sim) ? h.sim : 1, id: str(h.id, 40), at: Number.isFinite(h.at) ? h.at : 0, build: str(h.build, 40), data: str(h.data, 20), ticket: str(h.ticket, 200), cfg: goodCfg(h.cfg), ops: bytesToOps(b, 4 + n), marks: (Array.isArray(h.marks) ? h.marks : []).slice(0, 40).map(x => str(x, 16)), result: { steps: R.steps, red: R.red, blue: R.blue, winner: ['red', 'blue', 'tie'].includes(R.winner) ? R.winner : '', red0: R.red0 === true, hash: str(R.hash, 16) } };
   } catch (e) { throw new Error(/^Not a ranked/.test(e.message) ? e.message : 'The text is damaged and cannot be read.'); }
 }

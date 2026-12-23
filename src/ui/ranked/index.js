@@ -5,7 +5,7 @@ import { seasonEnd } from '../../ranked/book.js';
 import { tier } from '../../ranked/rating.js';
 import { chance, reasons } from '../../ranked/match.js';
 import { RANGE } from '../../ranked/scale.js';
-import { decode } from '../../ranked/replay.js';
+import { decode, SIM, OLD } from '../../ranked/replay.js';
 import { copy, saveFile, pickFile } from '../progress/kit.js';
 import { withVariant, getSpec } from '../../render/assets.js';
 import { nextMatch, mine, play } from './session.js';
@@ -73,10 +73,11 @@ function paste(app) { const t = h('textarea', { class: 'pgcode', rows: '5', 'ari
 /** Play a match again in the background and compare. */
 async function check(app, code, box) {
   if (box.busy) return; const say = (...k) => box.replaceChildren(h('p', {}, k)); let rep; try { rep = await decode(code); } catch (e) { return say(e.message); }
+  if (rep.sim !== SIM) return say(rep.sim > SIM ? 'This match was played with a newer version of the game. Reload the page to get it.' : OLD);
   const specs = []; for (const r of rep.cfg.robots) { const s = withVariant(getSpec(r.robot), r.variant); if (!s) return say('This game does not have the robot of that match: ' + r.robot); specs.push([r.robot + '/' + (r.variant || ''), JSON.parse(JSON.stringify(s))]); }
   box.busy = true; const bar = h('i', { style: { width: '0%' } }); box.replaceChildren(h('p', {}, 'Playing the match again'), h('div', { class: 'rk-bar' }, bar)); let w; const end = (...k) => { box.busy = false; w?.terminate(); say(...k); };
   try { w = new Worker(new URL('../../ranked/worker.js', import.meta.url), { type: 'module' }); } catch { return end('This browser cannot play it again in the background.'); }
   w.onerror = () => end('This browser cannot play it again in the background.'); const gone = setInterval(() => { if (!box.isConnected) { clearInterval(gone); w.terminate(); } }, 1000);
-  w.onmessage = ({ data: d }) => { if (d.f != null) bar.style.width = `${Math.round(d.f * 100)}%`; else if (d.err) end('It could not be played: ' + d.err); else if (d.out.ok) end(h('b', {}, 'Same match. '), `${d.out.result.red}-${d.out.result.blue}, and every robot and ball ends in the same place.`); else end(h('b', {}, 'Not the same match. '), `It gives ${d.out.result.red}-${d.out.result.blue} here instead of ${rep.result.red}-${rep.result.blue}${d.out.at ? `, and differs from second ${Math.round(d.out.at)} on` : ''}. Either it was changed, or it was played with another version of the game.`); };
+  w.onmessage = ({ data: d }) => { if (d.f != null) bar.style.width = `${Math.round(d.f * 100)}%`; else if (d.err) end('It could not be played: ' + d.err); else if (d.out.ok) end(h('b', {}, 'Same match. '), `${d.out.result.red}-${d.out.result.blue}, and every robot and ball ends in the same place.`); else end(h('b', {}, 'Not the same match. '), `It gives ${d.out.result.red}-${d.out.result.blue} here instead of ${rep.result.red}-${rep.result.blue}${d.out.at ? `, and differs from second ${Math.round(d.out.at)} on` : ''}. It was changed, or this browser computes a little differently.`); };
   w.postMessage({ rep, fieldData: app.fieldData, specs, rapier: import.meta.resolve ? import.meta.resolve('rapier') : new URL('../../../vendor/rapier.mjs', import.meta.url).href });
 }

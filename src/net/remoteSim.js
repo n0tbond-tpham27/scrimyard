@@ -66,7 +66,7 @@ class RemoteSim {
   get delay() { return clamp(0.07 + 2.5 * this.jitter, 0.09, 0.3); }
   hearBall(d, t) {
     let b = this.byId.get(d.id);
-    if (!b) { const pos = V0(), vel = V0(); b = { id: d.id, kind: d.kind, r: BALL[d.kind].r, m: BALL[d.kind].m, state: d.state, holder: null, pos, raw: V0(), vel, quat: { x: 0, y: 0, z: 0, w: 1 }, lastTouched: null, launchedBy: null, launchTime: -1, touchedSinceTip: false, q: [], body: { linvel: () => vel, angvel: V0, isEnabled: () => b.state === 'free', isSleeping: () => false }, collider: null, fresh: true }; this.byId.set(d.id, b); this.balls.list.push(b); this.balls.list.sort((x, y) => x.id - y.id); }
+    if (!b) { const pos = V0(), vel = V0(); b = { id: d.id, kind: d.kind, r: BALL[d.kind].r, m: BALL[d.kind].m, state: d.state, holder: null, pos, raw: V0(), vel, quat: { x: 0, y: 0, z: 0, w: 1 }, lastTouched: null, launchedBy: null, launchTime: -1, touchedSinceTip: false, q: [], body: { linvel: () => vel, angvel: V0, isEnabled: () => b.state === 'free', isSleeping: () => false, applyImpulse() {} /* the own robot's match loader pulls at balls that only the host moves */ }, collider: null, fresh: true }; this.byId.set(d.id, b); this.balls.list.push(b); this.balls.list.sort((x, y) => x.id - y.id); }
     const l = b.q.at(-1); if (l && l.rest && t - l.t > 0.13 && !l.gone) b.q.push({ ...l, t: t - 0.05 }); // it was resting until just now, do not creep across the gap. A ball last heard moving lost its messages: glide on
     if (d.kind !== b.kind) { b.kind = d.kind; b.r = BALL[d.kind].r; b.m = BALL[d.kind].m; } b.q.push({ ...d, t }); while (b.q.length > 2 && b.q[1].t < t - KEEP) b.q.shift(); b.live = true;
   }

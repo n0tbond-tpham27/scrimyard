@@ -2,7 +2,7 @@
 // Every AI driver gets R = curve(s) + robot + style, a team the average of its two, and the chance to win is the formula of the rating itself: 1 / (1 + 10^(-difference/400)).
 // That makes it an ordinary logistic regression on won and lost. Points are measured against 1500 = half way between Easy (s = 1) and Medium (s = 3) on the mean of the three robots.
 import fs from 'node:fs'; import { scaleJob } from './plan.js';
-export const IDS = ['lambdabot', 'vespa', 'wxyz-ri3d'], KNOTS = [0, .5, 1, 1.5, 2, 2.5, 3, 3.5, 4], C = Math.LN10 / 400, HOLD = 1500;
+export const IDS = ['lambdabot', 'vespa', 'wxyz-ri3d'], KNOTS = [0, .5, 1, 1.5, 2, 2.5, 3, 3.5, 4], C = Math.LN10 / 400, HOLD = 1100;
 const read = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8').trim().split('\n').filter(Boolean).map(l => { const [k, red, blue] = l.split(','); return { k: +k, red: +red, blue: +blue }; });
 /** features of one driver: hat functions over s, robot (sum to zero), robot x s, defence, defence x s */
 export function feat(id, s, style) { const x = KNOTS.map(k => Math.max(0, 1 - Math.abs(s - k) / .5)), i = IDS.indexOf(id), z = (s - 2) / 2, r = [0, 1].map(j => i === 2 ? -1 : +(i === j)), d = style === 'd' || style === 'defense' ? 1 : 0; return [...x, ...r, ...r.map(v => v * z), d, d * z]; }

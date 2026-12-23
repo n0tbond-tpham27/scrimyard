@@ -47,9 +47,9 @@ Medal limits are judged from bot runs (see `modes-drillbot.mjs`): gold is about 
 `biobuzz-drive.records.v1` and `biobuzz-drive.event.v1`. Every access is guarded; without storage the results last until the page closes. An event match counts when it ends; leaving early lets you play it again.
 
 ## Fast match model
-Background matches are drawn from `calibration.js`, which `test/modes-calibrate.mjs` writes from full 160 s bot matches in the real simulation. Matches 13 to 42 of `test/modes-cal.jsonl` are used (30 matches, 120 robot results, all 11 robots, three levels); 0 to 12 ran on older physics and are ignored.
-- Per robot and match: mass launched into the own CELL = robot factor x level output x noise. TIPS follow from mass by a fitted line (4.9 per kg, a 199 g calibration load gives 5.0). LEAVE, PARK, CELL, GARDEN and fouls use measured shares and spreads.
-- Real ALLIANCE scores: mean 104.5, sd 38.3. Model for the same line-ups: mean 107.0, sd 40.5.
-- Holdout (fitted on 20, tested on the other 10): real mean 101.5, model 109.5, error per ALLIANCE sd 37, the model's favourite won 7 of 10. One match is mostly luck at this level; treat robot factors as rough, each rests on about 11 results.
-- After changes to physics or bots, measure again: `run 43 73`, then `fit 43`.
+Background matches are drawn from `calibration.js`, which `test/modes-calibrate.mjs` writes from full 160 s bot matches in the real simulation. Matches 1000 to 1029 of `test/modes-cal.jsonl` are used (30 matches, 120 robot results, all 11 robots, three levels, 23 December 2026); the ones before ran on older physics and older AI drivers and are ignored.
+- Per robot and match: mass launched into the own CELL = robot factor x level output x noise. TIPS follow from mass by a fitted line (4.8 per kg, a 199 g calibration load gives 5.0). LEAVE, PARK, CELL, GARDEN and fouls use measured shares and spreads.
+- Real ALLIANCE scores: mean 142.6, sd 49.6. Model for the same line-ups: mean 142.3, sd 58.6.
+- Holdout (fitted on 20, tested on the other 10): real mean 142.4, model 135.2, error per ALLIANCE sd 22, the model's favourite won 7 of 10. Treat robot factors as rough, each rests on about 11 results.
+- After changes to physics or bots, measure again: `run 2000 2030`, then `fit 2000`.
 - Drivers in background matches never play defence, and FLOWERS score 0 because the bots cannot load NECTAR into them.

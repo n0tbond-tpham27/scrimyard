@@ -38,7 +38,7 @@ export class Nav {
       this.stamp(cost, px, pz, R, 6); this.stamp(cost, px, pz, R + 0.18, 1);
     }
     for (const a of avoid) this.stamp(cost, a.x, a.z, a.r, a.c ?? 1.5);
-    if (side) for (let ix = 0; ix < n; ix++) if (this.at(ix) * side < 0.05) for (let iz = 0; iz < n; iz++) cost[iz * n + ix] = Infinity;
+    if (side) for (let ix = 0; ix < n; ix++) if (this.at(ix) * side < 0.22) /* the whole robot, not only its middle: contact over the centre line in AUTO is G402 */ for (let iz = 0; iz < n; iz++) cost[iz * n + ix] = Infinity;
     g.fill(Infinity); closed.fill(0);
     const s = this.idx(robot.pos.z) * n + this.idx(robot.pos.x), tx = this.idx(goal.x), tz = this.idx(goal.z), t = tz * n + tx;
     const heap = [[0, s]]; g[s] = 0; from[s] = -1;

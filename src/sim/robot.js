@@ -5,11 +5,14 @@ import { Battery } from './robot/motor.js';
 import { BallPath } from './robot/intake.js';
 import { Shooter } from './robot/shooter.js';
 import { clamp, DEG, finite, gauss, quatToR, rot, rotT, wrap, yawOf, yawQuat } from './robot/mathx.js';
-import { solveShot, shotEnvelope } from './aim.js';
+import { LoaderArm } from './robot/arm.js';
+import { solveShot, followShot, shotEnvelope } from './aim.js';
 export { validateSpec } from './robot/spec.js';
 
 const LOOP = 5;                    // steps between control loops: 48 Hz, a typical OpMode loop
-const AIM_EVERY = 12;              // 20 Hz aim refresh
+const AIM_EVERY = 12;              // 20 Hz: the whole aiming problem (which arc, is the way free). While the robot drives, every loop follows it up (followShot)
+const SURE = 0.8, BIAS = 1.007;    // share of the speed error a shot forgives that the wheel may use up; the rest is for the scatter of ball and grip / the wheel target sits a little high, because a slow ball misses sooner than a fast one (test/moving.mjs)
+const WHEEL_LAG = 0.06;            // s the wheel needs to follow a change of speed: its target looks this far ahead, estimate
 const FLIP_S = 2, WEDGE_S = 3;                  // a robot lying on its side or roof this long is set back on its wheels (a help for the player: a real one would stay there)
 const ELECTRONICS_A = 1.0;         // hubs, camera, holding servos, estimate
 const TAP = 18*DEG, TAP_HOOD = 12*DEG; // rad/s: hand aiming starts this slowly, so that a tap moves one or two degrees, and speeds up while the key is held
@@ -37,6 +40,7 @@ export class Robot {
       const it = spec.intake, sx = it.side === 'back' ? -1 : 1, z0 = it.roller?.z0 ?? it.mouth.c[2] - it.mouth.h[2], z1 = it.roller?.z1 ?? it.mouth.c[2] + it.mouth.h[2]; this.gateX = gateX(it); this.gateOpen = true;
       this.gate = sim.world.createCollider(R.ColliderDesc.cuboid(0.006, 0.045, (z1 - z0)/2).setTranslation(this.gateX - sx*0.006, 0.057, (z0 + z1)/2).setDensity(0).setFriction(0.3).setRestitution(0.1).setCollisionGroups(0), this.body); this.gateGroup = (4 << 16) | own | 2;
     }
+    this.arm = spec.flower?.arm ? new LoaderArm(this) : null;
     this.charge = cfg.charge ?? 1; this._pass = []; this.initMechanisms();
     this.telemetry = { battery:this.battery.v, current:0, speed:0, flywheelRPM:0, targetRPM:0, ready:false, hoodDeg:this.shooter.hood/DEG, turretDeg:0, aim:{ locked:false, inRange:false, yawError:0, solution:null }, jam:false, over:false, brownout:false,
       wheels:this.drive.wheels.map(w => ({ node:w.node, angle:0, omega:0, slip:0, load:0, steer:0 })), mech:{} };
@@ -51,7 +55,7 @@ export class Robot {
     this.shooter2 = n2 ? new Shooter(this, { ...spec.shooter, ...n2, elevDeg:typeof n2.elevDeg === 'number' ? { min:n2.elevDeg, max:n2.elevDeg, default:n2.elevDeg } : n2.elevDeg || spec.shooter.elevDeg, inertia:n2.inertia || spec.shooter.inertia }) : null; this.feeding2 = false;
     this.active = newCmd(); this.pending = newCmd(); this.tick = this.index*3; this.solution = null; this.feeding = false; this.aimI = 0; this.holdYaw = null; this.holdT = 0;
     this.poseErr = [0,0,0]; this.flowerArm = 0; this.scoreArm = 0; this.carry = null; this.trimAz = 0; this.trimEl = 0; this.keyT = 0; this.keyH = 0; this.leanT = 0; this.baseRPM = spec.shooter.defaultRPM || 0; this.manualHood = this.shooter.hood; this.manualTurret = 0;
-    this.chassisErr = 0; this.yawErr = 0; this.ready = false; this.flowerBusy = false; this.hooked = null; if (this.anim) this.anim = this.compileNodes();
+    this.chassisErr = 0; this.yawErr = 0; this.ready = false; this.flowerBusy = false; this.hooked = null; this.hookT = 0; this.arm?.reset(); this.loaderStop = ''; /* what the match loader ran into: flower, wall, robot */ if (this.anim) this.anim = this.compileNodes();
   }
   // ---- geometry helpers (robot frame <-> world)
   toWorld(l, o) { o = rot(this.R, l, o); o[0] += this.p[0]; o[1] += this.p[1]; o[2] += this.p[2]; return o; }
@@ -138,29 +142,32 @@ export class Robot {
     if (++this.tick % LOOP === 0) { Object.assign(this.active, this.pending); copyCmd(this.cmd, this.pending); } // commands take effect one loop after they were sampled
     const en = this.enabled, c = en ? this.active : OFF, held = this.shootable;
     // --- aiming
-    const aiming = en && c.autoAim, act = c.shoot || c.spin;
+    // a ball past the gate cannot be held back: until it has left, launcher and turret stay on the job, whatever the driver does next
+    const gone = this.path.items[0], last = en && !sh.cat && !!gone && gone.s > this.path.gate + 0.003, aiming = en && (c.autoAim || last && this.wasAim), act = c.shoot || c.spin || last; this.wasAim = aiming;
     if (this.tick % AIM_EVERY === 0) { this.drift(AIM_EVERY*dt); this.freeTrapped(); }
-    if (aiming && (held || act)) { if (!this.solution || this.tick % AIM_EVERY === 0) this.solution = solveShot(sim, this); } else this.solution = null;
-    const sol = this.solution, wr = this.w[1];
+    if (aiming && (held || act)) { if (!this.solution || this.tick % AIM_EVERY === 0) { this.solution = solveShot(sim, this); this.trace(this.solution, true); } else if (this.tick % LOOP === 0 && followShot(this, this.solution)) this.trace(this.solution, false); } else { this.solution = null; this.aimT = null; }
+    const sol = this.solution, wr = this.w[1], at = this.aimT, dtAim = at ? sim.time - at.t : 0; // at: how fast yaw and wheel speed have to change just now
     const tz = c.pilot ? 0.2 : TRIM.az, te = c.pilot ? 0.12 : TRIM.el; // a person only nudges auto-aim; rookie AI drivers really spoil it
     this.trimAz = aiming ? clamp(this.trimAz + c.turret*dt*0.25, -tz, tz) : 0; this.trimEl = aiming ? clamp(this.trimEl + c.hood*dt*0.15, -te, te) : 0;
     let yawErr = 0, aim; const trim = Math.abs(c.rpmTrim) < 1 ? 1 + c.rpmTrim*0.2 : null;
     if (sol) {
-      const want = wrap(sol.yaw + this.trimAz - this.yaw - sh.az);
+      const want = wrap(sol.yaw + at.dy*dtAim + this.trimAz - this.yaw - sh.az);
       let t = want; if (sh.free) t = sh.turret + wrap(want - sh.turret); else if (sh.s.turret) { if (t > sh.tMax && t - 2*Math.PI >= sh.tMin) t -= 2*Math.PI; else if (t < sh.tMin && t + 2*Math.PI <= sh.tMax) t += 2*Math.PI; t = clamp(t, sh.tMin, sh.tMax); }
       yawErr = wrap(want - sh.turret); this.chassisErr = sh.s.turret ? wrap(want - t) : want;
-      aim = { turret:t, turretFF:-wr, hood:sol.hood + this.trimEl, rpm:sol.rpm }; if (sol.ok) this.baseRPM = sol.rpm; else aim.rpm = this.baseRPM || sh.maxRPM*0.6;
+      aim = { turret:t, turretFF:at.dy - wr, hood:sol.hood + this.trimEl, rpm:sol.rpm*clamp(1 + at.dn*(dtAim + WHEEL_LAG), 0.92, 1.08) }; if (sol.ok) this.baseRPM = sol.rpm; else aim.rpm = this.baseRPM || sh.maxRPM*0.6;
       this.manualHood = aim.hood; this.manualTurret = sh.turret;
     } else {
       this.keyT = c.turret ? this.keyT + dt : 0; this.keyH = c.hood ? this.keyH + dt : 0; const up = t => { const k = clamp((t - 0.25)/0.9, 0, 1); return k*k; };
       this.manualTurret = clamp(this.manualTurret + c.turret*Math.min(sh.tRate*0.6, TAP + (sh.tRate*0.6 - TAP)*up(this.keyT))*dt, sh.tMin, sh.tMax); this.manualHood = clamp(this.manualHood + c.hood*(TAP_HOOD + (25*DEG - TAP_HOOD)*up(this.keyH))*dt, sh.hoodMin, sh.hoodMax); this.chassisErr = 0;
       aim = { turret:this.manualTurret, turretFF:0, hood:this.manualHood, rpm:this.baseRPM || sh.maxRPM*0.65 };
     }
+    let need = 0, ahead = sol?.ok ? BIAS : 1;                                                                  // need: wheel speed this shot wants with the driver's trim, without the head start for a volley
     if (sol && this.path.volley && (sh.s.feedInterval || 1) < 0.2 && !sh.cat) { // a fast volley slows the wheel ball by ball: aim for the middle of it, as a table tuned on volleys does
       if (!this.feeding) { const w = aim.rpm*Math.PI/30, n = this.path.items.length; const q = w > 1 ? sh.drop(w, 0.0249, sol.speed)/w : 1; this.steady = q < 0.04; this.boost = q < 0.02 ? 0.4*Math.max(0, n - 1)*q : 0; // light wheels pause between shots instead
-        } aim.rpm *= 1 + Math.min(0.05, this.boost || 0);
+        } if (this.boost) ahead = 1 + Math.min(0.05, this.boost);
     }
     aim.rpm = trim ? aim.rpm*trim : aim.rpm + (aiming && !c.pilot ? clamp(c.rpmTrim, -TRIM.rpm, TRIM.rpm) : c.rpmTrim);
+    if (sol?.ok) { need = aim.rpm; aim.rpm *= ahead; }
     // --- drive command
     let turn = c.turn; const steer = sol && (c.shoot && held || c.pilot && act) && Math.abs(this.chassisErr) > 1e-3 && sol.reason !== 'no-hive';
     if (steer) { // chassis aims while shooting (fixed launcher, or turret past its limit), never for a pre-spin: then the driver steers; PD + static-friction kick, driver keeps translation
@@ -177,7 +184,8 @@ export class Robot {
     // --- launcher
     sh.step(dt, aim, act, bat.v, en); const other = this.shooter2 && (sh === this.shooter ? this.shooter2 : this.shooter); if (other) other.step(dt, aim, act, bat.v, en);
     const aligned = !sol || (sol.ok && Math.abs(yawErr) < sol.yawTol && Math.abs(wr) < sh.turnMax), hoodOk = Math.abs(sh.hood - sh.hoodCmd) < 0.7*DEG;
-    this.yawErr = yawErr; const go = sh.ready && hoodOk && (aiming ? !!sol && aligned : true); this.ready = go && act;
+    this.yawErr = yawErr; let fast = true; /* a slow feed gives the wheel time between two balls */ if (need && !sh.cat) { let k = 0; for (const x of this.path.items) if (x.s > this.path.gate + 0.003) k++; const w = sh.shaft.w, slow = (sh.s.feedInterval || 0) >= 0.2, q = w > 1 && !slow ? sh.drop(w, 0.0249, sol.speed)/w : 0, e = sh.liveRPM*(1 - k*q)/need - 1, dip = this.feeding && this.steady ? Math.min(0.05, q*(k + this.path.sent)) : 0; fast = e > -clamp(SURE*sol.lo, 0.03, 0.08) - (slow && this.feeding ? 0.05 : dip) && e < clamp(SURE*sol.hi, 0.03, 0.08); } // the wheel as the next ball will find it: is it right for this shot?
+    const go = sh.ready && fast && hoodOk && (aiming ? !!sol && aligned : true); this.ready = go && act;
     // --- ball path; the feed opens only when ready, one ball at a time, paced by feedInterval
     const now = sim.time, items = this.path.items;
     if (sh.cat) {
@@ -186,11 +194,12 @@ export class Robot {
       if (sh.release) { sh.release = false; const n = Math.min(sh.c.balls, items.length), rows = Math.ceil(sh.c.balls/sh.c.abreast), back = this.path.gate - (rows - 1)*0.071 - (sh.c.abreast > 1 ? 0.11 : 0.012); let k = 1; while (k < n && items[k].s > back) k++; const out = items.splice(0, k).map(i => i.ball); if (out.length) { sh.shootCatapult(out); this.syncHeld(); } }
     } else {
       const second = sh !== this.shooter; this.feeding2 = second && c.shoot && (this.feeding2 || go && now - sh.lastShot >= 0.3); if (this.feeding2 && now - sh.lastShot < 0.05) this.feeding2 = false;
+      if (!this.feeding) this.path.sent = 0;
       if (!c.shoot || !items.length || second) this.feeding = false;
-      else if (this.feeding && this.path.volley) this.feeding = (!aiming || (!!sol && sol.ok && Math.abs(yawErr) < 1.5*sol.yawTol)) && Math.abs(sh.liveRPM - sh.target) < ((sh.s.feedInterval || 0) >= 0.3 || this.steady ? 0.08 : 0.025)*sh.target; // slow feeds have time to recover, and heavy wheels (steady) lose so little per ball that all four score, so their gate never shuts mid-volley; the gate stays open for the volley while wheel and aim are good
+      else if (this.feeding && this.path.volley) this.feeding = (!aiming || (!!sol && sol.ok && Math.abs(yawErr) < 1.5*sol.yawTol && fast)) && Math.abs(sh.liveRPM - sh.target) < ((sh.s.feedInterval || 0) >= 0.3 || this.steady ? 0.08 : 0.025)*sh.target; // slow feeds have time to recover, and heavy wheels (steady) lose so little per ball that all four score, so their gate never shuts mid-volley; the gate stays open for the volley while wheel and aim are good
       else if (!this.feeding && go && now - sh.lastShot >= (sh.s.feedInterval || 0.1) - this.path.feedLead) this.feeding = true;
-      const fired = this.path.step(dt, c.intake, this.feeding, bat.v, c.shoot);
-      for (const it of fired) { sh.shootBall(it.ball); if (!this.path.volley) this.feeding = false; } if (fired.length) this.syncHeld();
+      const fired = this.path.step(dt, c.intake, this.feeding, bat.v, c.shoot || last);
+      for (const it of fired) { sh.shootBall(it.ball); this.path.sent++; if (!this.path.volley) this.feeding = false; } if (fired.length) this.syncHeld();
     }
     if (en && !this.placeInFlower(dt, c)) this.flower(dt, c); // disabled = no powered movement: arms freeze where they are
     bat.step(dt, this.drive.amps + this.path.amps + sh.amps + (other ? other.amps : 0) + ELECTRONICS_A);
@@ -210,6 +219,12 @@ export class Robot {
   }
   /** localisation error of odometry + AprilTags as auto-aim sees it: slow random walk pulled back to zero (4 s), sigma 2 cm and 0.7 deg, estimates */
   drift(h) { const e = this.poseErr, k = h/4, s = Math.sqrt(2*k), rng = this.sim.rng; e[0] += -k*e[0] + 0.02*s*gauss(rng); e[1] += -k*e[1] + 0.02*s*gauss(rng); e[2] += -k*e[2] + 0.7*DEG*s*gauss(rng); }
+  /** Speed at which the solution changes: yaw rad/s, wheel speed 1/s. A jump (another arc, another CELL) is no speed */
+  trace(s, whole) {
+    const a = this.aimT ||= { yaw:0, rpm:0, t:-9, dy:0, dn:0 }, h = this.sim.time - a.t, vx = this.v[0], vz = this.v[2]; if (!s.ok) { this.aimT = { yaw:0, rpm:0, t:this.sim.time, dy:0, dn:0 }; return; }
+    if (vx*vx + vz*vz < 0.0025) { a.dy = a.dn = 0; } else if (h < 0.06) { const y = wrap(s.yaw - a.yaw)/h, n = (s.rpm/(a.rpm || s.rpm) - 1)/h, k = 0.4; if (Math.abs(y) < 6 && Math.abs(n) < 3) { a.dy += k*(y - a.dy); a.dn += k*(n - a.dn); } }
+    a.yaw = s.yaw; a.rpm = s.rpm; a.t = this.sim.time;
+  }
   /** Elevator / arm that drops a ball into the top of a FLOWER (spec.flower.score {height, cycleS, tip?}): cmd.flower with the intake off, robot parked against the FLOWER.
    *  The ball rides up during the first 60 % of the cycle and is let go over the ring only if the FLOWER is under it. */
   placeInFlower(dt, c) {
@@ -226,7 +241,7 @@ export class Robot {
   }
   /** FLOWER mechanism: a wheel/finger that sweeps the bottom POLLEN out of the retrieval opening toward the intake */
   flower(dt, c) {
-    const f = this.spec.flower, on = c.flower && f?.extract; this.flowerArm = clamp(this.flowerArm + (on ? dt : -dt)*4, 0, 1); this.flowerBusy = false;
+    const f = this.spec.flower, on = c.flower && f?.extract; if (this.arm) { this.arm.step(dt, on); this.flowerArm = this.arm.at; this.loaderStop = this.arm.stop; return; } this.flowerArm = clamp(this.flowerArm + (on ? dt : -dt)*4, 0, 1); this.flowerBusy = false;
     if (!on || this.flowerArm < 0.6 || !this.sim.field.flowers) { this.hooked = null; return; }
     const M = this.spec.intake.mouth, sx = this.spec.intake.side === 'back' ? -1 : 1, side = !!f.pos, tips = (f.tips || [f.pos || f.tip || [M.c[0] + sx*M.h[0], 0.04, M.c[2]]]).map(p => this.toWorld(p)); // some robots have one on each side
     const reach = side ? (f.r || 0.025) + 0.045 : Math.min(f.reach || 0.10, 0.085);      // the wheel really has to be at the retrieval opening

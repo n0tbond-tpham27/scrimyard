@@ -361,10 +361,28 @@
   "slip": 0.55
  },
  "flower": {
-  "extract": false,
-  "how": "Not possible with this geometry: the intake roller stands 119 mm above the tile and the cross tube in front of it spans 84-116 mm, so neither fits under the FLOWER pipes that start about 90 mm up, and the roller stays at least 30 mm short of the bottom POLLEN."
+  "extract": true,
+  "how": "Match loader: the front flap swings down in front of the intake (108 deg from folded, 58 deg past the pose drawn in the CAD) and lies there as a ramp that falls 15 deg towards the intake. The robot pushes it over the bottom ring of the FLOWER (9 mm high) into the retrieval opening: the flap gets under the bottom POLLEN, which rolls down the ramp to the running intake, and the next one drops onto the flap. It needs room to swing down, so a robot that stands right in front of a FLOWER has to back up first. POLLEN only. The team shows a flower intake in its Ri3D video (another team calls it a VEX pushback-style mechanism); how it works in detail is worked out here from the CAD.",
+  "tip": [0.306, 0.04, 0],
+  "reach": 0.06,
+  "node": "front_flap",
+  "cycleS": 0.4,
+  "arm": {
+   "pivot": [0.1875, 0.056],
+   "angle": 1.885,
+   "armS": 0.33,
+   "crest": [0.3115, 0.0287],
+   "rest": 11,
+   "half": 0.152,
+   "mu": 0.15,
+   "cen": [0.006, 0.11],
+   "bars": [[0.0136, 0.0828, -0.0069, 0.1345, 0.006, 0.152], [0.003, 0.06, -0.003, 0.13, 0.012, 0.153, 0.164]],
+   "faces": [[[0.0205, 0.079], [-0.0124, 0.1264]], [[-0.0121, 0.1299], [0.0005, 0.1433]], [[0.0043, 0.138], [0.0215, 0.081]]]
+  }
  },
  "prov": {
+  "flower.cycleS": "estimate: the next ball drops 70 mm onto the flap (0.12 s), settles and rolls; same pace as VESPA",
+  "flower.arm": "cad: blade 304 mm wide, 62 mm long, 17 mm thick at the outer edge, thin edge towards the intake. The angle is chosen, not given: at 107 deg the underside lies level 12 mm above the tile, at 108 deg the outer edge just clears the 9 mm ring. A POLLEN passes between ramp and cross tube with 1 mm to spare; in the simulation the lower edge of the ramp is 2 mm lower. Speed: estimate, 330 deg/s, Axon Max under load, rods 1:1. friction 0.15 is an estimate; pushed in, a flap this smooth lifts the ball by itself, a rougher one does not",
   "intake.mouth": "cad: where a POLLEN centre is touched by the rollers (x 0.17-0.22, |z| up to 0.116 between the flap arms); box is shrunk by the 14 mm margin the simulator adds. Roller discs span +-0.132",
   "intake.gear": "cad + estimate: 16T motor pulley and six 43T pulleys are in the CAD; the 43T pulley and belt that join the motor to the second feed shaft are missing, but the 46.9 mm centre distance fits a 77T belt with 16T:43T",
   "intake.accepts": "cad: 69 mm under the fixed roller against a 91 mm NECTAR",
@@ -384,7 +402,7 @@
   "shooter.slip": "estimate: friction model on the CAD gaps (ball stiffness 5-20 N/mm, mu 0.7/0.25) gives exit 0.50-0.56 x main wheel surface speed; upper wheel touches too briefly to add much",
   "shooter.spin": "estimate: same model, backspin; the ball rolls up the fixed rear ribs before it meets the upper wheel",
   "shooter.feedInterval": "estimate: balls in contact arrive every 0.03 s at 2.4 m/s; 0.07 s allows for gaps and wheel recovery (sister robot VESPA publishes 0.2 s per set)",
-  "flower.extract": "cad"
+  "flower.extract": "cad + estimate: pivot, blade and free swing are measured in the CAD. Two Axon Max servos stand one on each side (x 0.057, y 0.110, shafts parallel to the flap axis, 40 mm discs); the rods from them to the flap are missing in the CAD. That the robot has a flower intake: FTC 14343, build thread on Chief Delphi, 'a VEX pushback-style mechanism for flower intaking like the one 19705 WXYZ demonstrated in their Ri3D'. That it is this flap is concluded from the geometry"
  },
  "notes": [
   "One bare motor drives the intake roller and all three feed rollers through 43T:43T belts, so they all start, stop and reverse together.",

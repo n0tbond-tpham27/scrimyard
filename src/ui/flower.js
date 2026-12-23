@@ -1,5 +1,6 @@
 // One button for the FLOWER: hold it near one and the robot lines up, drives in gently, takes the POLLEN (or places its NECTAR) and stops by itself.
 // It only writes the driver's own command, so the simulation and online play know nothing about it. A clear push on a stick wins on that axis; letting go gives everything back at once.
+import { armRoom } from '../sim/robot/arm.js';
 import { clamp, dist2, forward, isNectar, nectarAlliance, right, sideOf, wrap, yawTo } from '../game/geom.js';
 
 export const REACH = 1.05, LIMIT = 4;                    // m between robot and FLOWER from which it helps; balls in CONTROL (G407)
@@ -8,6 +9,7 @@ const TURN = { front: 0, right: Math.PI / 2, back: Math.PI, left: -Math.PI / 2 }
 export const canEmpty = s => !!s?.flower?.extract, canPlace = s => !!s?.flower?.score;
 /** NECTAR goes into a channel of its own that has no launcher: the same button lets it out at the front. */
 export const dropsNectar = s => !!s?.path?.nectar && !s.path.nectar.shooter;
+const nectarOn = me => dropsNectar(me.spec) && me.held.some(isNectar);
 /** What the FLOWER button is called on this robot; '' = it has no use. */
 export const buttonName = s => canEmpty(s) || canPlace(s) ? dropsNectar(s) ? 'FLOWER / drop NECTAR' : 'FLOWER' : dropsNectar(s) ? 'Drop NECTAR' : '';
 
@@ -15,6 +17,7 @@ export class FlowerAssist {
   constructor(sim, me) {
     Object.assign(this, { sim, me, job: null, done: '', was: false }); const s = me.spec, F = s.flower || {}, M = s.intake?.mouth, back = s.intake?.side === 'back', d = s.drive;
     this.tank = d?.type === 'tank'; this.vmax = 1.6;
+    this.room = s.flower?.arm ? armRoom(s) - F.tip[0] + 0.006 : 0;   // m the robot has to stand back from the FLOWER for its match loader to swing down or up
     const side = t => F.side || (Math.abs(t[2]) > (s.dims?.w || 0.4) * 0.4 && Math.abs(t[2]) > Math.abs(t[0]) ? (t[2] > 0 ? 'right' : 'left') : t[0] < 0 ? 'back' : 'front');
     const tips = F.tips || [F.tip || F.pos || (M ? [M.c[0] + (back ? -1 : 1) * M.h[0], 0.04, M.c[2]] : [0.24, 0.04, 0])];
     this.tools = canEmpty(s) ? tips.map(p => ({ p, side: side(p) })) : canPlace(s) ? [F.score.tip || [0.3, 0, 0]].map(p => ({ p, side: F.score.side || side(p) })) : [];
@@ -57,19 +60,40 @@ export class FlowerAssist {
   empty(c, dt) {
     const J = this.job, { f } = J, me = this.me, col = f.column(), low = f.bottomBall(), e = this.error(J.q, f); J.t += dt;
     if (dist2(me.pos.x, me.pos.z, f.pos.x, f.pos.z) > REACH + 0.35) { this.job = null; return c; }                          // the driver took it elsewhere
+    const room = this.room, down = me.flowerArm >= 1; if (J.leave !== undefined) return this.leave(c, e, dt);
+    if (room && nectarOn(me)) return this.shed(c, e, dt);
     // balls on their way from the FLOWER into the robot count as if they were on board, so that no fifth one follows
     for (const b of col) J.seen.add(b); for (const b of J.seen) if (!col.includes(b)) { J.seen.delete(b); if (b.state === 'free') J.out.set(b, 0); }
     const got = this.sideways ? -col.length : this.held; if (!(got <= J.top)) { J.top = got; J.idle = 0; J.tries = J.nudge = 0; }
     for (const [b, t] of J.out) if (b.state !== 'free' || t > 6 || col.includes(b) || dist2(b.pos.x, b.pos.z, me.pos.x, me.pos.z) > 0.45) J.out.delete(b); else J.out.set(b, t + dt);
     const way = this.sideways ? 0 : J.out.size, full = this.held + way >= LIMIT;
-    if (this.held >= LIMIT) { this.end('Full: 4 on board'); return this.drive(c, 0); }
-    if (!full && low && isNectar(low)) { this.end('NECTAR is lowest in this FLOWER. It stays there.'); return this.drive(c, 0); }
-    J.none = col.some(b => !isNectar(b)) ? 0 : (J.none || 0) + dt; if (J.none > 0.5 && !way) { this.end('FLOWER empty'); return this.drive(c, 0); }
-    const loose = [...J.out].find(x => x[1] > 0.5)?.[0]; if (way && loose && (full || J.none > 0.3 || J.out.get(loose) > 1.2)) { if ((J.fetch = (J.fetch || 0) + dt) > 4) { J.fetch = 0; J.out.clear(); if (J.none > 0.3) { this.end('FLOWER empty'); return this.drive(c, 0); } } else return this.fetch({ ...c, flower: false, intake: this.foe() ? 0 : 1 }, c, loose, dt); }
-    const at = this.swing ? J.leg === 4 : e.out < (this.sideways ? 0.065 : 0.05), nectar = dropsNectar(me.spec) && this.nectar > 0, arm = !full && (!nectar || at) && way < 2;  // down at once, up while a ball is on its way in, so that they come one by one; with NECTAR on board the flap waits until the FLOWER keeps it from rolling off
+    if (this.held >= LIMIT) return this.finish('Full: 4 on board', c, e, dt);
+    if (!full && low && isNectar(low)) return this.finish('NECTAR is lowest in this FLOWER. It stays there.', c, e, dt);
+    J.none = col.some(b => !isNectar(b)) ? 0 : (J.none || 0) + dt; if (J.none > 0.5 && !way) return this.finish('FLOWER empty', c, e, dt);
+    const loose = [...J.out].find(x => x[1] > 0.5)?.[0]; if (way && loose && (full || J.none > 0.3 || J.out.get(loose) > 1.2)) { if ((J.fetch = (J.fetch || 0) + dt) > 4) { J.fetch = 0; J.out.clear(); if (J.none > 0.3) return this.finish('FLOWER empty', c, e, dt); } else return this.fetch({ ...c, flower: false, intake: this.foe() ? 0 : 1 }, c, loose, dt); }
+    const at = this.swing ? J.leg === 4 : e.out < (this.sideways ? 0.065 : 0.05), nectar = dropsNectar(me.spec) && this.nectar > 0, arm = room ? down || e.out > room - 0.004 : !full && (!nectar || at) && way < 2;  // down at once, up while a ball is on its way in, so that they come one by one; with NECTAR on board the flap waits until the FLOWER keeps it from rolling off
+    if (room && !down) { J.hold = room + 0.012; if (this.stuckBack(e, dt)) return c; } else J.hold = 0;      // too close for the match loader to swing down: back up just that far, lower it, then in
     const o = { ...c, flower: arm, intake: c.intake < 0 ? c.intake : this.sideways ? 0 : this.foe() ? 0 : e.out < 0.32 && J.lined || way ? 1 : Math.max(0, c.intake) };
-    if (at && J.lined || col.length && !low) J.idle += dt * (low ? 1 : 2.5); if (J.idle > Math.max(1.6, (me.spec.flower.cycleS || 0) * 2.2)) { J.idle = 0; J.back = 0.45; if (++J.tries > (this.swing ? 12 : 4)) { this.end('It does not come loose here. Try again from a little further back.'); return this.drive(c, 0); } } // stuck: a short step back, then in again
-    if (J.back > 0) J.back -= dt; if (this.swing) return this.parkIn(o, c, e, full || J.none > 0.3, dt); return this.steer(o, c, e, dt, full || J.none > 0.3 ? 'stay' : J.back > 0 ? 'back' : 'in');
+    if ((at && J.lined || col.length && !low) && (!room || down)) J.idle += dt * (low ? 1 : 2.5); if (J.idle > Math.max(1.6, (me.spec.flower.cycleS || 0) * 2.2)) { J.idle = 0; J.back = 0.45; if (++J.tries > (this.swing ? 12 : 4)) return this.finish('It does not come loose here. Try again from a little further back.', c, e, dt); } // stuck: a short step back, then in again
+    if (J.back > 0) J.back -= dt; if (this.swing) return this.parkIn(o, c, e, full || J.none > 0.3, dt); return this.steer(o, c, e, dt, full || J.none > 0.3 ? 'stay' : J.back > 0 || room && !down && e.out < room ? this.behind(e) ? 'stay' : 'back' : 'in');
+  }
+  /** Done here. A match loader that lies under the FLOWER's middle ring cannot come up: back out first, then it is raised. */
+  finish(note, c, e, dt) { const J = this.job; if (this.room && this.me.flowerArm >= 1 && e.out < this.room) { J.leave = 0; J.far = e.out; this.note = note; return this.leave(c, e, dt); } this.end(note); return this.drive(c, 0); }
+  leave(c, e, dt) {
+    const J = this.job; if (e.out > J.far + 0.004) { J.far = e.out; J.leave = 0; } else J.leave += dt; const o = { ...c, flower: true, intake: this.held >= LIMIT ? Math.min(0, c.intake) : c.intake };
+    if (e.out > this.room || J.leave > 1) { this.end(this.note); return this.drive(c, 0); } return this.steer(o, c, e, dt, this.behind(e) ? 'stay' : 'back');
+  }
+  /** A robot stands right behind this one: it is not pushed away */
+  behind(e) { const p = this.me.pos, L = (this.me.spec.dims?.l || 0.42) / 2; return this.sim.robots.some(r => { if (r === this.me) return false; const x = r.pos.x - p.x, z = r.pos.z - p.z, a = x * e.n.x + z * e.n.z; return a > 0 && a < L + (r.spec?.dims?.l || 0.42) / 2 + 0.03 && Math.abs(x * e.t.x + z * e.t.z) < 0.36; }); }
+  /** No way back (a wall, a robot)? Says so and gives up instead of forcing it. */
+  stuckBack(e, dt) {
+    const J = this.job, s = this.me.loaderStop, wait = e.out < this.room; if (!wait && !s || !(e.out < (J.far ?? -1) + 0.004)) { if (!s) J.wait = 0; J.far = e.out; } if (wait || s) J.wait = (J.wait || 0) + dt; if (J.wait < 1) return false;
+    this.end(s === 'robot' ? 'A robot is in the way of the match loader.' : s === 'wall' ? 'The match loader has no room to swing down here.' : 'No room to back up, so the match loader cannot swing down.'); return true;
+  }
+  /** NECTAR on board rolls out as soon as the flap opens: let it go beside the FLOWER, not in front of it. */
+  shed(c, e, dt) {
+    const J = this.job; J.side ??= e.yaw > 0 ? -1 : 1; e.yaw = wrap(e.yaw + J.side * 0.95); J.hold = 0.3; const there = e.out > 0.24 && Math.abs(e.yaw) < 0.15; J.shed = (J.shed || 0) + dt;
+    if (J.shed > 5) { this.end('The NECTAR on board is in the way. Drop it first, a little further back.'); return this.drive(c, 0); } const o = this.steer({ ...c, flower: there || this.me.flowerArm > 0.3, intake: Math.min(0, c.intake) }, c, e, dt, there ? 'stay' : e.out < 0.24 ? 'back' : 'in'); J.lined = false; return o;
   }
   /** Tank drive with the tool on its side: ahead of the FLOWER along the wall, then backwards with the tail turned in until the FLOWER sits between the wheels, then straight. */
   parkIn(o, c, e, stay, dt) {
@@ -108,13 +132,13 @@ export class FlowerAssist {
   /** out: metres still to go towards the FLOWER, lat: metres to the side along the wall, yaw: turn still needed */
   error(q, f) { const p = this.me.pos, n = f.normal, x = p.x - q.x, z = p.z - q.z; return { n, t: { x: -n.z, z: n.x }, out: x * n.x + z * n.z, lat: -x * n.z + z * n.x, yaw: wrap(q.yaw - this.me.yaw) }; }
   steer(o, c, e, dt, way) {
-    const J = this.job, me = this.me, a = forward(me.yaw), b = right(me.yaw), v = me.vel, w = me.angvel?.y || 0, stand = this.tank ? STAND_TANK : STAND;
+    const J = this.job, me = this.me, a = forward(me.yaw), b = right(me.yaw), v = me.vel, w = me.angvel?.y || 0, stand = Math.max(this.tank ? STAND_TANK : STAND, J.hold > STAND ? J.hold : 0);
     const blocked = this.sim.robots.some(r => r !== me && dist2(r.pos.x, r.pos.z, J.q.x, J.q.z) < 0.42); J.blocked = blocked; if (blocked) way = 'stay'; // never push another robot out of the way
     const near = J.lined; J.lined = Math.abs(e.lat) < (near ? 0.055 : 0.022) && Math.abs(e.yaw) < (near ? 0.2 : 0.07);
     let turn = clamp(2.6 * e.yaw - 0.25 * w + (Math.abs(e.yaw) > 0.02 && Math.abs(w) < 0.2 ? 0.06 * Math.sign(e.yaw) : 0), -0.8, 0.8), fwd = 0, strafe = 0;
-    const to = J.lined ? this.place ? -0.04 : this.sideways ? 0.045 : 0 : stand; // m from the FLOWER to aim for
+    const to = J.lined ? this.place ? -0.04 : this.sideways ? 0.045 : J.hold || (this.room ? -0.03 : 0) : stand; // m from the FLOWER to aim for
     let vn = clamp(3 * (to - e.out), J.lined ? (e.out < 0.06 ? -0.3 : -0.85) : -1.2, 0.5), vt = clamp(-3.6 * e.lat, -1, 1);
-    if (way === 'back') vn = 0.4; if (way === 'stay') vn = vt = turn = 0;
+    if (way === 'back') vn = J.hold ? clamp(3.5 * (J.hold - e.out) + 0.08, 0.1, 0.5) : 0.5; if (way === 'stay') vn = vt = turn = 0;
     if (!this.tank) {
       const x = vn * e.n.x + vt * e.t.x, z = vn * e.n.z + vt * e.t.z;
       const f = x * a.x + z * a.z, s = x * b.x + z * b.z, kick = (q, k) => Math.abs(q) > 0.015 ? k * Math.sign(q) : 0, mf = v.x * a.x + v.z * a.z, ms = v.x * b.x + v.z * b.z; // friction has to be overcome before anything moves
@@ -144,7 +168,7 @@ export function flowerPrompt(A) {
 }
 /** The button was pressed and there is nothing to do: say why. */
 export function flowerWhy(A) {
-  const s = A.me.spec, near = A.close(); if (A.job || dropsNectar(s) && A.nectar) return ''; if (!A.tools.length) return dropsNectar(s) ? 'No NECTAR on board.' : 'This robot has no match loader, so it cannot empty a FLOWER.';
+  const s = A.me.spec, near = A.close(), stop = A.me.loaderStop; if (stop && !A.job) return stop === 'flower' ? 'Too close: back up a little, then the match loader can swing down.' : stop === 'robot' ? 'A robot is in the way of the match loader.' : 'No room here: back up, then the match loader can swing down.'; if (A.job || dropsNectar(s) && A.nectar) return ''; if (!A.tools.length) return dropsNectar(s) ? 'No NECTAR on board.' : 'This robot has no match loader, so it cannot empty a FLOWER.';
   if (!A.place && A.held >= LIMIT) return 'Full: 4 on board. Shoot first, then the match loader takes POLLEN.'; if (!near) return A.place ? 'Drive up to a FLOWER and keep holding.' : 'Match loader down. Drive up to a FLOWER and keep holding.'; if (A.place) return A.held ? '' : 'Nothing on board to put into the FLOWER.';
   return A.find() ? '' : 'No POLLEN to take at the bottom of this FLOWER.';
 }
