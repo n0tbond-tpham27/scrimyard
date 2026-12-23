@@ -1,5 +1,5 @@
 {
-  "open": false,
+  "open": true,
   "season": 1,
   "repo": "n0tbond-tpham27/scrimyard",
   "about": "Leaderboards per robot. open: true shows the button 'Send to the leaderboard'. season: count it up to start again with empty lists, the old ones stay readable. docs/LEADERBOARD.md"
