@@ -3,9 +3,9 @@ import { h, btn, icon, segmented, select } from '../dom.js';
 import { page, show as showPage, sheet, robotName, getSpec } from '../modes/common.js';
 import { prefs } from '../store.js';
 import { view, isPhone } from '../view.js';
-import { FIELDS, FIELD, BODIES, tidy, encode, decode, MIDDLE } from '../../lab/design.js';
+import { FIELDS, FIELD, BODIES, tidy, nameOf, encode, decode, MIDDLE } from '../../lab/design.js';
 import * as S from '../../lab/store.js';
-import { DATA, level, gain, harm, upgrades, curve, time, MATES, PLAY } from '../../lab/model.js';
+import { DATA, level, gain, harm, upgrades, curve, counted, time, MATES, PLAY } from '../../lab/model.js';
 import * as W from '../../lab/words.js';
 import { run, sum } from '../../lab/duel.js';
 import { gainBar, curveChart, plainBars, gainRows, lineChart, timeBar } from './charts.js';
@@ -29,17 +29,19 @@ export async function open(app, { code = null, tab = null, back = () => app.go('
     const b = (t, k, label) => h('button', { type: 'button', class: 'st', 'aria-label': `${f.name}: ${label}`, onclick: () => set(+(D()[f.k] + k * big).toFixed(2)) }, t); return h('div', { class: 'num' }, b('\u2212', -1, 'less'), i, b('+', 1, 'more'), h('span', { class: 'u' }, f.unit === 'balls' ? '' : f.unit || ''));
   }
   function field(f) {
-    const d = D(); if (f.k === 'each' && !d.flower || f.k === 'fly' && !d.turret) return null; const how = h('p', { class: 'how', hidden: box !== f.k }, f.how), q = h('button', { type: 'button', class: 'q', 'aria-expanded': String(box === f.k), 'aria-label': `How to measure: ${f.name}`, onclick: () => { box = how.hidden ? f.k : null; for (const x of left.querySelectorAll('.how')) x.hidden = true; for (const x of left.querySelectorAll('.q')) x.setAttribute('aria-expanded', 'false'); how.hidden = !box; q.setAttribute('aria-expanded', String(!!box)); } }, '?');
+    const d = D(); if (f.k === 'each' && !d.flower || f.k === 'fly' && !d.turret) return null; const how = h('p', { class: 'how', hidden: box !== f.k }, f.how), q = h('button', { type: 'button', class: 'q', 'aria-expanded': String(box === f.k), 'aria-label': `How to measure: ${f.name}`, onclick: () => { box = how.hidden ? f.k : null; for (const x of left.querySelectorAll('.how:not(.cnt)')) x.hidden = true; for (const x of left.querySelectorAll('.q')) x.setAttribute('aria-expanded', 'false'); how.hidden = !box; q.setAttribute('aria-expanded', String(!!box)); } }, '?');
     const input = f.yes ? (() => { const i = h('input', { type: 'checkbox', 'aria-label': f.name, onchange: () => { change(f.k, i.checked); robot(); again(); left.querySelector(`[data-f=${f.k}] input`)?.focus({ preventScroll: true }); } }); i.checked = !!d[f.k]; return h('label', { class: 'toggle' }, i, h('span', { class: 'sw' })); })()
       : f.of ? (() => { const x = h('select', { 'aria-label': f.name, onchange: () => { change(f.k, +x.value); again(); } }, f.of.map((t, i) => h('option', { value: String(i) }, t))); x.value = String(d[f.k]); return x; })() : number(f);
-    return h('div', { class: 'fd', 'data-f': f.k }, h('span', { class: 'nm' }, f.name), q, input, how);
+    return h('div', { class: 'fd', 'data-f': f.k }, h('span', { class: 'nm' }, f.name), q, input, how, (f.k === 'accel' || f.k === 'half') && h('p', { class: 'how cnt', 'data-cnt': f.k, role: 'status', hidden: true }));
   }
+  /** Under a start or a turn that no motor makes at this top speed: what the lab counts with. */
+  const limits = () => { for (const p of left.querySelectorAll('[data-cnt]')) { const k = p.dataset.cnt, t = W.tooQuick(k, D(), counted(D(), k)); p.textContent = t; p.hidden = !t; } };
   function robot() {
-    const d = D(), keep = left.scrollTop, groups = [...new Set(FIELDS.map(f => f.g))], nm = h('input', { type: 'text', maxlength: '24', value: d.name, 'aria-label': 'Name of this robot', onchange: () => { change('name', nm.value.trim() || 'Robot'); robot(); again(); } });
+    const d = D(), keep = left.scrollTop, groups = [...new Set(FIELDS.map(f => f.g))], nm = h('input', { type: 'text', maxlength: '24', value: d.name, 'aria-label': 'Name of this robot', onchange: () => { change('name', nameOf(nm.value).trim() || 'Robot'); robot(); again(); } });
     left.replaceChildren(h('div', { class: 'lbname' }, st.list.length > 1 ? select('Saved robots', st.list.map((x, i) => [i, x.name]), st.at, v => { st.at = +v; S.save(); robot(); again(); }) : null, h('label', { class: 'field' }, h('span', { class: 'lab' }, 'Name'), nm)),
       h('div', { class: 'lbacts' }, btn('Copy', () => { if (!S.add({ ...D() })) app.notice('There is room for 12 robots. Delete one first.'); robot(); again(); }, { cls: 'flat' }), btn('Share', share, { cls: 'flat', ic: 'link2' }), st.list.length > 1 && btn('Delete', () => ask(), { cls: 'flat' })),
       select('Start again from', [['', 'Choose a robot'], ...BODIES.map(b => [b, robotName(b)]), ['-', 'A plain robot']], '', v => { if (!v) return; const n = D().name; st.list[st.at] = S.fresh(v, n); S.save(); robot(); again(); app.notice(`${n} now has the numbers of ${v === '-' ? 'a plain robot' : robotName(v)}.`); }),
-      ...groups.map(g => h('div', { class: 'gr' }, h('h3', {}, g), FIELDS.filter(f => f.g === g).map(field)))); left.scrollTop = keep;
+      ...groups.map(g => h('div', { class: 'gr' }, h('h3', {}, g), FIELDS.filter(f => f.g === g).map(field)))); limits(); left.scrollTop = keep;
   }
   function ask() { const done = sheet('Delete this robot?', h('p', {}, `"${D().name}" will be gone from this device.`), [btn('Delete', () => { S.drop(st.at); done(); robot(); again(); }, { cls: 'go' })]); }
   function share() {
@@ -59,7 +61,7 @@ export async function open(app, { code = null, tab = null, back = () => app.go('
           hint('Points per match for your ALLIANCE. The thin line is the range: 9 times out of 10 the true average lies in it. Touch an underlined name to see its curve. Steps overlap, so do not add them up. How hard a step is to build, you know better.')), about()];
     },
     curve() {
-      const d = D(), L = curve(d, key, opt()), f = FIELD[key]; return [top, sc(null, 'wide', select('Points against', NUM.filter(x => x.k !== 'each' || d.flower).map(x => [x.k, x.name]), key, v => { key = v; draw(); el.querySelector('.lbmain select')?.focus(); }), curveChart(L, d[key], { x: v => W.fmt(key, v), W: view.W < 700 ? 420 : 720, H: view.H < 520 ? 230 : 320 }), h('p', { class: 'say' }, W.knee(L, key, d[key])), ['near', 'mid', 'far'].includes(key) && hint('If the robot hits less from here, it launches from where it hits more. That is why bad hit rates cost little here.'), hint('Points per match compared with your robot now (the hexagon). The band is the range. Everything else stays as it is.'))];
+      const d = D(); if (key === 'each' && !d.flower) key = 'speed'; /* its box went when the FLOWERS were switched off */ const L = curve(d, key, opt()), at = counted(d, key), note = W.tooQuick(key, d, at); return [top, sc(null, 'wide', select('Points against', NUM.filter(x => x.k !== 'each' || d.flower).map(x => [x.k, x.name]), key, v => { key = v; draw(); el.querySelector('.lbmain select')?.focus(); }), curveChart(L, at, { x: v => W.fmt(key, v), W: view.W < 700 ? 420 : 720, H: view.H < 520 ? 230 : 320 }), h('p', { class: 'say' }, W.knee(L, key, at)), note && h('p', { class: 'say' }, note), ['near', 'mid', 'far'].includes(key) && hint('If the robot hits less from here, it launches from where it hits more. That is why bad hit rates cost little here.'), hint('Points per match compared with your robot now (the hexagon). The band is the range. Everything else stays as it is.'))];
     },
     team() {
       const d = D(), base = level(d).v, M = MATES.map(m => ({ m, l: level(d, { mate: m.D, matePlay: m.play }), h: harm(d, {}, d, { mate: m.D, matePlay: m.play }) })), P = PLAY.filter(([p]) => p !== 'flowers' || d.flower).map(([p, t]) => ({ p, t, g: gain(d, { play: 'cells' }, d, { play: p }), h: harm(d, { play: 'cells' }, d, { play: p }) })), hi = Math.max(...M.map(x => x.l.v));
@@ -85,7 +87,7 @@ export async function open(app, { code = null, tab = null, back = () => app.go('
   }
   const columns = c => { const m = Math.max(...c.rows.map(r => r[1])) || 1; return h('ul', { class: 'lbcols', style: { '--n': c.rows.length } }, c.rows.map(([t, v], i) => h('li', { title: `${t}: ${v.toFixed(2)}` }, h('i', { style: { height: v / m * 100 + '%' } }), h('span', {}, i % 3 === 0 ? t : '')))); };
   const about = () => h('details', { class: 'lbpanel wide lbabout' }, h('summary', {}, 'How far to trust this'), h('ul', {}, W.trust(DATA).map(t => h('li', {}, t))), h('h4', {}, 'What it does not know'), h('ul', {}, W.LIMITS.map(t => h('li', {}, t))));
-  const again = () => { if (cur === 'robot') head(); else draw(); };
+  const again = () => { limits(); if (cur === 'robot') head(); else draw(); };
   function draw() {
     const w = wide(); if (w && cur === 'robot') cur = 'up'; const seg = segmented('Show', TABS(), cur, go); bar.replaceChildren(seg); el.dataset.tab = cur; left.hidden = cur === 'game' || !w && cur !== 'robot'; main.hidden = false; head();
     main.className = 'lbmain scroll t-' + cur; main.replaceChildren(...(cur === 'robot' ? [top] : VIEW[cur]().filter(Boolean))); const m = el.contains(document.activeElement); if (!m && cur !== 'robot') seg.querySelector('[aria-checked=true]')?.focus({ preventScroll: true });

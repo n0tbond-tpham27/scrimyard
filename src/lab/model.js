@@ -57,8 +57,10 @@ export function gain(D1, o1, D2, o2 = o1) {
 export function harm(D1, o1, D2, o2 = o1) { const flip = (D, o) => { const [a, b] = seat(tidy(D), o); return [b, a]; }, x = flip(D1, o1), y = flip(D2, o2), f = q => points(q, ...y).pts - points(q, ...x).pts, v = f(BEST), s = wrong(f, apart(tidy(D1), o1, tidy(D2), o2)); return { v, lo: v - Z * s, hi: v + Z * s, s }; }
 /** Every realistic step for this robot, best first. sure: the whole range is above 0 */
 export function upgrades(D, o) { D = tidy(D); return STEP.map(s => { const c = s.to(D); if (!c) return null; const to = tidy({ ...D, ...c }), g = gain(D, o, to); return { id: s.id, to, change: c, ...g, sure: g.lo > 0 }; }).filter(Boolean).sort((a, b) => b.v - a.v); }
+/** The value the model counts with: a team may type a start or a turn that no motor makes at this top speed */
+export const counted = (D, k) => is(tidy(D), k);
 /** Points against one number, everything else as it is */
-export function curve(D, k, o, n = 24) { D = tidy(D); const f = FIELD[k], a = Math.max(f.lo, k === 'accel' ? least.accel(D) : k === 'half' ? least.half(D) : f.lo), L = [], steps = f.st === 1 && f.hi - f.lo < 10 ? f.hi - f.lo : n; for (let i = 0; i <= steps; i++) { const x = a + (f.hi - a) * i / steps, to = { ...D, [k]: x }; L.push({ x, ...delta(D, to, o) }); } return L; }
+export function curve(D, k, o, n = 24) { D = tidy(D); const f = FIELD[k], a = least[k] ? Math.max(f.lo, least[k](D)) : f.lo, L = [], steps = f.st === 1 && f.hi - f.lo < 10 ? f.hi - f.lo : n; for (let i = 0; i <= steps; i++) { const x = a + (f.hi - a) * i / steps, to = { ...D, [k]: x }; L.push({ x, ...delta(D, to, o) }); } return L; }
 function delta(D, to, o) { const x = seat(D, o), y = seat({ ...to }, o), f = q => points(q, ...y).pts - points(q, ...x).pts, v = f(BEST), s = wrong(f, apart(D, o, to, o)); return { v, lo: v - Z * s, hi: v + Z * s }; }
 /** Where the seconds of TELEOP go, as shares of 1: a straight line through what the simulated robots did */
 export function time(D, o) {

@@ -1,12 +1,12 @@
 // The small display of one player: number and colour, balls on board, what Shoot would do, and his own messages. It answers to the same calls as the big one (ui/hud.js).
 import { h } from '../dom.js';
-import { named, forAction, stick } from '../pad/glyph.js';
+import { hold, forAction, stick } from '../pad/glyph.js';
 import { keyName } from '../input.js';
 import { buttonName } from '../flower.js';
 import { hasWheel } from '../spin.js';
 import { prefs } from '../store.js';
 
-const LAMP = { ready: 'Shoot', wait: 'Aiming', spin: 'Spinning up', idle: null, empty: 'Collect POLLEN', nectar: 'NECTAR only: drop it', wrong: 'Go round the HIVE', far: 'Too far', close: 'Too close', blocked: 'HIVE in the way', angle: 'Bad angle', moving: 'Drive slower', turning: 'Turn slower', tipping: 'HIVE tipping' };
+const LAMP = { ready: 'Shoot', wait: 'Aiming', spin: 'Spinning up', idle: null, empty: 'Collect POLLEN', nectar: 'NECTAR only: drop it', wrong: 'Go round the HIVE', far: 'Too far', close: 'Too close', blocked: 'HIVE in the way', angle: 'Bad angle', moving: 'Drive slower', turning: 'Turn slower', tipping: 'HIVE tipping', auto: 'AUTO', fires: 'Shooting', next: 'Get ready' };
 export class SeatHud {
   /** big: the display that everybody shares; names: ['P1'] or ['P1', 'P2'] with their colours */
   constructor({ big, crew, station, drop }) {
@@ -20,8 +20,8 @@ export class SeatHud {
   toast(text, cls = '', ms = 2600) { const e = h('div', { class: 'toast ' + cls }, text); this.toastBox.append(e); while (this.toastBox.children.length > 2) this.toastBox.firstChild.remove(); setTimeout(() => e.remove(), ms); }
   say(big, small, ms = 1200) { clearTimeout(this.bt); this.banner.hidden = !big; if (!big) return; this.banner.replaceChildren(big, small ? h('small', {}, small) : ''); if (ms) this.bt = setTimeout(() => { this.banner.hidden = true; }, ms); }
   update(sim, me, x) {
-    if (this.n++ % 3) return; const set = (e, t) => { if (e.textContent !== t) e.textContent = t; }, key = a => named(a, x.input), held = me.held;
-    set(this.lamp, x.why === 'over' ? this.drop ? 'Over 4, drop NECTAR' : `Over 4, hold ${key('reverse')}` : x.why === 'jam' ? `Jammed, hold ${key('reverse')}` : LAMP[x.why] || `Hold ${key('shoot')}`);
+    if (this.n++ % 3) return; const set = (e, t) => { if (e.textContent !== t) e.textContent = t; }, I = x.input, held = me.held;
+    set(this.lamp, x.why === 'over' ? this.drop ? 'Over 4, drop NECTAR' : hold('reverse', I, 'Over 4, hold') : x.why === 'jam' ? hold('reverse', I, 'Jammed, hold') : LAMP[x.why] || hold('shoot', I));
     this.slots.forEach((s, i) => { const c = 'slot ' + (held[i]?.kind || ''); if (s.className !== c) s.className = c; });
     const l = [{ off: ['Intake OFF', 'off'], full: ['FULL: shoot first', 'full'], rev: ['Reversing', 'on'] }[x.intake], !x.autoAim && ['Manual aim', 'full'], x.wheel && x.wheel !== 'rest' && x.why !== 'spin' && x.why !== 'ready' && [x.wheel === 'ready' ? 'Flywheel ready' : 'Spinning up', 'on'], x.slow && ['Slow', 'on'], x.trim && [x.trim, 'full']].filter(Boolean), k = JSON.stringify(l); if (k !== this.ck) { this.ck = k; this.chips.replaceChildren(...l.map(([t, c]) => h('span', { class: 'chip ' + c }, t))); }
   }

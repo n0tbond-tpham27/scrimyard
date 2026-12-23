@@ -23,6 +23,8 @@ export class FlowerAssist {
     this.tools = canEmpty(s) ? tips.map(p => ({ p, side: side(p) })) : canPlace(s) ? [F.score.tip || [0.3, 0, 0]].map(p => ({ p, side: F.score.side || side(p) })) : [];
     this.place = canPlace(s) && !canEmpty(s); this.sideways = ['left', 'right'].includes(this.tools[0]?.side); this.swing = this.sideways && this.tank; // cannot slide in sideways: backs in along the wall, like into a parking space
   }
+  /** The FIELD is laid out anew: the job is over, whatever it had counted is gone. */
+  reset() { this.job = null; this.done = this.note = ''; this.was = false; }
   get held() { return this.me.held.length; }
   get nectar() { return this.me.held.filter(isNectar).length; }
   /** NECTAR in a FLOWER is a foul until the last 60 s (G410). */
@@ -171,7 +173,8 @@ export class FlowerAssist {
  */
 export class OnePress {
   constructor() { this.reset(); }
-  reset() { this.go = this.was = this.mute = this.seen = this.pushing = false; this.t = 0; }
+  /** A button that is still down does not count as a new press: it has to be let go first. */
+  reset() { this.mute = this.was = !!this.was; this.go = this.seen = this.pushing = false; this.t = 0; }
   /** down: the button; c: the driver's command; on: the helper is switched on. Returns whether the button counts as held. */
   step(A, dt, { down, c, on }) {
     const push = Math.hypot(c.fwd, c.strafe) > (this.pushing ? 0.12 : 0.25) || Math.abs(c.turn) > (this.pushing ? 0.08 : 0.2) || c.shoot, fresh = push && !this.pushing; this.pushing = push; const first = down && !this.was; this.was = down;

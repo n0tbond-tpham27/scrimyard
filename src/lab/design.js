@@ -32,10 +32,12 @@ export const FIELD = Object.fromEntries(FIELDS.map(f => [f.k, f]));
 const clip = (v, f) => { const x = Math.min(f.hi, Math.max(f.lo, +v)); return Number.isFinite(x) ? Math.round(x / f.st) * f.st : f.lo; };
 /** What cannot be: a slow robot turns slowly, a fast one needs longer to reach its speed. Measured on the simulated robots with nothing but motors and tyres (drive.js). */
 export const least = { accel: D => best.accel(D.speed), half: D => best.half(D.speed) };
+/** A name without signs that a link or a page could stumble over: letters of every script with their marks (Hindi writes its vowels as marks), digits and a few signs. At most 24 letters, never cut through the middle of one. '' when nothing is left. */
+export const nameOf = t => { const s = String(t ?? '').replace(/[^\p{L}\p{M}\p{N} .,'+#-]/gu, '').replace(/^\p{M}+/u, '').slice(0, 24).replace(/[\ud800-\udbff]$/, ''); return /[\p{L}\p{N}]/u.test(s) ? s : ''; };
 /** Any object -> a design with every number inside its limits. */
 export function tidy(o = {}) {
   const D = {}; for (const f of FIELDS) { const v = o[f.k] ?? MIDDLE[f.k]; D[f.k] = f.yes ? (v ? 1 : 0) : f.of ? Math.min(f.of.length - 1, Math.max(0, Math.round(+v) || 0)) : +clip(v, f).toFixed(2); }
-  if (!D.turret) D.fly = 0; D.name = String(o.name ?? '').replace(/[^\p{L}\p{N} .,'+#-]/gu, '').slice(0, 24); return D;
+  if (!D.turret) D.fly = 0; D.name = nameOf(o.name); return D;
 }
 /** The robot every comparison plays with and against: a plain robot with a practised driver. */
 export const MIDDLE = { speed: 1.7, accel: 1.1, half: .8, hold: 4, pick: .5, width: 24, aim: .6, shot: .3, near: 80, mid: 75, far: 60, turret: 0, fly: 0, flower: 0, each: 1, nectar: 0, park: 1, auto: 3, driver: 1 };
@@ -68,9 +70,9 @@ export const STEP = [
 const A = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
 const sum = s => A[[...s].reduce((n, c) => (n * 31 + c.codePointAt(0)) % 9973, 7) % A.length];
 export function encode(D) { D = tidy(D); let s = 'L1'; for (const f of FIELDS) { const n = f.yes || f.of ? D[f.k] : Math.round((D[f.k] - f.lo) / f.st); s += f.yes || f.of || f.hi - f.lo < f.st * 50 ? A[n] : A[Math.floor(n / 50)] + A[n % 50]; } if (D.name) s += '-' + encodeURIComponent(D.name).replace(/%/g, '~'); return s + sum(s); }
-/** The design, or null when the text is damaged. */
+/** The design, or null when the text is damaged. 300: a name of 24 letters takes up to 216 signs (Chinese, Japanese and Korean letters 9 each). */
 export function decode(t) {
-  t = String(t).trim(); if (!/^L1[A-Za-z0-9~._'()!*-]{20,220}$/.test(t) || sum(t.slice(0, -1)) !== t.at(-1)) return null; const o = {}; let i = 2;
+  t = String(t).trim(); if (!/^L1[A-Za-z0-9~._'()!*-]{20,300}$/.test(t) || sum(t.slice(0, -1)) !== t.at(-1)) return null; const o = {}; let i = 2;
   for (const f of FIELDS) { const two = !(f.yes || f.of || f.hi - f.lo < f.st * 50), a = A.indexOf(t[i++]), b = two ? A.indexOf(t[i++]) : 0; if (a < 0 || b < 0) return null; const n = two ? a * 50 + b : a; o[f.k] = f.yes || f.of ? n : f.lo + n * f.st; }
   if (i < t.length - 1) { if (t[i] !== '-') return null; try { o.name = decodeURIComponent(t.slice(i + 1, -1).replace(/~/g, '%')); } catch { return null; } } return tidy(o);
 }

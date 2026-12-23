@@ -27,10 +27,13 @@ export function knee(L, k, at) {
   const seq = up ? L : [...L].reverse(), end = seq.at(-1).v, start = seq[0].v, p = seq.find(q => q.v - start >= .8 * (end - start)); const near = up ? at >= p.x : at <= p.x;
   return `From ${fmt(k, seq[0].x)} to ${fmt(k, seq.at(-1).x)} it is worth ${pts(r0(end - start))}. Four fifths of that are reached at ${fmt(k, p.x)}${near ? ', and you are there already: more brings little.' : '.'}`;
 }
+/** A number that motors do not allow at this top speed. at: what the model counts with; '' when that reads the same as what was typed */
+export const tooQuick = (k, D, at) => fmt(k, at) === fmt(k, D[k]) || at < D[k] ? '' : `${fmt(k, D[k])} is quicker than motors allow with a top speed of ${fmt('speed', D.speed)}. The lab counts ${fmt(k, at)}.`;
+const none = g => !r0(g.lo) && !r0(g.hi);
 /** Two designs side by side. g: gain(A, B) */
-export function versus(g, a, b) { const s = side(g); if (!s) return `Too close to call: ${b} makes ${range(g)} points compared with ${a}.`; return `${s > 0 ? b : a} makes about ${pts(Math.abs(r0(g.v)))} more per match (${s > 0 ? `${r0(g.lo)} to ${r0(g.hi)}` : `${r0(-g.hi)} to ${r0(-g.lo)}`}).`; }
+export function versus(g, a, b) { const s = side(g); if (none(g)) return `No difference: ${a} and ${b} make the same points here.`; if (!s) return `Too close to call: ${b} makes ${range(g)} points compared with ${a}.`; return `${s > 0 ? b : a} makes about ${pts(Math.abs(r0(g.v)))} more per match (${s > 0 ? `${r0(g.lo)} to ${r0(g.hi)}` : `${r0(-g.hi)} to ${r0(-g.lo)}`}).`; }
 /** Full matches against the model. q: sum() of duel.js, g: what the model said */
-export function checked(q, a, b, g) { const s = side(q), fits = g.hi >= q.lo && g.lo <= q.hi; return `After ${q.n} pairs: ${a} ${r0(q.a)}, ${b} ${r0(q.b)}. ${s ? `The difference is ${pts(r0(q.v)).replace('-', '\u2212')} (${range(q)}).` : `Too close to call: ${range(q)} points.`} ${fits ? 'That fits what the model says.' : 'The model says something else. Trust it less for robots like these.'}`; }
+export function checked(q, a, b, g) { const s = side(q), fits = g.hi >= q.lo && g.lo <= q.hi; return `After ${q.n} pairs: ${a} made ${pts(r0(q.a))}, ${b} made ${r0(q.b)}. ${none(q) ? 'No difference.' : s ? `The difference is ${pts(r0(q.v)).replace('-', '\u2212')} (${range(q)}).` : `Too close to call: ${range(q)} points.`} ${fits ? 'That fits what the model says.' : 'The model says something else. Trust it less for robots like these.'}`; }
 const T3 = ([v, lo, hi]) => ({ v, lo, hi }), one = v => (v < 0 ? '\u2212' : v > 0 ? '+' : '') + Math.abs(v).toFixed(1), R = ([v, lo, hi]) => hi - lo < 1.5 ? `${one(lo)} to ${one(hi)}` : `${signed(lo)} to ${signed(hi)}`, num = n => n.toLocaleString('en'), neg = v => String(v).replace('-', '\u2212'), cost = r => `${neg(r0(-r[3]))} to ${neg(r0(-r[2]))}`; // a row [name, value, lo, hi] as what it costs
 /** The cards of the game page: title, one sentence, chart rows [name, value, lo, hi, n], what the values are */
 export function cards(d) {

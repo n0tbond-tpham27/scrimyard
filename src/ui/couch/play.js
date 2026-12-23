@@ -115,7 +115,7 @@ export class CouchPlay extends Play {
     const L = this.single ? this.cams : CAMERAS, rigs = this.single ? [this.rig] : s ? [s.ownRig] : this.seats.map(x => x.ownRig), n = L[(L.findIndex(c => c[0] === rigs[0].mode) + 1) % L.length]; for (const r of rigs) r.set(n[0]);
     if (this.single) { this.cfg.couch.camera = n[0]; this.hud.toast(n[1] + ' camera', '', 1300); } else for (const x of this.seats) if (rigs.includes(x.ownRig)) { x.crew.camera = n[0]; x.hud.toast(n[1] + ' camera', '', 1300); }
   }
-  resetField() { if (!this.practice || this.cfg?.noReset || this.race) return; try { this.sim.match.resetField(); } catch (e) { console.warn(e); } for (const s of this.seats) { s.app.input.resetToggles(); s.spinUp.reset(); s.press.reset(); s.asked = false; s.saidT = s.hintT = s.fullN = 0; s.ownRig.cut = true; } this.wasReset(); }
+  resetField() { if (!this.practice || this.cfg?.noReset || this.race) return; try { this.sim.match.resetField(); } catch (e) { console.warn(e); } for (const s of this.seats) { s.app.input.resetToggles(); s.spinUp.reset(); s.press.reset(); s.flower.reset(); s.asked = false; s.saidT = s.hintT = s.fullN = 0; s.ownRig.cut = true; } this.wasReset(); }
   flip() {}
   who(s) { return s.crew.players.map(p => p.name).join(' and '); }
   pauseBy(s) { this.app.pause(); const o = this.real.overlay; if (o) { const t = `Paused by ${this.who(s)}`; o.querySelector('h2').textContent = t; o.querySelector('.sheet').setAttribute('aria-label', t); } }
