@@ -22,6 +22,11 @@ export const LOOKS = {
   trail: [{ id: 'none', name: 'Off', unlock: free }, { id: 'line', name: 'Chalk line', unlock: skill('cycling', 1) }, { id: 'comb', name: 'Honeycomb', unlock: feat('cycle10') }, { id: 'spark', name: 'Sparks', unlock: skill('escape', 4) }],
   tip: [{ id: 'none', name: 'Off', unlock: free }, { id: 'pop', name: 'Pollen burst', unlock: feat('tip') }, { id: 'rings', name: 'Shockwave', unlock: feat('p1') }, { id: 'drip', name: 'Honey rain', unlock: feat('p2') }, { id: 'swarm', name: 'Swarm', unlock: skill('shooting', 4) }],
 };
+// Ranks of the online mode open some looks as well (ranked/points.js, REWARDS). What was given stays, whatever the rank does later.
+const given = (d, slot, id) => !!d.seen?.gifts?.includes(`${slot}.${id}`);
+for (const [slot] of SLOTS) for (const l of LOOKS[slot]) if (l.unlock !== free) { const own = l.unlock; l.unlock = { ...own, ok: d => own.ok(d) || given(d, slot, l.id) }; }
+/** ids like 'plate.comb'. Returns the names of those that are new in the workshop. */
+export function grant(ids) { const d = Store.get(), had = new Set(d.seen.gifts || []), l = ids.filter(x => !had.has(x)); if (!l.length) return []; const open = new Set(openIds(d)); d.seen.gifts = [...had, ...l]; const fresh = l.filter(x => !open.has(x)); if (fresh.length) d.seen.newLook = [...new Set([...(d.seen.newLook || []), ...fresh])]; Store.commit('look'); return fresh.map(x => { const [s, i] = x.split('.'); return lookById(s, i).name; }); }
 export const lookById = (slot, id) => LOOKS[slot].find(l => l.id === id) || LOOKS[slot][0];
 export const isOpen = (slot, id, doc = Store.get()) => !!LOOKS[slot].find(l => l.id === id)?.unlock.ok(doc);
 /** What the player wears now. A look that is not unlocked (edited file) falls back to the free one. */

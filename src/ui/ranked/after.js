@@ -17,15 +17,15 @@ export function after(app, p, o, go) {
       t0.placed && t1.index > t0.index && h('p', { class: 'rk-new' }, `New division: ${t1.name}`), t0.placed && t1.index < t0.index && h('p', { class: 'rk-new low' }, `Now in ${t1.name}. ${t1.next.points} points bring you back.`)));
   const why = !o.voided && h('ul', { class: 'rk-why' }, o.card && h('li', {}, RED_TEXT), reasons({ before: o.line.before, after: o.line.after, score: o.score, p: o.line.p, games: o.line.games, card: o.card, m: o.m }).map(t => h('li', {}, t)), o.pace < .9 && h('li', {}, `Your device ran the match at ${pct(o.pace)} of real speed. The logbook says so.`), !o.kept && h('li', {}, 'This browser does not let the page save. The rating is gone when you close it.'));
   const root = h('main', { class: 'screen results dark pgwrap rk-after' }, h('div', { class: 'pgres' }, h('div', { class: 'pgscore' }, side('red'), h('strong', {}, o.verdict.title), side('blue')), h('div', { class: 'pgmid scroll' }, move, why, earned && news(earned, 2), note),
-    h('div', { class: 'pgnext' }, h('p', { class: 'pgwho' }, h('b', {}, 'Next'), ` with ${robotName(n.partner.robot)} ${n.partner.rating}, against ${n.opps.map(x => `${robotName(x.robot)} ${x.rating}`).join(' and ')}`), chanceBar(q), h('div', { class: 'pgbar' }, h('div', { class: 'pgmain' }, btn('Next ranked match', go.next, { cls: 'go big', ic: 'play' })), h('div', { class: 'pgside' }, !o.voided && btn('Share', () => share({ m, line: o.line, T: S }), { cls: 'alt' }), btn('Full score', () => { root.replaceWith(detail); app.el = detail; }, { cls: 'flat' }), btn('Ranked', go.home, { cls: 'flat' }))))));
+    h('div', { class: 'pgnext' }, h('p', { class: 'pgwho' }, h('b', {}, 'Next'), ` with ${robotName(n.partner.robot)} ${n.partner.rating}, against ${n.opps.map(x => `${robotName(x.robot)} ${x.rating}`).join(' and ')}`), chanceBar(q), h('div', { class: 'pgbar' }, h('div', { class: 'pgmain' }, btn('Next match', go.next, { cls: 'go big', ic: 'play' })), h('div', { class: 'pgside' }, !o.voided && btn('Share', () => share({ m, line: o.line, T: S }), { cls: 'alt' }), btn('Full score', () => { root.replaceWith(detail); app.el = detail; }, { cls: 'flat' }), btn('Climb', go.home, { cls: 'flat' }))))));
   app.analysisCard?.(p, root);
-  detail.querySelector('.bar')?.replaceChildren(btn('Back', () => { detail.replaceWith(root); app.el = root; }, { cls: 'flat', ic: 'back' }), btn('Next ranked match', go.next, { cls: 'go', ic: 'play' }));
+  detail.querySelector('.bar')?.replaceChildren(btn('Back', () => { detail.replaceWith(root); app.el = root; }, { cls: 'flat', ic: 'back' }), btn('Next match', go.next, { cls: 'go', ic: 'play' }));
   root.padBack = go.home; queueMicrotask(() => { if (matchMedia('(hover:hover)').matches) root.querySelector('.go')?.focus({ preventScroll: true }); }); return root;
 }
 /** Why a match does not count. */
 const VOID = {
   slow: o => `This device ran the match at ${pct(o.pace)} of real speed. Slow motion makes driving easier, so a match below 60 % is not rated. Set Graphics to Low in the settings, or close other programs.`,
-  gone: () => 'Your ranked logbook was deleted while this match was running, in another tab or on the Privacy page. So the result is not rated. The next match counts again.',
-  twice: () => 'Another tab has already finished or closed this match, and only the first result counts. Play ranked in one tab at a time.',
+  gone: () => 'Your Climb logbook was deleted while this match was running, in another tab or on the Privacy page. So the result is not rated. The next match counts again.',
+  twice: () => 'Another tab has already finished or closed this match, and only the first result counts. Play the Climb in one tab at a time.',
 };
 const matchOf = o => ({ ...o.m, ...o.R.me, at: Date.now(), score: o.score, you: o.you, opp: o.opp, how: 'played', card: o.card ? 1 : 0 });

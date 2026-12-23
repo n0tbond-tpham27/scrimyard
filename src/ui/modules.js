@@ -1,7 +1,8 @@
 // Extra screens live in their own files and load only when opened. tab: which tab lists it. line: what it is, in a driver's words.
 import { STATIC } from './contact.js';
 export const MODULES = [
-  { id: 'ranked', tab: 'compete', name: 'Ranked', ic: 'chart', line: 'Even matches, a rating and a division', load: () => import('./ranked/index.js') },
+  { id: 'live', tab: 'compete', name: 'Ranked', ic: 'bolt', line: 'Against real people near your level: ranks, seasons, a ranking', load: () => import('./live.js') },
+  { id: 'ranked', tab: 'compete', name: 'Climb', ic: 'chart', line: 'Against AI drivers, whenever you like: a rating of your own', load: () => import('./ranked/index.js') },
   { id: 'together', tab: 'compete', name: 'Play together', ic: 'link2', line: 'With and against friends: on this device or online', load: () => import('./together.js') },
   { id: 'online', tab: '' /* reached through Play together */, name: 'Online', ic: 'link2', line: 'Drive with and against people in a room', load: () => import('./online.js') },
   { id: 'event', tab: 'compete', name: 'Event', ic: 'cup', line: 'Qualification matches, alliance selection, playoffs', load: () => import('./modes/event.js') },

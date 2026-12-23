@@ -10,7 +10,9 @@
     "fonts": "node fonts.mjs",
     "bundle": "node bundle.mjs",
     "admin": "node --disable-warning=ExperimentalWarning admin.mjs",
-    "replay": "node replay.mjs"
+    "replay": "node replay.mjs",
+    "capacity": "node --disable-warning=ExperimentalWarning capacity.mjs",
+    "share": "node share.mjs"
   },
   "dependencies": { "ws": "^8.18.0" }
 }

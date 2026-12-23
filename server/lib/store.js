@@ -6,13 +6,15 @@ export async function openStore(dir, { kind = 'auto' } = {}) {
   if (dir) fs.mkdirSync(dir, { recursive: true }); if (kind !== 'json') { try { const { DatabaseSync } = await import('node:sqlite'); return new SqliteStore(new DatabaseSync(dir ? path.join(dir, 'scrimyard.db') : ':memory:')); } catch (e) { if (kind === 'sqlite') throw e; } }
   return new JsonStore(dir ? path.join(dir, 'scrimyard.jsonl') : null);
 }
-const REC = { r: 1500, rd: 350, vol: 0.06, games: 0, wins: 0, losses: 0, ties: 0, at: 0 };
+const REC = { r: 1500, rd: 350, vol: 0.06, games: 0, wins: 0, losses: 0, ties: 0, at: 0, pts: null, shield: 0, peak: null }, MORE = { accounts: { team: 'INTEGER', country: 'TEXT' }, ratings: { pts: 'REAL', shield: 'INTEGER DEFAULT 0', peak: 'REAL' } }; // columns that came later: added to an old database on start
+const FIELDS = 'r,rd,vol,games,wins,losses,ties,at,pts,shield,peak';
 
 /* interface
-   account(id) | accountByKey(hash) | accountByTag(name, tag) -> {id,name,tag,region,pass,salt,created,seen,banned,note} | null
+   account(id) | accountByKey(hash) | accountByTag(name, tag) -> {id,name,tag,region,country,team,pass,salt,created,seen,banned,note} | null
    addAccount(a) | setAccount(id, patch) | addKey(hash, id) | dropKeys(id) | removeAccount(id)
-   rating(id, season, ladder) -> {r,rd,vol,games,wins,losses,ties,at} | null | setRating(id, season, ladder, rec) | ladderOf(season) -> rows
-   board(season, ladder, {min, region, limit}) -> [{id,name,tag,region,...rec}] | rank(season, ladder, id, min)
+   rating(id, season, ladder) -> {r,rd,vol,games,wins,losses,ties,at,pts,shield,peak} | null | setRating(id, season, ladder, rec) | ladderOf(season) -> rows
+   board(season, ladder, {min, region, country, team, limit}) -> [{id,name,tag,region,country,team,...rec}], most points first | rank(season, ladder, id, min) | peaks(id) -> highest points ever
+   block(id, other, on) | blocks(id) -> [other] | stale(before) -> ids not seen since | backup(file) | since(at) -> matches
    addMatch(m, playerIds) | matches(id, limit) | match(mid) | meta(k, v?) | addReport(r) | reports(limit) | close() */
 class SqliteStore {
   constructor(db) {
@@ -22,7 +24,8 @@ class SqliteStore {
       CREATE TABLE IF NOT EXISTS ratings(id TEXT, season INTEGER, ladder TEXT, r REAL, rd REAL, vol REAL, games INTEGER, wins INTEGER, losses INTEGER, ties INTEGER, at INTEGER, PRIMARY KEY(id, season, ladder));
       CREATE INDEX IF NOT EXISTS board ON ratings(season, ladder, r DESC);
       CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY, at INTEGER, json TEXT); CREATE TABLE IF NOT EXISTS played(pid TEXT, mid TEXT, at INTEGER, PRIMARY KEY(pid, mid));
-      CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT); CREATE TABLE IF NOT EXISTS reports(at INTEGER, json TEXT);`); this.st = new Map();
+      CREATE TABLE IF NOT EXISTS blocks(id TEXT, other TEXT, at INTEGER, PRIMARY KEY(id, other)); CREATE INDEX IF NOT EXISTS bytime ON matches(at); CREATE INDEX IF NOT EXISTS mine ON played(pid, at);
+      CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT); CREATE TABLE IF NOT EXISTS reports(at INTEGER, json TEXT);`); this.st = new Map(); for (const [t, cols] of Object.entries(MORE)) { const have = new Set(db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name)); for (const c in cols) if (!have.has(c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${cols[c]}`); }
   }
   q(sql) { let s = this.st.get(sql); if (!s) this.st.set(sql, s = this.db.prepare(sql)); return s; }
   one(sql, ...a) { const r = this.q(sql).get(...a); return r ? { ...r } : null; } all(sql, ...a) { return this.q(sql).all(...a).map(r => ({ ...r })); } run(sql, ...a) { this.q(sql).run(...a); }
@@ -30,13 +33,16 @@ class SqliteStore {
   accountByKey(h) { return this.one('SELECT a.* FROM keys k JOIN accounts a ON a.id=k.id WHERE k.hash=?', h); }
   accountByTag(n, t) { return this.one('SELECT * FROM accounts WHERE lname=? AND tag=?', n.toLowerCase(), t); }
   addAccount(a) { this.run('INSERT INTO accounts(id,name,lname,tag,region,created,seen) VALUES(?,?,?,?,?,?,?)', a.id, a.name, a.name.toLowerCase(), a.tag, a.region ?? null, a.created, a.created); }
-  setAccount(id, p) { for (const k of Object.keys(p)) { if (!['name', 'tag', 'region', 'pass', 'salt', 'seen', 'banned', 'note'].includes(k)) throw new Error('field ' + k); this.run(`UPDATE accounts SET ${k}=? WHERE id=?`, p[k] ?? null, id); if (k === 'name') this.run('UPDATE accounts SET lname=? WHERE id=?', p.name.toLowerCase(), id); } }
+  setAccount(id, p) { for (const k of Object.keys(p)) { if (!['name', 'tag', 'region', 'country', 'team', 'pass', 'salt', 'seen', 'banned', 'note'].includes(k)) throw new Error('field ' + k); this.run(`UPDATE accounts SET ${k}=? WHERE id=?`, p[k] ?? null, id); if (k === 'name') this.run('UPDATE accounts SET lname=? WHERE id=?', p.name.toLowerCase(), id); } }
   addKey(h, id) { this.run('INSERT OR REPLACE INTO keys VALUES(?,?)', h, id); } dropKeys(id) { this.run('DELETE FROM keys WHERE id=?', id); }
-  removeAccount(id) { for (const t of ['keys', 'accounts', 'ratings']) this.run(`DELETE FROM ${t} WHERE id=?`, id); this.run('DELETE FROM played WHERE pid=?', id); for (const m of this.all('SELECT id, json FROM matches WHERE json LIKE ?', `%${id}%`)) this.run('UPDATE matches SET json=? WHERE id=?', JSON.stringify(anonymous(JSON.parse(m.json), id)), m.id); }
-  rating(id, s, l) { return this.one('SELECT r,rd,vol,games,wins,losses,ties,at FROM ratings WHERE id=? AND season=? AND ladder=?', id, s, l); }
-  setRating(id, s, l, x) { this.run('INSERT OR REPLACE INTO ratings VALUES(?,?,?,?,?,?,?,?,?,?,?)', id, s, l, x.r, x.rd, x.vol, x.games, x.wins, x.losses, x.ties, x.at); }
-  board(s, l, { min = 5, region = null, limit = 100 } = {}) { return this.all(`SELECT a.id,a.name,a.tag,a.region,r.r,r.rd,r.vol,r.games,r.wins,r.losses,r.ties FROM ratings r JOIN accounts a ON a.id=r.id WHERE r.season=? AND r.ladder=? AND r.games>=? AND a.banned=0 AND (? IS NULL OR a.region=?) ORDER BY r.r DESC LIMIT ?`, s, l, min, region, region, limit); }
-  rank(s, l, id, min = 5) { const me = this.rating(id, s, l); return me && me.games >= min ? this.one('SELECT COUNT(*) n FROM ratings r JOIN accounts a ON a.id=r.id WHERE season=? AND ladder=? AND games>=? AND banned=0 AND r.r>?', s, l, min, me.r).n + 1 : null; }
+  removeAccount(id) { for (const t of ['keys', 'accounts', 'ratings']) this.run(`DELETE FROM ${t} WHERE id=?`, id); this.run('DELETE FROM blocks WHERE id=? OR other=?', id, id); this.run('DELETE FROM played WHERE pid=?', id); for (const m of this.all('SELECT id, json FROM matches WHERE json LIKE ?', `%${id}%`)) this.run('UPDATE matches SET json=? WHERE id=?', JSON.stringify(anonymous(JSON.parse(m.json), id)), m.id); }
+  rating(id, s, l) { return this.one(`SELECT ${FIELDS} FROM ratings WHERE id=? AND season=? AND ladder=?`, id, s, l); }
+  setRating(id, s, l, x) { x = { ...REC, ...x }; this.run(`INSERT OR REPLACE INTO ratings(id,season,ladder,${FIELDS}) VALUES(${Array(14).fill('?').join()})`, id, s, l, ...FIELDS.split(',').map(k => x[k])); }
+  peaks(id) { return this.one('SELECT MAX(peak) p FROM ratings WHERE id=?', id).p; }
+  block(id, other, on) { if (on) this.run('INSERT OR REPLACE INTO blocks VALUES(?,?,?)', id, other, Date.now()); else this.run('DELETE FROM blocks WHERE id=? AND other=?', id, other); } blocks(id) { return this.all('SELECT other FROM blocks WHERE id=?', id).map(r => r.other); }
+  stale(before) { return this.all('SELECT id FROM accounts WHERE seen<? AND banned=0', before).map(r => r.id); } backup(file) { this.db.exec(`VACUUM INTO '${file.replaceAll("'", "''")}'`); } since(at) { return this.all('SELECT json FROM matches WHERE at>=? ORDER BY at', at).map(r => JSON.parse(r.json)); }
+  board(s, l, { min = 5, region = null, country = null, team = null, limit = 100 } = {}) { return this.all(`SELECT a.id,a.name,a.tag,a.region,a.country,a.team,r.r,r.rd,r.vol,r.games,r.wins,r.losses,r.ties,r.pts,r.peak,r.at FROM ratings r JOIN accounts a ON a.id=r.id WHERE r.season=? AND r.ladder=? AND r.games>=? AND a.banned=0 AND (? IS NULL OR a.region=?) AND (? IS NULL OR a.country=?) AND (? IS NULL OR a.team=?) ORDER BY COALESCE(r.pts,r.r) DESC LIMIT ?`, s, l, min, region, region, country, country, team, team, limit); }
+  rank(s, l, id, min = 5) { const me = this.rating(id, s, l); return me && me.games >= min ? this.one('SELECT COUNT(*) n FROM ratings r JOIN accounts a ON a.id=r.id WHERE season=? AND ladder=? AND games>=? AND banned=0 AND COALESCE(r.pts,r.r)>?', s, l, min, me.pts ?? me.r).n + 1 : null; }
   addMatch(m, ids) { this.run('INSERT OR REPLACE INTO matches VALUES(?,?,?)', m.id, m.at, JSON.stringify(m)); for (const p of ids) this.run('INSERT OR REPLACE INTO played VALUES(?,?,?)', p, m.id, m.at); }
   matches(id, limit = 30) { return this.all('SELECT m.json FROM played p JOIN matches m ON m.id=p.mid WHERE p.pid=? ORDER BY p.at DESC LIMIT ?', id, limit).map(r => JSON.parse(r.json)); }
   match(id) { const r = this.one('SELECT json FROM matches WHERE id=?', id); return r && JSON.parse(r.json); }
@@ -49,19 +55,20 @@ const anonymous = (m, id) => ({ ...m, players: m.players.map(p => p.id === id ? 
 /** Everything in memory, every change one line in a file. The file is rewritten on start. Fine for a LAN, use SQLite for a public server. */
 class JsonStore {
   constructor(file) {
-    this.kind = 'json'; this.file = file; Object.assign(this, { acc: new Map(), keys: new Map(), rat: new Map(), mat: new Map(), pl: new Map(), met: {}, rep: [] });
+    this.kind = 'json'; this.file = file; Object.assign(this, { acc: new Map(), keys: new Map(), rat: new Map(), mat: new Map(), pl: new Map(), met: {}, rep: [], bl: new Map() });
     if (file && fs.existsSync(file)) { for (const l of fs.readFileSync(file, 'utf8').split('\n')) if (l) { try { const [op, ...a] = JSON.parse(l); this['_' + op](...a); } catch {} } this.compact(); } // a half-written last line is skipped
   }
-  compact() { const L = []; for (const a of this.acc.values()) L.push(['acc', a]); for (const [h, i] of this.keys) L.push(['key', h, i]); for (const [k, v] of this.rat) L.push(['rat', k, v]); for (const m of this.mat.values()) L.push(['mat', m, [...this.pl].filter(([, l]) => l.includes(m.id)).map(([p]) => p)]); for (const k in this.met) L.push(['met', k, this.met[k]]); for (const r of this.rep) L.push(['rep', r]); fs.writeFileSync(this.file + '.tmp', L.map(x => JSON.stringify(x)).join('\n') + '\n'); fs.renameSync(this.file + '.tmp', this.file); }
+  compact() { const L = []; for (const a of this.acc.values()) L.push(['acc', a]); for (const [h, i] of this.keys) L.push(['key', h, i]); for (const [k, v] of this.rat) L.push(['rat', k, v]); for (const m of this.mat.values()) L.push(['mat', m, [...this.pl].filter(([, l]) => l.includes(m.id)).map(([p]) => p)]); for (const k in this.met) L.push(['met', k, this.met[k]]); for (const r of this.rep) L.push(['rep', r]); for (const [k, l] of this.bl) for (const o of l) L.push(['blo', k, o, true]); fs.writeFileSync(this.file + '.tmp', L.map(x => JSON.stringify(x)).join('\n') + '\n'); fs.renameSync(this.file + '.tmp', this.file); }
   log(op, ...a) { this['_' + op](...a); if (this.file) fs.appendFileSync(this.file, JSON.stringify([op, ...a]) + '\n'); }
-  _acc(a) { this.acc.set(a.id, a); } _key(h, i) { this.keys.set(h, i); } _rat(k, v) { this.rat.set(k, v); } _met(k, v) { this.met[k] = v; } _rep(r) { this.rep.push(r); } _mat(m, ids) { this.mat.set(m.id, m); for (const p of ids) { const l = this.pl.get(p) || []; if (!l.includes(m.id)) l.push(m.id); this.pl.set(p, l); } }
+  _acc(a) { this.acc.set(a.id, a); } _key(h, i) { this.keys.set(h, i); } _rat(k, v) { this.rat.set(k, v); } _met(k, v) { this.met[k] = v; } _rep(r) { this.rep.push(r); } _blo(i, o, on) { const l = this.bl.get(i) || new Set(); if (on) l.add(o); else l.delete(o); this.bl.set(i, l); } _mat(m, ids) { this.mat.set(m.id, m); for (const p of ids) { const l = this.pl.get(p) || []; if (!l.includes(m.id)) l.push(m.id); this.pl.set(p, l); } }
   _nokeys(id) { for (const [h, i] of this.keys) if (i === id) this.keys.delete(h); }
-  _del(id) { this._nokeys(id); this.acc.delete(id); this.pl.delete(id); for (const k of this.rat.keys()) if (k.startsWith(id + '|')) this.rat.delete(k); for (const [k, m] of this.mat) if (m.players.some(p => p.id === id)) this.mat.set(k, anonymous(m, id)); }
+  _del(id) { this._nokeys(id); this.bl.delete(id); for (const l of this.bl.values()) l.delete(id); this.acc.delete(id); this.pl.delete(id); for (const k of this.rat.keys()) if (k.startsWith(id + '|')) this.rat.delete(k); for (const [k, m] of this.mat) if (m.players.some(p => p.id === id)) this.mat.set(k, anonymous(m, id)); }
   account(id) { const a = this.acc.get(id); return a ? { ...a } : null; } accountByKey(h) { return this.account(this.keys.get(h)); } accountByTag(n, t) { for (const a of this.acc.values()) if (a.tag === t && a.name.toLowerCase() === n.toLowerCase()) return { ...a }; return null; }
   addAccount(a) { if (this.accountByTag(a.name, a.tag)) throw new Error('UNIQUE'); this.log('acc', { region: null, pass: null, salt: null, banned: 0, note: null, seen: a.created, ...a }); } setAccount(id, p) { this.log('acc', { ...this.acc.get(id), ...p }); } addKey(h, i) { this.log('key', h, i); } dropKeys(id) { this.log('nokeys', id); } removeAccount(id) { this.log('del', id); if (this.file) this.compact(); }
   rating(id, s, l) { const r = this.rat.get(`${id}|${s}|${l}`); return r ? { ...r } : null; } setRating(id, s, l, x) { this.log('rat', `${id}|${s}|${l}`, { ...REC, ...x }); }
-  rows(s, l, min) { const e = `|${s}|${l}`, o = []; for (const [k, v] of this.rat) if (k.endsWith(e) && v.games >= min) { const a = this.acc.get(k.slice(0, -e.length)); if (a && !a.banned) o.push({ id: a.id, name: a.name, tag: a.tag, region: a.region, ...v }); } return o.sort((a, b) => b.r - a.r); }
-  board(s, l, { min = 5, region = null, limit = 100 } = {}) { return this.rows(s, l, min).filter(r => !region || r.region === region).slice(0, limit); } rank(s, l, id, min = 5) { const i = this.rows(s, l, min).findIndex(r => r.id === id); return i < 0 ? null : i + 1; }
+  rows(s, l, min) { const e = `|${s}|${l}`, o = []; for (const [k, v] of this.rat) if (k.endsWith(e) && v.games >= min) { const a = this.acc.get(k.slice(0, -e.length)); if (a && !a.banned) o.push({ id: a.id, name: a.name, tag: a.tag, region: a.region ?? null, country: a.country ?? null, team: a.team ?? null, ...v }); } return o.sort((a, b) => (b.pts ?? b.r) - (a.pts ?? a.r)); }
+  peaks(id) { let p = null; for (const [k, v] of this.rat) if (k.startsWith(id + '|') && v.peak != null) p = Math.max(p ?? 0, v.peak); return p; } block(i, o, on) { this.log('blo', i, o, !!on); } blocks(i) { return [...this.bl.get(i) || []]; } stale(t) { return [...this.acc.values()].filter(a => a.seen < t && !a.banned).map(a => a.id); } backup(f) { if (this.file) fs.copyFileSync(this.file, f); } since(t) { return [...this.mat.values()].filter(m => m.at >= t).sort((a, b) => a.at - b.at); }
+  board(s, l, { min = 5, region = null, country = null, team = null, limit = 100 } = {}) { return this.rows(s, l, min).filter(r => (!region || r.region === region) && (!country || r.country === country) && (!team || r.team === team)).slice(0, limit); } rank(s, l, id, min = 5) { const i = this.rows(s, l, min).findIndex(r => r.id === id); return i < 0 ? null : i + 1; }
   addMatch(m, ids) { this.log('mat', m, ids); } matches(id, n = 30) { return (this.pl.get(id) || []).slice(-n).reverse().map(i => this.mat.get(i)).filter(Boolean); } match(id) { return this.mat.get(id) || null; }
   meta(k, v) { if (v !== undefined) this.log('met', k, v); return this.met[k] ?? null; } addReport(r) { this.log('rep', r); } reports(n = 50) { return this.rep.slice(-n).reverse(); } close() {}
 }

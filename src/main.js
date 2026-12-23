@@ -134,7 +134,7 @@ const app = {
 };
 
 /** Came by a link to a room, or was in one before a reload. */
-const online = () => { try { return /[#&](join|friend)=/.test(location.hash) || !!sessionStorage.getItem('biobuzz-drive.friends'); } catch { return false; } };
+const online = () => { try { return /[#&](join|friend)=/.test(location.hash) || !!sessionStorage.getItem('biobuzz-drive.friends') || Date.now() - (JSON.parse(localStorage.getItem('biobuzz-drive.server'))?.match || 0) < 240000; /* a ranked match was running a moment ago */ } catch { return false; } };
 
 async function start() {
   wake(true); offer('Reload the page', () => location.reload(), 20000);

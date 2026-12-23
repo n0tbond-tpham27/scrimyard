@@ -1,0 +1,4 @@
+{
+  "server": "",
+  "about": "Address of the ranked server, for example https://scrimyard.duckdns.org. Empty: the game says that online ranked is coming, everything else works. Change only this line. docs/RANKED_ONLINE.md"
+}

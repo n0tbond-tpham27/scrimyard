@@ -42,7 +42,7 @@ export const pace = R => R.real > 20 ? Math.min(1, R.sim / R.real) : 1;
  *  voided: why it does not count: 'slow', 'gone' (the logbook was deleted during the match) or 'twice' (the same match has ended in another tab); then there is no line. */
 function finish(app, p, R) {
   R.ended = true; R.stop(); const s = p.sim.match.score, a = p.me.alliance, { you, opp } = R.now(), card = redCard(p.sim, p.me), v = verdict({ you, opp, card }), score = v.score, k = pace(R), slow = k < SLOW, at = Date.now(), out = { id: R.id, S: R.S, m: R.m, verdict: v, score, you, opp, card, pace: k, R, voided: null };
-  Rec.addMatch(Rec.entryFrom(p.sim, p.me, { kind: 'ranked', label: 'Ranked', stats: p.stats }));
+  Rec.addMatch(Rec.entryFrom(p.sim, p.me, { kind: 'ranked', label: 'Climb', stats: p.stats }));
   Store.change(d => { if (!d.open[R.id]) out.voided = [...d.matches, ...d.voids].some(m => m.id === R.id) ? 'twice' : 'gone'; else if (slow) { out.voided = 'slow'; Book.drop(d, R.id, 'slow', at); } else Book.finish(d, R.id, { score, how: 'played', you, opp, card, pace: k < MARKED ? +k.toFixed(2) : 0 }, at); }); out.T = Store.standing(); out.line = out.voided ? null : out.T.log.find(l => l.id === R.id) || null; out.kept = Store.kept(); if (!out.line) { out.voided ||= 'gone'; out.replay = Promise.resolve(null); return out; }
   const rep = R.rec.replay({ id: R.id, at, build: BUILD, data: dataPrint(app.fieldData, p.sim.robots.map(r => r.spec)) }); out.replay = rep ? encode(rep).then(t => { Store.addTape(R.id, t); return t; }).catch(e => { console.warn('replay', e); return null; }) : Promise.resolve(null); return out;
 }

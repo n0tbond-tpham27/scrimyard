@@ -1,4 +1,4 @@
-// Ranked: where you stand, the next match, the graph, the robots, the logbook and the rules. One tap plays.
+// Climb, the ladder against AI drivers (ranked against people: ui/online/hub.js): where you stand, the next match, the graph, the robots, the logbook and the rules. One tap plays.
 import { h, btn, segmented, select, page, sheet, show, styles, standCard, versus, chanceBar, graph, badge, signed, pct, day, record, outcome, how, station, tierText, TIERS, robotName, prefs, savePrefs, allSpecs, scoreCard } from './kit.js';
 import * as Store from '../../ranked/store.js';
 import { seasonEnd } from '../../ranked/book.js';
@@ -18,11 +18,11 @@ const start = app => { styles(); play(app, { over: (o, p) => after(app, p, o, { 
 
 export async function open(app, left = null) {
   const lost = await Store.sweep(), S = Store.standing(), n = nextMatch(S), me = mine(app), log = lines(S), pane = h('div', { class: 'pane scroll' });
-  const news = left ? note(leftText(S, left)) : lost.length ? note(lost.some(x => x.counted) ? 'The page closed during a ranked match, for the second time in ten matches. It counts as a loss.' : 'The page closed during a ranked match. That can happen, so it does not count. If it happens again within ten matches, it counts as a loss.') : null;
+  const news = left ? note(leftText(S, left)) : lost.length ? note(lost.some(x => x.counted) ? 'The page closed during a Climb match, for the second time in ten matches. It counts as a loss.' : 'The page closed during a Climb match. That can happen, so it does not count. If it happens again within ten matches, it counts as a loss.') : null;
   const draw = () => pane.replaceChildren(segmented('Show', [['line', 'Rating'], ['bots', 'Robots'], ['log', 'Matches'], ['rules', 'Rules']], V.tab, v => { V.tab = v; draw(); pane.scrollTop = 0; }), ...TABS[V.tab](app, S, log));
   const robot = select('Your robot', allSpecs().map(s => [s.id, s.name]), prefs.robot, v => { prefs.robot = v; savePrefs(); app.preload?.(v); side.replaceChildren(...board()); }), auto = select('Your AUTO routine', (app.autos || []).map(a => [a.id, a.name]), me.auto, v => { prefs.setup.auto = v; savePrefs(); });
   const edge = S.me.r > RANGE[1] + 40 ? 'These are the strongest AI drivers there are.' : S.me.r < RANGE[0] - 40 ? 'These are the gentlest AI drivers there are.' : null, board = () => [versus(n, { name: robotName(prefs.robot) }), chanceBar(chance(S.me, n)), edge && h('p', { class: 'hint' }, edge)].filter(Boolean), side = h('div', { class: 'rk-next' }, board()); draw();
-  return show(app, page('Ranked', () => app.go('menu'), h('div', { class: 'body split' }, h('section', { class: 'now' }, news, standCard(S), side, h('div', { class: 'two' }, robot, auto)), pane), btn(S.tier.placed || S.games ? 'Play ranked' : 'Play the first match', () => start(app), { cls: 'go big', ic: 'play' }), 'rank'));
+  return show(app, page('Climb', () => app.go('menu'), h('div', { class: 'body split' }, h('section', { class: 'now' }, news, standCard(S), side, h('div', { class: 'two' }, robot, auto)), pane), btn(S.tier.placed || S.games ? 'Play the next match' : 'Play the first match', () => start(app), { cls: 'go big', ic: 'play' }), 'rank'));
 }
 const note = t => h('p', { class: 'rk-note', role: 'status' }, t);
 const leftText = (S, id) => { const l = S.log.find(x => x.id === id); return l ? `You left, so the match counts as a loss: ${l.games < 5 ? 'one placement match' : signed(l.d) + ' points'}.` : 'You left the match.'; };
@@ -43,7 +43,7 @@ const TABS = {
     return [sub('You with each robot'), tbl('rk-tbl', ['Robot', 'Rating', 'Won-lost'], mineR.map(([id, r]) => [robotName(id), r.n < 5 ? `${Math.max(0, 5 - r.n)} more to rate` : `${Math.round(r.r)} \u00b1 ${Math.round(1.96 * r.rd)}`, record(r)])), h('p', { class: 'hint' }, 'A robot’s own rating counts only the matches you drove with it. It does not change your division.'), sub('You against each robot'), tbl('rk-tbl', ['Robot', 'Matches', 'Won-lost'], vs.map(([id, r]) => [robotName(id), String(r.n), record(r)]))];
   },
   log(app, S, log) {
-    if (!log.length) return [h('p', { class: 'hint' }, 'Your ranked matches are listed here.')];
+    if (!log.length) return [h('p', { class: 'hint' }, 'Your Climb matches are listed here.')];
     return [h('div', { class: 'recs' }, log.slice().reverse().slice(0, 100).map(l => h('button', { type: 'button', class: 'rec', onclick: () => detail(app, l, S) }, h('span', { class: 'no' }, outcome(l.m)), h('span', { class: 'team' }, h('b', {}, `Against ${l.m.opps.map(o => robotName(o.robot)).join(' and ')}`), h('small', {}, [`with ${robotName(l.m.robot)}`, day(l.at), how(l.m), l.m.pace && `${pct(l.m.pace)} speed`].filter(Boolean).join(', '))), h('span', { class: 'n' }, h('b', {}, `${l.m.you}-${l.m.opp}`), h('small', {}, `expected ${pct(l.p)}`)), h('span', { class: 'n' }, h('b', {}, signed(l.d)), h('small', {}, 'points'))))), S.total.n > log.length && h('p', { class: 'hint' }, `${S.total.n - log.length} older matches are counted, but not listed.`)].filter(Boolean);
   },
   rules(app) {
@@ -54,11 +54,11 @@ const TABS = {
       li('Win, tie or loss', 'is all that counts, as in the real ranking. The margin does not matter, so nobody has to run up a score. A RED CARD is a loss.'),
       li('Leaving', 'counts as a loss, and you are asked first. Pausing is fine.'), li('A closed page or a crash', 'does not count, once in ten matches. After that it is a loss.'), li('A slow device:', 'below 60 % of real speed a match does not count, because slow motion is easier. Below 90 % the logbook shows the speed.'),
       li('One match is offered at a time.', 'It stays until you play it.')), sub('Where this lives'),
-    h('p', { class: 'hint' }, 'Your rating is stored on this device only, and a determined person could edit it. So it is for you, not for a public list. Every match can be saved as a proof: it holds the seed and your inputs, and playing it again gives exactly the same match. That is how a server will be able to check results later.'),
+    h('p', { class: 'hint' }, 'Your rating is stored on this device only, and a determined person could edit it. So it is for you, not for a public list. Every match can be saved as a proof: it holds the seed and your inputs, and playing it again gives exactly the same match. Matches against real people are under Ranked, with a rank of their own.'),
     h('div', { class: 'rk-row' }, btn('Save a copy', () => saveFile('scrimyard-ranked.json', Store.copyText(), 'application/json'), { cls: 'flat' }), btn('Load a copy', () => pickFile('.json,application/json', t => { try { const n = Store.loadCopy(t); app.notice(n ? `${n} ${n === 1 ? 'match' : 'matches'} added.` : 'Nothing new in this file.'); open(app); } catch (e) { app.notice(e.message); } }), { cls: 'flat' }), btn('Check a proof', () => paste(app), { cls: 'flat' }), btn('Start over', () => wipe(app), { cls: 'flat' }))];
   },
 };
-function wipe(app) { const done = sheet('Delete your ranked logbook?', [h('p', {}, 'All ranked matches, ratings and seasons on this device are deleted. This cannot be undone. Save a copy first if you are not sure.')], [btn('Delete it', () => { Store.reset(); done(); open(app); }, { cls: 'flat' }), btn('Keep it', () => done(), { cls: 'go' })]); }
+function wipe(app) { const done = sheet('Delete your Climb logbook?', [h('p', {}, 'All Climb matches, ratings and seasons on this device are deleted. This cannot be undone. Save a copy first if you are not sure.')], [btn('Delete it', () => { Store.reset(); done(); open(app); }, { cls: 'flat' }), btn('Keep it', () => done(), { cls: 'go' })]); }
 
 /** One match: what happened to the rating, and its replay. */
 async function detail(app, l, S) {
@@ -69,7 +69,7 @@ async function detail(app, l, S) {
     [watch, code && btn('Save the proof', () => saveFile(`scrimyard-ranked-${m.id}.txt`, code), { cls: 'flat' }), code && btn('Check it', () => check(app, code, res), { cls: 'flat' }), btn('Share', () => share({ m, line: l, T: { ...T, tier: tierAt(l) } }), { cls: watch ? 'flat' : 'go' })].filter(Boolean));
 }
 const tierAt = l => tier(l.after.r, l.games + 1);
-function paste(app) { const t = h('textarea', { class: 'pgcode', rows: '5', 'aria-label': 'Text of the proof', placeholder: 'SR1.' }), res = h('div', { class: 'rk-check', role: 'status' }); sheet('Check a proof', [h('p', {}, 'Paste the proof of a ranked match. The match is played again on your device, and you see whether the result is real.'), t, res], [btn('Load a file', () => pickFile('.txt,text/plain', x => { t.value = x; }), { cls: 'flat' }), btn('Check it', () => check(app, t.value, res), { cls: 'go' })]); }
+function paste(app) { const t = h('textarea', { class: 'pgcode', rows: '5', 'aria-label': 'Text of the proof', placeholder: 'SR1.' }), res = h('div', { class: 'rk-check', role: 'status' }); sheet('Check a proof', [h('p', {}, 'Paste the proof of a Climb match. The match is played again on your device, and you see whether the result is real.'), t, res], [btn('Load a file', () => pickFile('.txt,text/plain', x => { t.value = x; }), { cls: 'flat' }), btn('Check it', () => check(app, t.value, res), { cls: 'go' })]); }
 /** Play a match again in the background and compare. */
 async function check(app, code, box) {
   if (box.busy) return; const say = (...k) => box.replaceChildren(h('p', {}, k)); let rep; try { rep = await decode(code); } catch (e) { return say(e.message); }

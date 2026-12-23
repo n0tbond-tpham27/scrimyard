@@ -1,4 +1,6 @@
-# Ranked against AI drivers
+# Climb: the ladder against AI drivers
+On screen this mode is called **Climb** since 23 December 2026. "Ranked" is the mode against people (docs/RANKED_ONLINE.md), with names of ranks and emblems of its own. Files, keys and stored ratings kept their names.
+
 Even 2v2 matches with a rating and a division. Everything runs in the page and is stored on the device; the server part is prepared (docs/SERVER.md, "Ranked against AI drivers").
 
 | file | what |
