@@ -134,14 +134,16 @@ export class OnlineSession {
     this.playedM = h.m; this.lateEnd = null; this.mine.rd = 0; const self = this, host = this.isHost, cfg = h.cfg.map(c => ({ ...c })), mineAt = cfg.findIndex(c => c.p === this.me), order = cfg.map((_, i) => i); if (mineAt > 0) { order.splice(mineAt, 1); order.unshift(mineAt); } // your robot is always robots[0]
     const netOf = cfg.map((_, i) => order.indexOf(i)), specs = order.map(i => { const c = cfg[i]; return { spec: this.env.robots.resolve(c.robot, c.variant) || this.env.robots.resolve(this.env.robots.fallback), alliance: SEATS[c.seat][0], slot: SEATS[c.seat][1], controller: i === mineAt ? 'player' : c.p ? 'player' : 'bot', bot: c.p ? null : { level: c.level, style: 'offense' }, name: c.p ? c.nick || 'Driver' : 'AI, ' + c.level }; });
     this.game = { m: h.m, cfg, netOf, role: mineAt >= 0 ? 'driver' : 'spectator', host, me: mineAt >= 0 ? 0 : -1, online: true, mode: h.k.mode, robots: specs, sim: null, link: null, session: this,
+      /** host: everything it takes to run the match, here or in a worker (aside/link.js); then far() instead of createSim() */
+      ...host && { hostArgs({ fieldData }) { specs.forEach(r => { r.start = startPose(fieldData, r); }); return { fieldData, robots: specs, mode: h.k.mode, seed: (self.env.random || Math.random)() * 1e9 | 0, options: { hiveCalibration: h.k.cal }, net: { seats: order.map(i => ({ local: i === mineAt, human: !!cfg[i].p, auto: cfg[i].auto })), hz: self.env.fast ? undefined : 20, /* what that service allows */ maxWait: LOAD_WAIT } }; },
+        far(link) { this.sim = link.sim; this.link = link.hostPort({ send: x => self.publish({ m: h.m, ...x }), loaded: () => this.waitingFor().length === 0 }); self.mine.ld = h.m; self.publishMe(); return link.sim; } },
       async createSim({ RAPIER, fieldData }) {
         specs.forEach(r => { r.start = startPose(fieldData, r); }); let sim; const G = this;
         if (host) { // the wire order is the host's own robot order
-          sim = await createSim({ RAPIER, fieldData, robots: specs, mode: h.k.mode, seed: Math.random() * 1e9 | 0, options: { hiveCalibration: h.k.cal } }); G.sim = sim;
-          G.link = new HostLink(sim, { seats: order.map(i => ({ local: i === mineAt, human: !!cfg[i].p, auto: cfg[i].auto })), send: x => self.publish({ m: h.m, ...x }), now: () => self.now(), maxWait: LOAD_WAIT, loaded: () => G.waitingFor().length === 0 });
+          const { net, ...what } = this.hostArgs({ fieldData }); sim = await createSim({ RAPIER, ...what }); G.sim = sim; G.link = new HostLink(sim, { ...net, now: () => self.now(), send: x => self.publish({ m: h.m, ...x }), loaded: () => G.waitingFor().length === 0 });
         } else {
           const hostAt = cfg.findIndex(c => c.p === self.hostPeer), hostOrder = cfg.map((_, i) => i); if (hostAt > 0) { hostOrder.splice(hostAt, 1); hostOrder.unshift(hostAt); }
-          sim = createRemoteSim({ RAPIER, fieldData, robots: specs, map: hostOrder.map(i => order.indexOf(i)), me: G.me, mode: h.k.mode, options: { hiveCalibration: h.k.cal }, send: s => self.publish({ i: s, im: h.m }) }); G.sim = sim; const p = self.peers.get(self.hostPeer); if (p?.presence?.m === h.m) sim.hear(p.presence, self.now() / 1000);
+          sim = createRemoteSim({ RAPIER, fieldData, robots: specs, map: hostOrder.map(i => order.indexOf(i)), me: G.me, mode: h.k.mode, options: { hiveCalibration: h.k.cal }, send: s => self.publish({ i: s, im: h.m }) }); if (!self.env.fast) sim.inputHz = 25; G.sim = sim; const p = self.peers.get(self.hostPeer); if (p?.presence?.m === h.m) sim.hear(p.presence, self.now() / 1000);
         }
         self.mine.ld = h.m; self.publishMe(); return sim;
       },

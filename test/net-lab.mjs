@@ -1,0 +1,95 @@
+// Laboratory for online play: a host and one or more guests with AI stand-ins at the sticks, a simulated network between them, and numbers for what a player feels.
+// node --import ./test/loader.mjs test/net-lab.mjs --net=wifi --seconds=40 --seeds=2 [--style=contact] [--match] [--json]
+// NET_APP=<another copy of app/> measures that copy with the same laboratory (before and after). Everything is seeded: the same line gives the same numbers.
+import RAPIER from 'rapier';
+import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { Link, NETS } from './net-link.mjs';
+const here = new URL('../', import.meta.url), base = process.env.NET_APP ? pathToFileURL(process.env.NET_APP.replace(/\/?$/, '/')) : here, take = p => import(new URL(p, base));
+const [{ createSim }, { HostLink }, { createRemoteSim }, { startPose }, { BotDriver }, geom, { DT, MATCH }] = await Promise.all(['src/sim/engine.js', 'src/net/hostLink.js', 'src/net/remoteSim.js', 'src/net/shared.js', 'src/game/bots.js', 'src/game/geom.js', 'src/shared/constants.js'].map(take));
+export const fieldData = JSON.parse(fs.readFileSync(new URL('assets/field/field.json', here))), spec = id => JSON.parse(fs.readFileSync(new URL(`assets/robots/${id}.json`, here)));
+const FRAME = 4 * DT, rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), STICKS = ['fwd', 'strafe', 'turn', 'intake', 'turret', 'hood', 'shoot', 'spin', 'autoAim', 'flower', 'rpmTrim'];
+export const pct = (a, p) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+
+/** An AI driver that sees only what its own page shows and only moves the sticks. */
+class StandIn {
+  constructor(sim, robot, o, seed) { this.sim = sim; this.robot = robot; if (sim.remote) sim.rng = rng(seed); sim.match.rules ||= { pins: [] }; this.bot = new BotDriver(sim, robot, o, sim.match); }
+  frame(dt) {
+    const { sim, robot: r } = this; if (!['teleop', 'practice'].includes(sim.match.phase) || r.enabled === false) return; if (sim.remote && !sim.keepsSide) for (const a of ['red', 'blue']) { const h = sim.field.hives[a]; if (h.state === 'stable') h.stableSide = h.upSide; }
+    this.bot.update(dt); const c = r.cmd; for (const k of STICKS) if (typeof c[k] === 'number') c[k] = Math.round(Math.max(-1, Math.min(1, c[k])) * 100) / 100; c.pilot = false; c.rpmTrim = 0; this.c = c; 
+  }
+}
+
+/** o: {net, seed, seconds, robots:[{robot, alliance, slot, level, style, human}], mode, skipAuto}. robots[0] is the host's own (or null seat with dedicated: true). */
+export async function run({ net = 'lan', seed = 1, seconds = 40, robots = duel(), mode = 'practice', dedicated = false, look = true, auto = false, onStart, onEvent, onFrame, hostSpeed = 1, guestFps = 60 } = {}) {
+  const N = typeof net === 'string' ? NETS[net] : net, R = robots.map((r, i) => ({ spec: spec(r.robot || 'vespa'), level: 'worlds', style: 'offense', human: true, slot: 1, alliance: i % 2 ? 'blue' : 'red', ...r }));
+  for (const r of R) { r.controller = r.human ? 'player' : 'bot'; r.bot = r.human ? null : { level: r.level, style: r.style }; r.start = startPose(fieldData, r); }
+  const H = await createSim({ RAPIER, fieldData, robots: R, mode, seed, options: { hiveCalibration: 'official' } }); let now = 0, owe = 0, post = 0; const guests = [], bytes = { down: 0, up: 0, n: 0, nu: 0, max: 0 };
+  const link = new HostLink(H, { seats: R.map((r, i) => ({ local: !dedicated && i === 0 && r.human, human: !!r.human, auto: 'preloads-leave' })), now: () => now * 1000, send: x => { const m = JSON.parse(JSON.stringify(x)), n = JSON.stringify(x).length + 24; for (const g of guests) { bytes.down += n / guests.length; bytes.n += 1 / guests.length; bytes.max = Math.max(bytes.max, n); g.down.send({ ...m }, n); } } });
+  for (let i = dedicated ? 0 : 1; i < R.length; i++) if (R[i].human) {
+    const order = R.map((_, k) => k).filter(k => k !== i); order.unshift(i); const g = { i, down: new Link(N, seed * 7919 + i * 31), up: new Link(N, seed * 104729 + i * 17), order };
+    g.sim = createRemoteSim({ RAPIER, fieldData, robots: order.map(k => ({ ...R[k], name: 'R' + k })), map: R.map((_, k) => order.indexOf(k)), me: 0, mode, options: { hiveCalibration: 'official' }, send: s => { bytes.up += s.length + 24; bytes.nu++; g.up.send(s); } });
+    g.down.to = m => g.sim.hear(m, now); g.up.to = s => link.input(i, s); guests.push(g);
+  }
+  link.publish(); if (mode === 'match' && auto) for (let i = 0; i < 40; i++) H.step(); onStart?.({ H, guests, link }); if (mode === 'match') H.match.start(); if (mode === 'match' && !auto) { H.step(); H.match.scoring.assessAuto(); H.match.setPhase('teleop', MATCH.TELEOP); }
+  const drivers = []; if (!dedicated && R[0].human) drivers.push(new StandIn(H, H.robots[0], R[0], seed + 1)); for (const g of guests) { g.driver = new StandIn(g.sim, g.sim.robots[0], R[g.i], seed * 13 + g.i); }
+  const truth = [], T0 = H.time, W = guests.map(g => new Watch(g, H, R)), hostWatch = !dedicated && look ? new Local(H, 0) : null, log = [];
+  for (let f = 0; ; f++) {
+    now += FRAME; for (const g of guests) { g.down.run(now); g.up.run(now); } drivers.forEach(d => d.frame(FRAME)); for (owe += 4 * hostSpeed; owe > 1 - 1e-9; owe--) H.step(); const ev = H.drainEvents(); for (const e of ev) { log.push({ ...e, wall: now }); onEvent?.('host', e); }
+    if (look) { const s = { t: H.time, r: H.robots.map(r => ({ x: r.pos.x, z: r.pos.z, yaw: r.yaw, ready: r.telemetry.ready, held: r.held.length })), b: new Map(H.balls.list.map(b => [b.id, b.state === 'free' ? { ...b.pos } : null])) }; truth.push(s); hostWatch?.frame(); }
+    for (const g of guests) { const slow = Math.round(60 / guestFps); if (f % slow) continue; const m = g.sim; g.driver.frame(FRAME * slow); for (let k = 0; k < Math.min(16, 4 * slow); k++) m.step(); /* a page never makes up more than 1/15 s */ const e = m.drainEvents(); if (onEvent) for (const x of e) onEvent('guest', x); if (look && now > 1.5) W[guests.indexOf(g)].frame(now, e, truth, log); for (const x of e) if (x.type === 'pin' && x.pinner === 0) g.driver.sim.match.rules.pins = [{ pinner: m.robots[0], pinned: m.robots[x.pinned], count: x.count, at: now }]; m.match.rules.pins = m.match.rules.pins.filter(p => now - p.at < 1.3); }
+    onFrame?.({ now, H, guests, link }); if (mode === 'match' ? H.match.phase === 'post' && (post += FRAME) > 0.8 || now > 230 : now > seconds) break;
+  }
+  const out = { net: N.name, seed, seconds: now, kB: { down: bytes.down / now / 1000, up: bytes.up / guests.length / now / 1000, perSecond: bytes.n / now, inputs: bytes.nu / guests.length / now, max: bytes.max }, score: { red: H.match.score.red.total, blue: H.match.score.blue.total }, tips: { red: H.match.score.red.tips, blue: H.match.score.blue.tips }, fouls: H.match.log.filter(l => l.type === 'foul').length, guests: look ? W.map(w => w.done(truth, log, now)) : [], host: hostWatch?.done(now), lag: guests.map(g => g.sim.lag), delay: guests.map(g => g.sim.delay) };
+  out.shots = R.map((_, i) => log.filter(e => e.type === 'shot' && e.robot === i).length); if (!onFrame) { for (const g of guests) g.sim.dispose(); H.dispose(); } return out;
+}
+export const duel = (robot = 'vespa', style = 'offense') => [{ robot, alliance: 'red' }, { robot, alliance: 'blue', style }];
+
+const inside = (r, p, grow = 0) => { const e = geom.extents(r.spec), l = geom.toLocal(r, p), m = r.spec.intake.mouth, front = m.c[0] < 0 ? -1 : 1; return p.y < 0.12 && l.x > e.x0 - grow && l.x < e.x1 + grow && l.z > e.z0 && l.z < e.z1 && !(l.x * front > Math.abs(m.c[0]) - m.h[0] - 0.05); };
+const depth = (a, b) => { const A = geom.footprint(a), B = geom.footprint(b); if (!geom.overlaps(A, B)) return 0; let best = 9; for (const P of [A, B]) for (let i = 0; i < 4; i++) { const p = P[i], q = P[(i + 1) % 4], L = Math.hypot(q.z - p.z, q.x - p.x), x = (q.z - p.z) / L, z = (p.x - q.x) / L, s = Q => Q.map(v => v.x * x + v.z * z), u = s(A), v = s(B); best = Math.min(best, Math.min(Math.max(...u), Math.max(...v)) - Math.max(Math.min(...u), Math.min(...v))); } return best; };
+/** the same questions on the host's own screen: what is left when there is no network. Two robots can overlap by 3 cm as seen from above, bumper in intake */
+class Local {
+  constructor(sim, i) { this.sim = sim; this.r = sim.robots[i]; this.wrong = this.over = this.n = 0; }
+  frame() { this.n++; if (this.sim.balls.list.some(b => b.state === 'free' && inside(this.r, b.pos))) this.wrong++; if (this.sim.robots.some(o => o !== this.r && depth(this.r, o) > 0.04)) this.over++; }
+  done() { return { ballInRobot: this.wrong / this.n * 100, robotInRobot: this.over / this.n * 100 }; }
+}
+/** what the guest sees, held against what really happened */
+class Watch {
+  constructor(g, H) { Object.assign(this, { g, H, err: [], errP: [], yaw: [], jumps: 0, C: [], fr: 0, wrong: 0, over: 0, age: [], hitch: 0, near: [], ballHitch: 0, ballN: 0, owns: [], view: [], got: [], shot: [], ready: [], tip: [], was: null, balls: [], ballErr: [], shake: [], press: [], freeN: 0 }); }
+  own() { const s = this.g.sim; return s.predicting && s.ref ? s.ref.t + s.L - s.ref.l : null; }
+  frame(now, ev, truth) {
+    const s = this.g.sim, me = s.robots[0], G = this.g; if (s.T === null) return; this.fr++; const t = this.own(); this.owns.push([now, t]);
+    if (t !== null) { const near = s.robots.some(o => o !== me && Math.hypot(o.pos.x - me.pos.x, o.pos.z - me.pos.z) < 0.62); this.view.push({ now, t, x: me.pos.x, z: me.pos.z, yaw: me.yaw, near, do: (c => `${c.shoot ? 'shoot ' : ''}${c.flower ? 'flower ' : ''}${c.autoAim ? 'aim ' : ''}${c.intake} v${Math.hypot(me.vel.x, me.vel.z).toFixed(1)} x${me.pos.x.toFixed(1)} z${me.pos.z.toFixed(1)}`)(me.cmd), C: { ...s.C }, shown: s.shownPose?.(0) }); }
+    if (s.balls.list.some(b => b.state === 'free' && inside(me, b.pos))) this.wrong++; if (s.robots.some(o => o !== me && depth(me, o) > 0.04)) this.over++;
+    if (process.env.TAKEN && s.near && s.near.wrong.got + s.near.wrong.shot !== this.w0) { this.w0 = s.near.wrong.got + s.near.wrong.shot; if (this.w0) console.log('taken', now.toFixed(2), JSON.stringify(s.near.wrong), 'host held', this.H.robots[G.i].held.map(b => b.id).join(), 'here', me.held.map(b => b.id).join(), this.H.robots[G.i].telemetry.jam); }
+    const held = me.held.length, c = me.cmd; if (this.was) { if (me.telemetry.ready && !this.was.ready) this.ready.push(now); if (c.shoot && !this.was.shoot) this.press.push(now); } this.was = { ready: me.telemetry.ready, held, shoot: c.shoot };
+    const heldNow = new Set(me.held.map(b => b.id)); for (const id of heldNow) if (!this.hand?.has(id)) this.got.push({ id, now }); this.hand = heldNow;
+    for (const e of ev) { if (e.type === 'shot' && e.robot === 0) this.shot.push({ now, ball: e.ball }); if (e.type === 'hiveTip') this.tip.push(now); }
+    this.pos ||= []; this.pos.push({ now, T: s.T, o: s.robots.map((r, d) => d ? { x: r.pos.x, z: r.pos.z, i: G.order[d], d: Math.hypot(r.pos.x - me.pos.x, r.pos.z - me.pos.z) } : null), b: new Map(s.balls.list.filter(b => b.state === 'free').map(b => [b.id, { ...b.pos, why: b.fly ? 'fly' : b.mine ? 'mine' : 'far', by: b.launchedBy }])) });
+  }
+  done(truth, log, end) {
+    const at = t => { let lo = 0, hi = truth.length - 1; if (t < truth[0].t - 1e-6 || t > truth[hi].t) return null; while (hi - lo > 1) { const m = lo + hi >> 1; if (truth[m].t <= t + 1e-6) lo = m; else hi = m; } const a = truth[lo], b = truth[hi], k = Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t || 1))); return { r: a.r.map((p, j) => { const q = b.r[j]; return { x: p.x + (q.x - p.x) * k, z: p.z + (q.z - p.z) * k, yaw: p.yaw + wrap(q.yaw - p.yaw) * k }; }), a, b }; }, i = this.g.i, mins = (end - 1.5) / 60;
+    const E = [], EP = [], Y = [], YP = []; for (const v of this.view) { const q = at(v.t); if (!q) continue; const p = q.r[i], d = Math.hypot(p.x - v.x, p.z - v.z) * 100, y = Math.abs(wrap(p.yaw - v.yaw)) * 57.3; (v.near ? EP : E).push(d); (v.near ? YP : Y).push(y); }
+    // corrections one would see: the pose was moved by more than 2 cm or 2 degrees within a quarter of a second without the sticks asking for it
+    let seen = 0, busy = -1; const V = this.view; for (let k = 0, j = 0; k < V.length; k++) { while (V[k].now - V[j].now > 0.25) j++; const a = V[j].C, b = V[k].C; if (V[k].now > busy && (Math.hypot(a.x - b.x, a.z - b.z) > 0.02 || Math.abs(a.a - b.a) > 0.035)) { seen++; busy = V[k].now + 0.35; if (process.env.SEEN) console.log('seen', V[k].now.toFixed(2), 'cm', (Math.hypot(a.x - b.x, a.z - b.z) * 100).toFixed(1), 'deg', ((b.a - a.a) * 57.3).toFixed(1), V[k].near ? 'beside another' : '', V[k].do); } } const jumps = this.g.sim.jumps ?? 0;
+    // when the robot on this screen reached the moment at which something happened on the host, and when the screen showed it
+    const reach = t => { for (const [w, o] of this.owns) if (o !== null && o >= t) return w; return null; }, lagOf = (events, shown, key) => { const out = [], used = new Set(); for (const e of events) { const w = reach(e.t); if (w === null) continue; const s = shown.find((x, k) => !used.has(k) && (key ? x[key] === e.ball : true) && Math.abs((x.now ?? x) - w) < 0.8); if (s === undefined) continue; used.add(shown.indexOf(s)); out.push(((s.now ?? s) - w) * 1000); } return out; };
+    const mine = log.filter(e => e.robot === i), got = lagOf(mine.filter(e => e.type === 'intake'), this.got, 'id'), shot = lagOf(mine.filter(e => e.type === 'shot'), this.shot, 'ball'); const rd = []; for (let k = 1; k < truth.length; k++) if (truth[k].r[i].ready && !truth[k - 1].r[i].ready) rd.push({ t: truth[k].t }); const ready = lagOf(rd, this.ready);
+    const tips = log.filter(e => e.type === 'hiveTip'), tip = tips.map(e => { const s = this.tip.find(x => x >= e.wall - 0.4 && x - e.wall < 1.5); return s === undefined ? null : (s - e.wall) * 1000; }).filter(x => x !== null);
+    // others: how old they are, and whether they move as they did
+    let hitch = 0, n = 0, bh = 0, bn = 0; const age = [], offNow = [], P = this.pos || []; for (let k = 1; k < P.length; k++) { const a = P[k - 1], b = P[k], tr = truth[Math.min(truth.length - 1, Math.round(b.now / FRAME) - 1)]; for (let d = 1; d < b.o.length; d++) { const u = a.o[d], v = b.o[d], q0 = at(a.T), q1 = at(b.T); if (!q0 || !q1 || !tr) continue; n++; const dx = v.x - u.x - (q1.r[v.i].x - q0.r[v.i].x), dz = v.z - u.z - (q1.r[v.i].z - q0.r[v.i].z); const w = P[k - 2]?.o[d]; if (w && Math.hypot(v.x - 2 * u.x + w.x, v.z - 2 * u.z + w.z) > 0.012) hitch++; /* 0.7 m/s faster or slower from one picture to the next */ if (v.d < 0.8) offNow.push(Math.hypot(v.x - tr.r[v.i].x, v.z - tr.r[v.i].z) * 100); age.push((tr.t - b.T) * 1000); }
+      for (const [id, v] of b.b) { const u = a.b.get(id); if (!u) continue; const s = Math.hypot(v.x - u.x, v.y - u.y, v.z - u.z), q = P[k - 2]?.b.get(id); if (!q) continue; const w = Math.hypot(u.x - q.x, u.y - q.y, u.z - q.z); if (s < 0.004 && w < 0.004) continue; bn++; if (Math.hypot(v.x - 2 * u.x + q.x, v.y - 2 * u.y + q.y, v.z - 2 * u.z + q.z) > 0.03 + 0.5 * w) { bh++; if (process.env.HITCH) console.log('hitch', b.now.toFixed(2), 'ball', id, u.why + '>' + v.why, 'by', v.by, 'step', w.toFixed(3), '>', s.toFixed(3), 'y', v.y.toFixed(2)); } } }
+    // from pressing Shoot to the first ball on the screen
+    const press = []; for (const p of this.press) { const s = this.shot.find(x => x.now >= p); if (s && s.now - p < 1.2) press.push((s.now - p) * 1000); }
+    const m = a => Math.round(pct(a, 0.5)), q = a => ({ mid: +pct(a, 0.5).toFixed(1), p95: +pct(a, 0.95).toFixed(1), n: a.length });
+    return { own: q(E), ownTurn: q(Y), contact: q(EP), contactTurn: q(YP), seenPerMin: +((seen + jumps) / mins).toFixed(1), jumps, ballInRobot: +(this.wrong / this.fr * 100).toFixed(1), robotInRobot: +(this.over / this.fr * 100).toFixed(1), pickup: q(got), shot: q(shot), ready: q(ready), press: q(press), tip: q(tip), age: m(age), nearOff: q(offNow), hitchPerMin: +(hitch / mins).toFixed(1), ballHitch: +(bh / Math.max(1, bn) * 100).toFixed(2), taken: this.g.sim.near ? this.g.sim.near.wrong : null, takenPerMin: this.g.sim.near ? +((this.g.sim.near.wrong.got + this.g.sim.near.wrong.shot) / mins).toFixed(1) : 0 };
+  }
+}
+if (process.argv[1]?.endsWith('net-lab.mjs')) {
+  const o = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v = '1'] = a.replace(/^--/, '').split('='); return [k, v]; })), seeds = +(o.seeds || 1), t = Date.now(), res = [];
+  for (const net of (o.net || 'lan').split(',')) for (let s = 1; s <= seeds; s++) { const r = await run({ net, seed: s + +(o.from || 0), seconds: +(o.seconds || 40), mode: o.match ? 'match' : 'practice', robots: ((R) => o.swap && (s + +(o.from || 0)) % 2 === 0 ? R.map(r => ({ ...r, alliance: r.alliance === 'red' ? 'blue' : 'red' })) : R)(duel(o.robot || 'vespa', o.style === 'contact' ? 'defense' : 'offense').map(r => ({ ...r, level: o.level || 'worlds' }))), look: !o.points, guestFps: +(o.guestFps || 60), hostSpeed: +(o.hostSpeed || 1) }); res.push(r); if (o.points) { const a = o.swap && (s + +(o.from || 0)) % 2 === 0 ? ['blue', 'red'] : ['red', 'blue']; console.log(JSON.stringify({ net, seed: s, host: r.score[a[0]], guest: r.score[a[1]], tips: a.map(x => r.tips[x]), shots: r.shots, fouls: r.fouls })); } else if (o.json) console.log(JSON.stringify(r)); }
+  if (o.points) process.exit(0);
+  if (!o.json) { const by = Map.groupBy(res, r => r.net), avg = (l, f) => { const v = l.map(f).filter(Number.isFinite); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN; }, rows = {}; for (const [k, l] of by) { const g = r => r.guests[0]; rows[k] = Object.fromEntries([['own cm', r => g(r).own.mid], ['p95', r => g(r).own.p95], ['turn p95', r => g(r).ownTurn.p95], ['contact cm', r => g(r).contact.n > 20 ? g(r).contact.mid : NaN], ['c p95', r => g(r).contact.n > 20 ? g(r).contact.p95 : NaN], ['seen/min', r => g(r).seenPerMin], ['pickup ms', r => g(r).pickup.n ? g(r).pickup.mid : NaN], ['shot ms', r => g(r).shot.n ? g(r).shot.mid : NaN], ['press ms', r => g(r).press.n ? g(r).press.mid : NaN], ['ready ms', r => g(r).ready.n ? g(r).ready.mid : NaN], ['tip ms', r => g(r).tip.n ? g(r).tip.mid : NaN], ['age ms', r => g(r).age], ['taken back/min', r => g(r).takenPerMin], ['near off cm', r => g(r).nearOff.n > 20 ? g(r).nearOff.mid : NaN], ['ball in %', r => g(r).ballInRobot],  ['robot in %', r => g(r).robotInRobot], ['on host', r => r.host?.robotInRobot], ['hitch/min', r => g(r).hitchPerMin], ['ballhitch %', r => g(r).ballHitch], ['kB down', r => r.kB.down], ['up', r => r.kB.up], ['host pts', r => r.score.red], ['guest pts', r => r.score.blue]].map(([n, f]) => [n, +avg(l, f).toFixed(1)])); } console.table(Object.fromEntries(Object.keys(Object.values(rows)[0]).map(n => [n, Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, r[n]]))]))); console.log('wall', (Date.now() - t) / 1000 | 0, 's'); }
+  process.exit(0);
+}

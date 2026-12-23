@@ -69,8 +69,8 @@ The driver is the account of the online part: header `Authorization: Bearer <dev
 |---|---|
 | One match | about 0.26 of a core with four AI drivers (shared 2-core Linux machine) |
 | Three ranked 1v1 matches at once on one worker | 0.88 of a core (median), all in real time, replays identical |
-| Data to one player | about 7.4 kB/s, or 27 MB an hour |
-| 45 ms one-way delay, 25 ms jitter, 5 % of packets stalled 220 ms | input to confirmed state 126 to 147 ms; own robot corrected by 1.7 cm median, 15.7 cm p95 |
+| Data to one player | 11 to 17 kB/s, 40 to 60 MB an hour (30 snapshots a second) |
+| 45 ms one-way delay, 25 ms jitter, 5 % of packets stalled 220 ms | input to confirmed state 126 to 147 ms; own robot corrected by 1.7 cm median, 15.7 cm p95 (22 December; newer numbers in MULTIPLAYER.md) |
 | 200 simulated drivers, 4 hours | wait 2 to 5 s median, 26 to 33 s p95; ratings follow real skill with a correlation of 0.94 |
 Count on two to three matches per core. When all are busy, nobody is called to a match until one is free.
 
@@ -97,6 +97,8 @@ Disks cost $0.15 to $0.25 per GB, traffic $0.02 to $0.15 per GB. One core means 
 - A driver can delete themselves on the Driver tab. Old matches then stay without the name. Replay files hold no names.
 - Before a public launch: an adult who is responsible, a contact address, an age and consent decision, and new text on the Privacy and Terms pages.
 - The device key is the login. On plain `http` somebody on the same Wi-Fi could read it, so do not reuse a passphrase from elsewhere.
+
+**Tests on a busy machine:** `test/ws.test.mjs` waits for things to happen, not for times, and judges accuracy only roughly. The exact numbers are in `../test/net-feel.test.mjs`, which has a clock of its own.
 
 ## Limits
 - A modified page can still aim or drive by itself. The server only guarantees that the physics and the score are real.

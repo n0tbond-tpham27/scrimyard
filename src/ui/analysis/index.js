@@ -11,7 +11,7 @@ const quiet = f => (...a) => { try { return f(...a); } catch (e) { console.warn(
 export function attach(app, play) {
   if (play.analysis || play.practice || play.cfg?.online && !play.sim?.match) return null; const me = play.cfg?.watch || play.cfg?.couch ? -1 : 0, rec = new Recorder(play.sim, { me, balance: play.sim.options?.hiveCalibration || 'official' }), A = play.analysis = { rec, off: false, log: null, at: null }, { event, step } = play;
   const safe = f => (...a) => { if (!A.off) try { f(...a); } catch (e) { A.off = true; console.warn('analysis', e); } }, ev = safe(e => rec.event(e)), sm = safe(() => rec.sample()); play.event = e => { event.call(play, e); ev(e); }; play.step = dt => { step.call(play, dt); sm(); };
-  A.finish = () => { if (A.log || A.off || rec.S.length < 20) return A.log; try { A.log = rec.finish(); } catch (e) { A.off = true; console.warn('analysis', e); } return A.log; }; if (play.cfg?.watch && prefs.view.odds) import('./live.js').then(m => m.bar(play, rec)).catch(e => console.warn(e)); return A;
+  A.finish = () => { if (A.log || A.off || rec.S.length < 20 || play.sim.joined > 3 /* loaded again in the middle of an online match: half a match would be read wrongly */) return A.log; try { A.log = rec.finish(); } catch (e) { A.off = true; console.warn('analysis', e); } return A.log; }; if (play.cfg?.watch && prefs.view.odds) import('./live.js').then(m => m.bar(play, rec)).catch(e => console.warn(e)); return A;
 }
 const names = play => play.sim.robots.map(r => r.spec.name);
 /** Stores the log and returns {log, at, names}, or null when there is nothing to look at. */

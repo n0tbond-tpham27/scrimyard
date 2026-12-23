@@ -5,11 +5,13 @@ import { h, btn, icon } from './dom.js';
 import { allSpecs } from '../render/assets.js';
 import { isOurs } from './specs.js';
 import { CONTACT, SERVED, STATIC } from './contact.js';
+import { friendsOn, services } from '../net/p2p/services.js';
 import { creditOf, openAdd, openTeams } from './teams.js';
 
 /** Change this whenever the wording of any page changes. */
 export const UPDATED = '23 December 2026';
 
+const FRIENDS = !SERVED && friendsOn(); // rooms between browsers, see net/p2p/services.js
 const STORE = 'biobuzz-drive'; // every key the game saves starts with this
 const FIRST = () => h('em', {}, 'FIRST');
 const p = (...k) => h('p', {}, k), ul = (...items) => h('ul', {}, items.filter(Boolean).map(i => h('li', {}, i)));
@@ -26,10 +28,12 @@ const terms = go => [
     p('It is unofficial. ', FIRST(), ' did not make, check or approve it, and neither did the other teams and companies whose robots appear in it.')),
   sec('Who can use it', p('Anyone can play alone. If you are a minor, and the law where you live asks for it, get the OK of a parent, guardian or teacher first.'),
     SERVED ? p('Online play runs on the server that sent you this page. The person or team who runs it decides who may join, and their school or event rules apply too.')
+      : FRIENDS ? p('Online rooms are for people who know each other. Your browsers connect directly, and the others in a room can find out your internet address. If you are under 18, ask a parent, guardian or teacher before you play online, and play only with people you know.')
       : STATIC ? p('This version is single-player: you play alone or with and against AI drivers.')
       : p('Online rooms run on the site that hosts this page, so everyone in a room needs to meet that site’s age limit. If you are younger, play against the AI instead.')),
-  !STATIC && sec('Fair play and chat', p('In online rooms you agree to:'), ul('be kind: no insults, threats, harassment, hate or sexual content', 'keep private details out of names and chat, both yours and other people’s', 'use a name that does not pretend to be another person, team or official', 'leave the software of other players and the service alone: no flooding, breaking in or modified clients'),
+  (FRIENDS || !STATIC) && sec('Fair play and chat', p('In online rooms you agree to:'), ul('be kind: no insults, threats, harassment, hate or sexual content', 'keep private details out of names and chat, both yours and other people’s', 'use a name that does not pretend to be another person, team or official', 'leave the software of other players and the service alone: no flooding, breaking in or modified clients'),
     SERVED ? [p('If someone behaves badly, mute them, leave the room, or report them. Reports go to whoever runs this server. Nobody watches rooms live, so tell an adult or the organiser if something is urgent.'), p('In ranked matches, leaving early or not showing up can cost you the match, and leaving during a match counts as a loss.')]
+      : FRIENDS ? p('Nobody moderates the rooms, and there is no typed chat, only fixed phrases. If someone behaves badly, the host can remove them, and everybody can leave and open a new room. The host’s computer decides the score, so a result from a room proves nothing.')
       : p('Nobody moderates the rooms. If someone behaves badly, leave the room and open a new one that is not listed. The person who shares this page can also withdraw access to it.')),
   sec('Robots and trademarks', p('Each robot design belongs to the team or company that made it. Names and trademarks belong to their owners. Playing the game gives you no rights to any of them, so ask the owner before you reuse a design. ', go('credits', 'See who made what'), '.'),
     p('Is one of these robots yours? ', go('owners', 'Ask for a correction or removal'), '.')),
@@ -40,6 +44,18 @@ const terms = go => [
   sec('Changes', p('We may change the game or these terms. The date at the top of this page shows the latest change. If you do not agree with a change, stop using the game.')),
   sec('Contact', contact()),
 ];
+
+// What happens in rooms between browsers. The services come from the list in net/p2p/services.js, so this page always names the ones the game uses.
+const list = l => l.map((s, i) => [i ? i === l.length - 1 ? ' and ' : ', ' : '', out(s.about, s.name), ` (${s.by})`]);
+const friends = () => { const { meet, stun } = services(); return [
+  sec('Playing online with friends', p('Only if you use it. Nothing in this part happens before you press a button to create or join a room on the Online page. After a reload of the page during a room, the game goes back into that room by itself.'),
+    p('Your browser then connects directly to the browser of the person who opened the room. There is no server of ours in between, and we receive nothing. These go to the people in the room, encrypted on the way:'),
+    ul('the nickname you typed', 'your robot, AUTO routine, seat, and whether you are ready', 'your driving inputs, and the match itself from the player who hosts it', 'the fixed phrases you pick', 'your internet address (IP). The host’s browser needs it to reach yours, and yours needs the host’s. A person with some technical knowledge can read it, and it shows roughly where you are, usually the town or region')),
+  sec('Services that help browsers find each other', p('A few computers of other people pass on two or three short messages when somebody joins. Your browser connects to all of them at the same time, because one of them may be down: ', list(meet), '. Whoever opens a room stays connected to them while the room is open, the others only until they are in.'),
+    ul('They see your internet address, your browser’s name and version, the address of this website, the time, and a random number that stands for the room.', 'The messages are locked with a key made from the room code. They cannot read them, and see no names, no robots, no driving and no room code.', 'They are run by other people under their own rules, in different countries, and may keep logs. We have no contract with them.', 'Somebody who has the room code could unlock those messages and read the internet addresses in them. Give the code only to people who should play.'),
+    stun.length > 0 && p('Your browser also asks ', list(stun), ' for its own internet address. That service sees only the address and the time.'),
+    p('You can play without the services that pass on messages: the host chooses “Without a meeting point” and you exchange two codes yourselves.' + (stun.length ? ' The question for your own address is still asked then.' : ''))),
+]; };
 
 // What a Scrimyard server keeps. Must match docs/SERVER.md, "Moderation and privacy".
 const served = () => [
@@ -63,17 +79,18 @@ const privacy = () => {
   idle();
   return [
     SERVED ? p('The game has no ads, analytics or cookies of its own. What you do alone stays in your browser. Online play keeps a driver, your ratings and your matches on the server that sent you this page.')
-      : STATIC ? p('The game has no accounts, ads, analytics or cookies of its own. What it saves stays in your browser.')
+      : STATIC ? p('The game has no accounts, ads, analytics or cookies of its own. What it saves stays in your browser.' + (FRIENDS ? ' Playing online with friends sends some things to them and asks a few services for help; it is explained below.' : ''))
       : p('The game has no accounts, ads, analytics or cookies of its own. What it saves stays in your browser. Online rooms share what you do with the other people in the room.'),
-    sec('Saved on your device', p('The game uses your browser’s local storage for:'), ul('settings, controls, your last match setup, chosen robot and the team number you typed', 'your last 50 matches, best results and drill records', 'replays of your last 30 matches and of those you marked: where robots and balls were, the score, and how you moved the drive and turn sticks', 'for “Your driving”: about 40 numbers on how you drove in each of your last 60 matches, such as speed, stops and ways, and a rough map of where you were', 'for the match analysis: where all robots drove and shot in your last 8 matches, and a few numbers for each of your last 60', 'your ranked matches, ratings and seasons, and the inputs you gave in the last five ranked matches', 'your driver licence, feats, robot goals and looks', 'results of the daily drill, daily match and weekly cup, and ghosts, which are recordings of where a robot drove', 'for playing together on one device: the robots, sides, numbers and keys you chose last, and best times of the races', 'how long you have been driving, so that it can suggest a break after about an hour', 'the event you are playing, if you started one', !STATIC && 'the name you typed for online rooms, and whether you list your room', SERVED && 'a key that signs you in to this server on this device'),
+    sec('Saved on your device', p('The game uses your browser’s local storage for:'), ul('settings, controls, your last match setup, chosen robot and the team number you typed', 'your last 50 matches, best results and drill records', 'replays of your last 30 matches and of those you marked: where robots and balls were, the score, and how you moved the drive and turn sticks', 'for “Your driving”: about 40 numbers on how you drove in each of your last 60 matches, such as speed, stops and ways, and a rough map of where you were', 'for the match analysis: where all robots drove and shot in your last 8 matches, and a few numbers for each of your last 60', 'your ranked matches, ratings and seasons, and the inputs you gave in the last five ranked matches', 'your driver licence, feats, robot goals and looks', 'results of the daily drill, daily match and weekly cup, and ghosts, which are recordings of where a robot drove', 'for playing together on one device: the robots, sides, numbers and keys you chose last, and best times of the races', 'how long you have been driving, so that it can suggest a break after about an hour', 'the event you are playing, if you started one', FRIENDS ? 'the nickname for online rooms, and in the open tab the code of the room you are in, so that you get your seat back after a reload' : !STATIC && 'the name you typed for online rooms, and whether you list your room', SERVED && 'a key that signs you in to this server on this device'),
       p(SERVED ? 'Your settings, records and licence are not sent to the server. If' : 'None of this is sent to us. If your browser blocks storage, the game still works and forgets these when you close it.'), p('A ghost code, a ranked proof, a replay or another saved file leaves your device only if you copy, save or share it. A ghost code holds the path, the robot, the drill, the result and the team number you typed. A ranked proof holds the robots, the score and what you did with the sticks and buttons. A shared replay holds the robots, their paths, the score and the team number you typed, but no names, no date and nothing about your sticks. Videos and pictures of a replay are made on your device.'), STATIC && p('Your browser also keeps a copy of the game’s own files, so that the next visit starts faster, in most browsers even without a connection.')),
     sec('Delete it', p('You can delete everything the game saved here. The game then reloads with fresh settings. Clearing this site’s data in your browser does the same.'), box, note),
+    ...(FRIENDS ? friends() : []),
     ...(SERVED ? served() : STATIC ? [sec('The site that hosts this page', p('The game is hosted on GitHub Pages. GitHub, Inc. sees visits, and says it logs visitors’ IP addresses for security. It has its own privacy statement.'), p(out('https://docs.github.com/site-policy/privacy-policies/github-privacy-statement', 'GitHub privacy statement'))),
       sec('Add your robot', p('The form sends nothing by itself. If you choose to post your robot on GitHub, your post and your GitHub name are public there.'))] : [sec('Online rooms', p('Only if you use online play, these go through the host’s servers to the people in your room:'), ul('the name you typed', 'your robot, AUTO routine, seat, and whether you are ready', 'your driving inputs, and the match itself from the player who hosts it', 'your chat messages', 'an ID that the host makes for you, so that you can get your robot back if you reconnect. It is not your name or email address'),
       p('If you list your room, everyone who has this page open can see its code, your room name and how many people are driving. The game does not save chat or matches from rooms on a server, but people in the room can copy or record what they see. Do not share private details.')),
     sec('The site that hosts this page', p('Like any web host, the site that hosts this page sees visits, and it has its own terms and privacy policy.'))]),
     !SERVED && sec('Fonts', p('The page asks Google Fonts for its two typefaces. If your browser loads them, Google receives your IP address and browser details. ', out('https://developers.google.com/fonts/faq/privacy', 'Google Fonts and privacy'))),
-    sec('Children', p('The game never asks for a real name, age, email address, photo or location. ' + (STATIC ? 'The only thing it asks about you is a team number, and that is optional.' : 'The two things you can type about yourself are a team number and a room name, and both are optional. Please do not put a child’s full name in either.')), p(SERVED ? 'If you are a minor, ask a parent, guardian or teacher before you play online here. If' : (STATIC ? '' : 'Online rooms are for people who meet the host’s age limit. ') + 'If you think a child has shared private details with us, contact us and we will delete anything we hold.')),
+    sec('Children', p('The game never asks for a real name, age, email address, photo or location. ' + (FRIENDS ? 'The two things you can type about yourself are a team number and a nickname for online rooms. Please do not put a full name in either.' : STATIC ? 'The only thing it asks about you is a team number, and that is optional.' : 'The two things you can type about yourself are a team number and a room name, and both are optional. Please do not put a child’s full name in either.')), p(SERVED || FRIENDS ? 'If you are a minor, ask a parent, guardian or teacher before you play online' + (SERVED ? ' here' : '') + '. If' : (STATIC ? '' : 'Online rooms are for people who meet the host’s age limit. ') + 'If you think a child has shared private details with us, contact us and we will delete anything we hold.')),
     sec('Selling data', p('We do not sell personal data, and we do not share it for advertising.')),
     sec('Questions', contact()),
   ];
@@ -83,6 +100,10 @@ const privacy = () => {
 const NOT_STATED = 'Published for anyone to download. We found no licence text with the files.';
 const USE = {
   vespa: 'Shown with permission from FTC Team 19705 WXYZ, whose published CAD is the original source.', 'wxyz-ri3d': 'Shown with permission from FTC Team 19705 WXYZ, whose published CAD is the original source.',
+  'swyft-itkan': 'SWYFT’s notice: “provided solely as a design reference and is not intended to be fully copied, built, or used in competition”.',
+  'cameron-37081': NOT_STATED, 'gobilda-6wd': NOT_STATED, 'gobilda-mecanum': NOT_STATED, robits: NOT_STATED, 'robits-mecanum': NOT_STATED,
+  'everybot-118': 'Rebuilt from the published build manual, not from the original CAD. We found no licence text in the manual.',
+  'mona-shores': 'Published in a repository under the FTC SDK licence, copied below.',
 };
 const robotRow = s => h('li', {}, h('b', {}, s.name), h('span', {}, creditOf(s).who),
   h('span', {}, isOurs(s) ? 'Robot of Lambda Robotics. Its CAD is not published.' : USE[s.id] || s.source?.licence || 'Published by its maker. We have not recorded a licence for it.'),

@@ -133,6 +133,9 @@ const app = {
   guarded() { this.input.guarded = true; const k = prefs.kb; if (k.slow.every(c => /^Shift/.test(c)) && !Object.values(k).some(l => l.includes('Digit1'))) k.slow = ['Digit1', ...k.slow]; },
 };
 
+/** Came by a link to a room, or was in one before a reload. */
+const online = () => { try { return /[#&](join|friend)=/.test(location.hash) || !!sessionStorage.getItem('biobuzz-drive.friends'); } catch { return false; } };
+
 async function start() {
   wake(true); offer('Reload the page', () => location.reload(), 20000);
   progress('engine', 3, .05, 'Loading the engine'); progress('robot', 3, 0);
@@ -158,11 +161,12 @@ async function start() {
   let pid = null, px, py, x0, y0, t0; const drag = e => { if (e.pointerId !== pid) return; const p = pt(e), dx = p.x - px, dy = p.y - py; px = p.x; py = p.y; S() ? S().rig.dragOrbit(dx, dy) : app.stage.drag(dx, dy); };
   canvas.style.touchAction = 'none'; canvas.addEventListener('pointerdown', e => { if (pid != null) return; if (S()?.bare) S().hideHud(false); pid = e.pointerId; ({ x: x0, y: y0 } = pt(e)); px = x0; py = y0; t0 = performance.now(); try { canvas.setPointerCapture(pid); } catch {} }); canvas.addEventListener('pointermove', drag); for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, e => { if (e.pointerId !== pid) return; pid = null; const p = pt(e), dx = p.x - x0, dy = p.y - y0; if (!S() && t === 'pointerup' && Math.abs(dx) > 45 && Math.abs(dx) > 2 * Math.abs(dy) && performance.now() - t0 < 450) app.stepRobot(dx < 0 ? 1 : -1); }); canvas.addEventListener('wheel', e => { e.preventDefault(); S()?.rig.zoomOrbit(e.deltaY > 0 ? 1.08 : .93); }, { passive: false });
   document.addEventListener('gesturestart', e => e.preventDefault()); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); app.glLost(); }); canvas.addEventListener('webglcontextrestored', () => app.glBack());
+  addEventListener('hashchange', () => { if (online() && app.up && !app.busy && app.screen !== 'play') import('./ui/online.js').then(m => m.boot(app)).catch(() => {}); });
   addEventListener('online', () => { if (!app.session && !app.busy && app.stage.view?.isBox) app.robotChanged(); });
   try { (await import('./ui/progress/index.js')).install(app); } catch (e) { console.warn('progress', e); } // the game works without it
   try { (await import('./ui/analysis/index.js')).install(app); } catch (e) { console.warn('analysis', e); } // after progress: it adds to that results screen
   try { (await import('./ui/replay/index.js')).install(app); } catch (e) { console.warn('replay', e); } // last: it takes the log from the analysis
-  app.go('menu'); app.up = true; hideBoot(); if (!flags.includes('test-noloop')) venue.then(() => setTimeout(() => (globalThis.requestIdleCallback || setTimeout)(() => app.warm()), 1500), () => {}); if (view.turned && prefs.turnHint && !app.testMode) { prefs.turnHint = false; save(); app.notice('Turn your phone sideways. To play upright: You > Settings > Touch > Follow the phone.'); } if (document.querySelector('meta[name=scrimyard-server]')) import('./ui/online.js').then(m => m.boot(app)).catch(e => { console.error(e); app.notice('Online play did not load. Reload the page to try again.'); });
+  app.go('menu'); app.up = true; hideBoot(); if (!flags.includes('test-noloop')) venue.then(() => setTimeout(() => (globalThis.requestIdleCallback || setTimeout)(() => app.warm()), 1500), () => {}); if (view.turned && prefs.turnHint && !app.testMode) { prefs.turnHint = false; save(); app.notice('Turn your phone sideways. To play upright: You > Settings > Touch > Follow the phone.'); } if (document.querySelector('meta[name=scrimyard-server]') || online()) import('./ui/online.js').then(m => m.boot(app)).catch(e => { console.error(e); app.notice('Online play did not load. Reload the page to try again.'); });
   const clock = app.clock = new FrameClock(); let ms = 0;
   const pace = app.pace = new Pace(); // first the sharpness, then the picture: the other way round the changed canvas would stay empty for one frame, and flicker
   const loop = now => { if (!app.stopped) requestAnimationFrame(loop); const t = clock.tick(now); ms += t; if (clock.n === 60 && clock.blurred) app.guarded(); if (!pace.due(t, app.fpsLimit())) return app.between(ms / 1000); if (ms < 250) app.adapt(ms); try { app.frame(Math.min(.1, Math.max(0, ms / 1000))); } catch (e) { console.error(e); if ((app.errs = (app.errs || 0) + 1) > 5) { app.stopped = true; fail(e); } } ms = 0; };

@@ -1,7 +1,7 @@
 // node --import ./test/loader.mjs --test test/net.test.mjs   (NET_SECONDS: length of the follow test, 30 by default; in 6 s only a few balls fly and one bounce decides the 95 % figure)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { encodeSnap, decodeSnap, encodeInput, decodeInput, readEvent, packEvent, fromB64, toB64, packQuat, unpackQuat, cleanText, seqDiff } from '../src/net/codec.js';
+import { encodeSnap, decodeSnap, encodeInput, decodeInput, cleanInput, INPUT_MAX, readEvent, packEvent, fromB64, toB64, packQuat, unpackQuat, cleanText, seqDiff } from '../src/net/codec.js';
 import { OnlineSession, PHRASES, publicRooms } from '../src/net/session.js';
 import { UNAVAILABLE, getRoom, isOnlineAvailable } from '../src/net/room.js';
 import { party, begin, measure, world, settle, ticker } from './net-run.mjs';
@@ -13,8 +13,8 @@ test('base64, quaternion and counter helpers', () => {
   assert.ok(seqDiff(2, 65535) > 0 && seqDiff(65535, 2) < 0);
 });
 test('input survives the trip and hostile input is refused or clamped', () => {
-  const c = { fwd: 1, strafe: -.5, turn: .25, intake: -1, turret: 0, hood: 1, shoot: true, spin: false, autoAim: true, flower: false, rpmTrim: 300 }, d = decodeInput(encodeInput(70000, c, 3)); assert.equal(d.seq, 70000 & 65535); assert.deepEqual(d.cmd, c); assert.equal(d.nectar, 3);
-  assert.deepEqual(decodeInput(encodeInput(1, { fwd: NaN, turn: 1e9, strafe: 'x' })).cmd.turn, 1); for (const bad of [undefined, '', 'AAAA', 'A'.repeat(16), 'A'.repeat(400), [], 4]) assert.equal(decodeInput(bad), null);
+  const c = { fwd: 1, strafe: -.5, turn: .25, intake: -1, turret: 0, hood: 1, shoot: true, spin: false, autoAim: true, flower: false, rpmTrim: 300 }, past = [{ ago: 9, cmd: { ...c, shoot: false } }, { ago: 400, cmd: { ...c, fwd: .5 } }], d = decodeInput(encodeInput(70000, 65540, c, 3, past)); assert.equal(d.seq, 70000 & 65535); assert.equal(d.step, 4); assert.deepEqual(d.cmd, c); assert.equal(d.nectar, 3); assert.deepEqual(d.past, [past[0], { ago: 255, cmd: past[1].cmd }]); assert.deepEqual(cleanInput(c), c); assert.ok(encodeInput(1, 1, c, 0, [...past, ...past]).length <= INPUT_MAX);
+  assert.deepEqual(decodeInput(encodeInput(1, 1, { fwd: NaN, turn: 1e9, strafe: 'x' })).cmd.turn, 1); for (const bad of [undefined, '', 'AAAA', 'A'.repeat(16), 'A'.repeat(400), [], 4]) assert.equal(decodeInput(bad), null);
 });
 test('random bytes never throw and never give out-of-range snapshots', () => { let ok = 0; for (let i = 0; i < 4000; i++) { const n = Math.random() * 900 | 0, b = Uint8Array.from({ length: n }, () => Math.random() * 256); b[0] = 1; b[7] = i % 7; b[12] = 1 + i % 4; const s = decodeSnap(toB64(b)); if (s) { ok++; for (const r of s.robots) assert.ok(Math.abs(r.x) < 3.3 && Number.isFinite(r.q.w)); } } assert.ok(ok >= 0); });
 test('events are whitelisted field by field', () => {

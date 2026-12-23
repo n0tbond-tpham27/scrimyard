@@ -28,6 +28,8 @@ Hooks elsewhere: main.js (install; `s.drawn()` after each picture, for videos; `
 | online matches, matches after an update | yes | no | yes |
 The simulation has no way to write down and restore its state (robots, bots, rules), and this package may not change it, so key frames were not possible. Ranked matches still keep their inputs: that is the proof. A ranked replay that has no film is played again in the background, once, and becomes a film.
 
+**Online:** a guest's film shows what their page showed: their own robot and shots in their time, the rest a moment later (test/net-match.test.mjs plays a whole match through analysis, film and statistics). A page that was reloaded during the match has seen only a part and keeps neither film nor analysis; the results say so. A match that was cut off keeps neither.
+
 ## Exactness
 Tolerances (track.js, film.js): robots 4 mm on each axis and 0.6 degrees, balls 8 mm on each axis, HIVES 0.23 degrees. Between keys the error is never larger, because a key is set before it would be. The score is stored at every change, and held balls are stored in the frame of their robot. `test/replay.test.mjs` compares a whole live match with its film, and the film of the live match with the film made from the inputs: the same keys.
 Measured on 23 December 2026 over one whole match (2,728 HIVE counts, 76,298 ball positions), largest error: robots 5.9 mm and 1.1 degrees (all three axes together), balls 12.7 mm, HIVES 0.23 degrees, score none. The number of balls in a CELL differed once.

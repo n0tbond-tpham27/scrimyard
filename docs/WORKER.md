@@ -17,7 +17,8 @@ If an answer comes late, the picture goes on at an even pace and trails by up to
 
 ## Who gets it
 Setting: Game, "Physics beside the picture" (`prefs.aside`). Automatic goes by the time of one physics step in the last match (`prefs.stepMs`): phones and tablets with more than two cores above 1 ms, and while nothing is known yet; other computers above 2.25 ms. A fast device does better without: it would only see its input later. Address: `#aside` and `#noaside` decide for tests; pages with `#test-` have no worker unless they say `aside`.
-Not in a worker: online matches (their simulation is elsewhere), drills (they put robots and balls down by hand). A new mode that changes `sim` itself instead of only looking at it needs `near: true` in its session.
+The host of an online match gets one by the same rule: `game.hostArgs()` and `game.far()` (net/session.js), `HostLink` runs in the worker, the other drivers' sticks travel with the frame orders (`hostPort` in link.js) and the snapshots go out as soon as an answer comes. A match that has to be played again after a fault has the sticks too, and tells nobody twice.
+Not in a worker: guests of an online match (half the cost of a host, and their own robot would answer a picture later), drills (they put robots and balls down by hand). A new mode that changes `sim` itself instead of only looking at it needs `near: true` in its session.
 
 ## Rules for code on the page
 - Read `play.sim` as ever. What the page does not find there has to be added to `write` and `read`, and to the questions in `test/aside.test.mjs`.

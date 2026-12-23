@@ -1,0 +1,2 @@
+// A clock for a page nobody looks at: browsers stop the frames of a hidden tab and slow its timers down, but not those of a worker. The next beat waits until the page has answered the last one, so a slow page gets no pile of them.
+let t, free = true; onmessage = e => { if (e.data === 'ok') { free = true; return; } clearInterval(t); free = true; if (e.data > 0) t = setInterval(() => { if (free) { free = false; postMessage(0); } }, e.data); };

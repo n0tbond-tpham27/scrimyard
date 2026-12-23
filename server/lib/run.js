@@ -13,12 +13,12 @@ export class MatchRun {
     return new MatchRun(cfg, await createSim({ RAPIER, fieldData, robots, mode: cfg.mode, seed: cfg.seed, options: cfg.options || {} }), onSnap, onEnd);
   }
   constructor(cfg, sim, onSnap, onEnd) {
-    Object.assign(this, { cfg, sim, onSnap, onEnd }); this.ops = []; this.acc = 0; this.paused = false; this.ended = false; this.lastE = ''; this.idleAt = 0; this.shots = cfg.robots.map(() => 0); this.tipsBy = cfg.robots.map(() => 0);
-    this.link = new HostLink(sim, { seats: cfg.robots.map(r => ({ local: false, human: !!r.human, auto: r.auto })), send: x => this.snap(x) });
+    Object.assign(this, { cfg, sim, onSnap, onEnd }); this.ops = []; this.acc = 0; this.paused = false; this.ended = false; this.idleAt = 0; this.shots = cfg.robots.map(() => 0); this.tipsBy = cfg.robots.map(() => 0);
+    this.link = new HostLink(sim, { seats: cfg.robots.map(r => ({ local: false, human: !!r.human, auto: r.auto })), reliable: true, send: x => this.snap(x) });
   }
-  snap({ s, e }) { const j = JSON.stringify(e), o = { k: 's', m: this.cfg.m, s }; if (j !== this.lastE) { this.lastE = j; o.e = e; } this.onSnap(JSON.stringify(o)); }
-  /** a newcomer has not heard the current events */
-  refresh() { this.lastE = ''; this.link.publish(); }
+  snap({ s, e }) { const o = { k: 's', m: this.cfg.m, s }; if (e.length) o.e = e; this.onSnap(JSON.stringify(o)); }
+  /** somebody came in: the whole state, not only what changed */
+  refresh() { this.link.fresh = 1; this.link.asked = 1; this.link.publish(); }
   /** everything that can influence the match goes through here and is written down with the step it happened at */
   op(name, ...a) { if (this.ended || !Object.hasOwn(OPS, name)) return; this.ops.push([this.sim.steps, name, ...a]); OPS[name](this, ...a); }
   get waiting() { return this.sim.match.phase === 'pre' && this.sim.steps >= SETTLE_STEPS; }

@@ -2,7 +2,7 @@
 import { h, btn, icon } from '../dom.js';
 import { prefs } from '../store.js';
 import { allSpecs, getSpec, withVariant } from '../../render/assets.js';
-import { PHRASES, SEATS } from '../../net/shared.js';
+import { LinkWords, PHRASES, SEATS } from '../../net/shared.js';
 
 const KEY = 'biobuzz-drive.online'; export let mem = {}; try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && typeof v === 'object' && !Array.isArray(v)) mem = v; } catch {}
 export const remember = p => { Object.assign(mem, p); try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch {} };
@@ -27,7 +27,7 @@ export function steady(root, draw, off) {
 }
 
 export function chatBox(S, off, compact) {
-  const free = S.transport !== 'server' || S.freeChat, log = h('div', { class: 'on-log scroll', role: 'log', 'aria-label': 'Chat' }), input = free && h('input', { type: 'text', maxlength: '160', placeholder: 'Message', 'aria-label': 'Message', autocomplete: 'off' });
+  const free = S.freeChat ?? S.transport !== 'server', log = h('div', { class: 'on-log scroll', role: 'log', 'aria-label': 'Chat' }), input = free && h('input', { type: 'text', maxlength: '160', placeholder: 'Message', 'aria-label': 'Message', autocomplete: 'off' });
   const add = l => { log.append(h('p', { class: l.note ? 'note' : '' }, !l.note && h('b', {}, l.nick + (l.me ? ' (you)' : '') + ': '), l.text)); while (log.children.length > 60) log.firstChild.remove(); log.scrollTop = log.scrollHeight; };
   const send = () => { if (input.value.trim() && S.say(input.value)) input.value = ''; }, quick = free ? act('Quick phrases', 'Quick phrases', PHRASES.map((p, i) => [String(i), p]), v => S.say(+v)) : h('div', { class: 'on-phr scroll', role: 'group', 'aria-label': 'Quick phrases' }, PHRASES.map((p, i) => h('button', { type: 'button', onclick: () => S.say(i) }, p)));
   if (input) for (const t of ['keydown', 'keyup']) input.addEventListener(t, e => { e.stopPropagation(); if (t === 'keydown' && e.key === 'Enter') send(); if (e.key === 'Escape') input.blur(); }); quick.addEventListener('keydown', e => e.stopPropagation());
@@ -40,5 +40,5 @@ export function overlay(S, g, app) {
   off.push(S.on('chat', l => { if (!box.hidden || l.me) return; badge.hidden = false; const p = h('p', {}, !l.note && h('b', {}, l.nick + ': '), l.text); peek.append(p); while (peek.children.length > 3) peek.firstChild.remove(); setTimeout(() => p.remove(), 6000); }));
   const end = g.host && g.mode === 'match' && h('button', { type: 'button', class: 'ib', onclick: () => { if (end.dataset.sure) S.endMatch(); else { end.dataset.sure = 1; end.textContent = 'Really end?'; setTimeout(() => { delete end.dataset.sure; end.textContent = 'End match'; }, 3000); } } }, 'End match'), hold = g.host && server && h('button', { type: 'button', class: 'ib', onclick: () => { S.pause(!S.room?.paused); hold.blur(); } }, 'Pause for all');
   const el = h('div', { class: 'on-over' }, line, peek, box, h('div', { class: 'on-btns' }, b, hold, end)); let said = 0; const count = setInterval(() => { const n = Math.ceil(S.goesIn ?? 0), s = app.session; if (S.game !== g || g.sim && g.sim.match.phase !== 'pre') { clearInterval(count); if (said && g.mode === 'practice' && s?.online === g) s.hud.say('Practice', null, 1200); return; } if (n && n < 4 && n !== said && s?.online === g) { said = n; s.hud.say(String(n), null, 0); app.audio.sfx.tick(); } }, 60); // everybody counts down with the server
-  const t = setInterval(() => { if (S.game !== g) { clearInterval(t); off.forEach(f => f()); el.remove(); return; } if (hold) hold.textContent = S.room?.paused ? 'Resume for all' : 'Pause for all'; const s = S.status(), txt = s.text || (g.role === 'spectator' ? g.ranked ? 'Watching, 5 s behind' : 'Watching' : g.host && !server ? 'You are the host' : `Delay ${s.ping} ms`); if (line.textContent !== txt) line.textContent = txt; line.dataset.level = s.level; }, 300); return el;
+  const words = new LinkWords(); let hinted = false; const t = setInterval(() => { if (S.game !== g) { clearInterval(t); off.forEach(f => f()); el.remove(); return; } if (hold) hold.textContent = S.room?.paused ? 'Resume for all' : 'Pause for all'; const s = S.status(), W = !s.text && g.sim?.link && g.sim.match.phase !== 'pre' && !g.sim.match.result ? words.say(g.sim.link, performance.now()) : null; if (W?.grade === 2 && !hinted) { hinted = true; app.session?.hud?.toast('Weak connection. Being closer to the Wi-Fi router, or a cable, helps.', '', 6000); } const txt = s.text || (g.role === 'spectator' ? g.ranked ? 'Watching, 5 s behind' : 'Watching' : g.host && !server ? 'You are the host' : W ? W.text : `Delay ${s.ping} ms`); if (line.textContent !== txt) line.textContent = txt; line.dataset.level = s.level === 'ok' && W?.grade === 2 ? 'wait' : s.level; }, 300); return el;
 }

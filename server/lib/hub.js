@@ -1,7 +1,7 @@
 // People, rooms, queues, ratings and moderation. Every message from outside is checked here; nothing a client says about a match result counts.
 import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 import { SEATS, LEVELS, PHRASES } from '../../src/net/shared.js';
-import { cleanText } from '../../src/net/codec.js';
+import { cleanText, INPUT_MAX } from '../../src/net/codec.js';
 import { Matchmaker, QUEUES } from './matchmaker.js';
 import { START, PLACEMENT, rateMatch, tier, idle, softReset } from './rating.js';
 import { nameProblem, cleanName, randomName, badWord } from './names.js';
@@ -26,9 +26,9 @@ export class Hub {
 
   // ---- connections ----
   /** conn: {send(text), close(code, why), ip, buffered()} */
-  open(conn) { conn.person = null; conn.tok = { m: 60, i: 60, at: this.now(), bad: 0 }; }
+  open(conn) { conn.person = null; conn.tok = { m: 60, i: 120, at: this.now(), bad: 0 }; }
   /** returns false when the message was dropped for coming too fast */
-  budget(c, input) { const t = c.tok, n = this.now(), dt = Math.max(0, n - t.at) / 1000; t.at = n; t.m = Math.min(60, t.m + dt * 20); t.i = Math.min(60, t.i + dt * 45); t.bad = Math.max(0, t.bad - dt * 10); const k = input ? 'i' : 'm'; if (t[k] < 1) { if (++t.bad > 200) c.close(1008, 'too many messages'); return false; } t[k]--; return true; }
+  budget(c, input) { const t = c.tok, n = this.now(), dt = Math.max(0, n - t.at) / 1000; t.at = n; t.m = Math.min(60, t.m + dt * 20); t.i = Math.min(120, t.i + dt * 80); t.bad = Math.max(0, t.bad - dt * 10); const k = input ? 'i' : 'm'; if (t[k] < 1) { if (++t.bad > 200) c.close(1008, 'too many messages'); return false; } t[k]--; return true; }
   message(c, text) {
     let d; try { d = JSON.parse(text); } catch { return this.bad(c); } if (!d || typeof d !== 'object' || Array.isArray(d) || typeof d.k !== 'string') return this.bad(c); if (!this.budget(c, d.k === 'i')) return;
     if (!c.person && d.k !== 'hello') return this.bad(c); if (!Object.hasOwn(ON, d.k)) return this.bad(c);
@@ -164,7 +164,7 @@ export class Hub {
 // ---- what people can say -------------------------------------------------------------------------------------------------
 const ON = {
   hello(p, d, c) { if (p) return; this.login(c, d); }, ping(p, d) { this.to(p, { k: 'pong', t: Number.isFinite(d.t) ? d.t : 0 }); },
-  i(p, d) { const r = p.room, run = r?.run; if (!run || d.m !== run.m || typeof d.s !== 'string' || d.s.length > 16) return; const i = run.cfg.findIndex(c => c.p === p.id); if (i >= 0 && !run.bots.has(i)) this.pool.op(run.id, 'i', i, d.s); },
+  i(p, d) { const r = p.room, run = r?.run; if (!run || d.m !== run.m || typeof d.s !== 'string' || d.s.length > INPUT_MAX) return; const i = run.cfg.findIndex(c => c.p === p.id); if (i >= 0 && !run.bots.has(i)) this.pool.op(run.id, 'i', i, d.s); },
   loaded(p, d) { const run = p.room?.run; if (run && d.m === run.m && run.cfg.some(c => c.p === p.id)) { run.loaded.add(p.id); this.touch(p.room); } },
   profile(p, d) {
     if (d.name !== undefined) { const n = cleanName(d.name), bad = nameProblem(n); if (bad) no(bad); if (n !== p.name) { this.limit('name:' + p.id, 5, 3600, 'You changed your name often. Try again later.'); let tag = p.tag; for (let i = 0; this.store.accountByTag(n, tag) && this.store.accountByTag(n, tag).id !== p.id; i++) { if (i > 20) no('That name is too popular. Choose another.'); tag = String(randomInt(1000, 10000)); } this.store.setAccount(p.id, { name: n, tag }); p.name = n; p.tag = tag; } }

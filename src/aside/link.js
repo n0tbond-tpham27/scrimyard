@@ -6,14 +6,14 @@ import { prefs } from '../ui/store.js';
 import { createMirror } from './mirror.js';
 import { Places } from './state.js';
 
-const PATIENCE = 2.5, LOAD = 45000, START = 12000, STEPS = 1 / DT, MAX_LAG = 12, FILM = 4;       // s without an answer; ms for loading, a slow connection included; ms to set up a match; steps a second; steps the picture may trail; films (replay) look at every 4th step
+const PATIENCE = 2.5, LOAD = 45000, START = 20000, STEPS = 1 / DT, MAX_LAG = 12, FILM = 4;       // s without an answer; ms for loading, a slow connection included; ms to set up a match; steps a second; steps the picture may trail; films (replay) look at every 4th step
 const host = { w: null, ready: null, broken: 0, link: null, id: 0 };
 const flags = () => globalThis.location?.hash || '';
 
 const QUICK = 1, SLOW = 2.25; // ms for one physics step, measured in the last match (play.js). A phone below QUICK draws 60 pictures a second anyway and would only feel its sticks one picture later; a computer above SLOW needs help
-/** Should this session run in a worker? A phone: yes, until a match has shown that it is quick enough without. Others only after a match in which the physics took too much of a frame. Not online (that simulation is elsewhere already), and not for drills, which move robots and balls by hand (cfg.near: true says so for other modes). */
+/** Should this session run in a worker? A phone: yes, until a match has shown that it is quick enough without. Others only after a match in which the physics took too much of a frame. Not for a guest of an online match (that simulation is elsewhere already), but for its host, and not for drills, which move robots and balls by hand (cfg.near: true says so for other modes). */
 export function wanted(app, cfg = null) {
-  if (typeof Worker === 'undefined' || host.broken > 1 || cfg?.online || cfg?.near || cfg?.options?.stage === false) return false; if (/noaside/.test(flags())) return false; if (/aside/.test(flags())) return true;
+  if (typeof Worker === 'undefined' || host.broken > 1 || cfg?.online && !cfg.online.hostArgs || cfg?.near || cfg?.options?.stage === false) return false; if (/noaside/.test(flags())) return false; if (/aside/.test(flags())) return true;
   if (app.testMode || prefs.aside === 'off') return false; if (prefs.aside === 'on') return true; if (!((navigator.hardwareConcurrency || 4) > 2)) return false; return prefs.stepMs ? prefs.stepMs > (app.mobile ? QUICK : SLOW) : !!app.mobile;
 }
 /** Start the worker and its physics library. Called while the menu is open, and again before a match. */
@@ -27,8 +27,8 @@ export function warm() {
 function drop() { try { host.w?.terminate(); } catch {} host.w = host.ready = null; host.broken++; }
 
 /** What createSim() gets, for a simulation in the worker. Resolves to a Link, or fails: then the page makes its own. */
-export async function open(app, { fieldData, robots, mode, seed, options }, { watch = false } = {}) {
-  await warm(); const l = new Link(app, { fieldData, robots: robots.map(r => ({ ...r })), mode, seed, options, watch }); host.link?.close(); host.link = l; let t;
+export async function open(app, { fieldData, robots, mode, seed, options, net }, { watch = false } = {}) {
+  await warm(); const l = new Link(app, { fieldData, robots: robots.map(r => ({ ...r })), mode, seed, options, watch, net }); host.link?.close(); host.link = l; let t;
   try { await Promise.race([l.opened, new Promise((_, no) => { t = setTimeout(() => no(new Error('no answer')), START); })]); return l; } catch (e) { l.close(); drop(); throw e; } finally { clearTimeout(t); }
 }
 
@@ -48,7 +48,7 @@ export class Link {
     host.w.postMessage({ t: 'open', id: this.id, ...args, exact: this.exact });
   }
   hear(m) {
-    if (m.id !== this.id || this.closed) return; if (m.t === 'open') { for (const a of ['red', 'blue']) this.sim.field.hives[a].balance = m.balance; this.sim.robots.forEach((r, i) => { r.startPose = m.starts[i]; }); this.take(m, null); this.D = this.V = this.sim.steps - 1; return this.ok(this); }
+    if (m.id !== this.id || this.closed) return; if (m.net) for (const x of m.net) this.port ? this.port.send(x) : (this.early ||= []).push(x); /* out at once, not with the next picture */ if (m.t === 'open') { for (const a of ['red', 'blue']) this.sim.field.hives[a].balance = m.balance; this.sim.robots.forEach((r, i) => { r.startPose = m.starts[i]; }); this.take(m, null); this.D = this.V = this.sim.steps - 1; return this.ok(this); }
     this.wait = 0; this.inbox.push([m, this.out.shift()]);
   }
   /** Take over one answer. play: gets its events; without it (the first one) nobody listens yet. */
@@ -56,7 +56,7 @@ export class Link {
     const { sim } = this; if (a.reset) { sim.forgetBalls(); this.track.length = 0; } if (a.F) { const F = new Float64Array(a.F); sim.feed(a.at.map(o => [F, o])); while (sim.waiting) { sim.step(); this.track.push((this.spare.pop() || new Places(sim.robots.length)).take(sim)); } if (this.back.length < 4) this.back.push(a.F); while (this.track.length > 9) this.spare.push(this.track.shift()); }
     if (a.rare) sim.rare(a.rare); if (a.newLog) sim.match.log = []; if (a.log) sim.match.log.push(...a.log); if (a.tape) this.tape = a.tape; if (!m) return;
     this.log.add(m, a.n); this.took += m.dt; this.ms = a.ms; if (a.n) this.load += (a.ms / a.n / 1000 / DT - this.load) * .08; this.V = Math.max(this.V, sim.steps - 1 + m.left); if (a.slow) { play.acc = Math.min(play.acc, DT * .99); play.slowFor++; }
-    const A = play.flower; if (A) { A.job = a.job ? A.job || {} : null; A.done = a.done; if (a.note) A.note = a.note; } if (a.reset) { this.V = sim.steps; play.wasReset(); } for (const e of a.ev) { e.t ??= sim.time; play.event(e); }
+    const A = play.flower; if (A) { A.job = a.job ? A.job || {} : null; A.done = a.done; if (a.note) A.note = a.note; } if (a.reset) { this.V = sim.steps; play.wasReset(); } for (const e of a.ev) { e.t ??= sim.time; if (e.type === 'matchEnd' && this.port) this.port.over = true; play.event(e); }
   }
   /** One frame of the page: first what has come back, then the driver, then the order for this frame's steps. */
   frame(play, dt) {
@@ -64,6 +64,7 @@ export class Link {
     if (this.out.length && (this.wait += Math.min(dt, .1)) > PATIENCE) return this.lost(new Error('no answer')); // counted in frames that were drawn: a page in the background waits for nothing
     play.command(dt); play.nectarWaits(); const full = this.out.length >= (this.load > .95 ? 1 : 2); /* two orders on the way hide a slow frame now and then; a worker that is always too slow would only make the driver wait longer */ play.acc += dt; if (play.acc > .1) { if (full) play.slowFor++; play.acc = .1; } if (full) return; // it is behind: the next order has the steps of both frames
     let n = 0; while (play.acc >= DT) { play.acc -= DT; n++; } const m = { n, dt, left: play.acc / DT, c: play.cfg?.watch ? null : { ...play.sent }, hand: !!play.manual, assist: !!prefs.flowerAssist, auto: !!(prefs.setup.driveAuto && play.solo), every: this.sim.step === this.step0 ? 0 : FILM };
+    const P = this.port; if (P && !P.all && P.loaded()) { P.all = true; this.acts.push(['net', 'loaded', []]); }
     if (this.acts.length) { m.acts = this.acts; this.acts = []; } this.out.push(m); this.post(m); this.frames++;
   }
   post(m) { if (this.engine) { this.hear({ t: 'frame', id: this.id, ...this.engine.frame({ ...m, back: this.back.splice(0) }) }); return; } const b = this.back.splice(0); host.w.postMessage({ t: 'frame', id: this.id, ...m, back: b }, b); }
@@ -71,6 +72,11 @@ export class Link {
   clock(got, dt) { const on = this.D + dt * STEPS; if (got === 1) { this.lag = Math.max(0, this.lag * .97 - .02); this.D = Math.max(this.D, this.V - this.lag); } else { this.D = Math.max(this.D, Math.min(this.V, on)); if (!got && this.frames > 2) this.late++; } this.lag = Math.min(MAX_LAG, this.V - this.D); this.D = this.V - this.lag; }
   /** The two known moments around the one to draw, and how far it is from the first to the second: [a, b, t]. */
   between() { const T = this.track; let i = T.length - 1; while (i > 0 && T[i].step >= this.D) i--; const a = T[i], b = T[i + 1] || a; return [a, b, b.step > a.step ? Math.min(1, Math.max(0, (this.D - a.step) / (b.step - a.step))) : 1]; }
+  /** Host of an online match: what net/session.js uses of a HostLink. The other drivers' sticks travel with the order for the next frame, so a match that has to be played again here has them too. */
+  hostPort({ send, loaded }) {
+    const act = (k, ...a) => { if (this.acts.length < 2000) this.acts.push(['net', k, a]); }, P = this.port = { send, loaded, all: false, seen: new Map(), over: false, input: (i, s) => { if (typeof s !== 'string' || s.length > 60 || P.seen.get(i) === s) return; P.seen.set(i, s); act('input', i, s); }, resetInput: i => { P.seen.delete(i); act('resetInput', i); }, toBot: (i, l) => act('toBot', i, l), toHuman: i => act('toHuman', i), finish: () => act('finish'), publish: () => {} };
+    for (const x of this.early || []) send(x); this.early = null; return P;
+  }
   /** For a ranked match (ui/ranked/session.js): the worker writes the inputs down. Looks like ranked/replay.js Recorder. */
   record(cfg) { const self = this; this.acts.push(['record', cfg]); return { get done() { return self.tape?.result || null; }, replay: (more = {}) => self.tape && { ...self.tape, ...more } }; }
 
