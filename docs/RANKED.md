@@ -85,6 +85,8 @@ What the scale says: the same driver is worth 60 to 150 points more in VESPA tha
 **Measure again** after a change to physics, rules or AI drivers: `node --import ./test/loader.mjs test/ranked/run.mjs jobs.json out.jsonl` plays jobs from `plan.js`, `fit.mjs write` makes the scale, `cv.mjs` cross-validates, `habits.mjs` prints the table above, `fit.mjs json | python3 plot.py` draws. Raw results: `test/ranked/*.csv` (number of the job, red, blue). `check.csv` belongs to exactly this `scale.js`. A match takes 20 to 40 s of one core. These were played in Chrome 156 on a laptop with the public robot files and the browser's own maths. Of four of them played again in Node, two were identical; in the others a last digit differed somewhere, which acts like another seed.
 
 ## Replays
+On screen this is called a proof; "replay" there means the film of a match (REPLAY.md).
+
 A match is its seed, the line-up and the driver's inputs. The recorder rounds every input to hundredths **before** the simulation sees it and writes down each change with its step number, so nothing is lost. The text `SR1.<data>.<checksum>` is deflated and base64: 12 to 20 kB per match in the tests. It also carries a fingerprint of the whole field every 10 s and at the end (positions to 1/1000 mm), so a difference can be dated. The last five are kept on the device; "Check it" in the logbook plays one again in the background.
 
 **It is a proof, not a signature:** whoever changes the text gets another match. It shows that the inputs lead to the result, not that a person gave them.

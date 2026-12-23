@@ -1,0 +1,48 @@
+// Hooks the replays into the game: films every match while it runs, keeps it, and puts a way in on the results. The viewer itself loads only when somebody watches.
+// install(app) once, after the analysis: the film carries its log. If anything here fails, the match goes on without it.
+import { film } from '../../replay/film.js';
+import { h, btn, icon } from '../dom.js';
+
+const quiet = f => (...a) => { try { return f(...a); } catch (e) { console.warn('replay', e); } };
+let css; export const styles = () => css ||= new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./replay.css', import.meta.url).href; l.onload = l.onerror = ok; document.head.append(l); });
+const newId = () => 'f' + Date.now().toString(36) + (crypto.getRandomValues(new Uint32Array(1))[0] % 46656).toString(36);
+
+/** Film one session. Practice and drills are not matches. */
+export function attach(app, play) { if (play.film || play.practice || play.sim?.mode !== 'match' || !play.analysis) return; play.film = { cam: film(play.sim), done: null }; }
+/** The finished film of the match on screen, or null. The first call also stores it. */
+function finished(play) {
+  const f = play.film; if (!f || f.done) return f?.done || null; const log = play.analysis?.finish(), m = play.sim.match; if (!log?.done || f.cam.broken || play.aborted) return null;
+  f.done = (async () => {
+    const [{ headOf, save }, Store] = await Promise.all([import('../../replay/code.js'), import('../../replay/store.js')]), R = play.sim.robots, me = play.cfg?.watch ? -1 : 0, at = Date.now(), id = newId(), kind = play.cfg?.ranked ? 'ranked' : play.online ? 'online' : play.cfg?.title || '';
+    const out = Object.assign(f.cam.finish(), { log, head: headOf(play.sim, { me, id, at, kind: String(kind).slice(0, 20), seed: play.cfg?.seed ?? 1, names: R.map(r => r.spec.name), plates: play.plates }) }), a = me < 0 ? 'red' : play.me.alliance, s = m.score;
+    out.kept = save(out).then(b => Store.put({ id, at, me, kind: out.head.kind, robots: out.head.robots.map(r => ({ id: r.id, a: r.a, slot: r.slot })), red: s.red.total, blue: s.blue.total, you: s[a].total, opp: s[a === 'red' ? 'blue' : 'red'].total }, b)).catch(e => { console.warn('replay', e); return false; }); return out;
+  })().catch(e => { console.warn('replay', e); return null; }); return f.done;
+}
+/** Watch a film. opts: {t: second, follow: robot, show: true for the highlights, back()} */
+export async function watch(app, film, opts = {}) { if (app.busy || app.replay) return; if (!film) return app.notice('This replay cannot be read any more.'); try { const [m] = await Promise.all([import('./viewer.js'), styles()]); return await m.openViewer(app, film, opts); } catch (e) { console.error(e); app.notice(/robot/.test(e.message) ? e.message : 'The replay did not load. Try again in a moment.'); } }
+/** A stored film by its id. */
+export async function stored(id) { const [Store, Code] = await Promise.all([import('../../replay/store.js'), import('../../replay/code.js')]), b = await Store.get(id); if (!b) return null; try { const f = await Code.load(b); f.id = id; return f; } catch (e) { console.warn('replay', e); return null; } }
+/** The film of an entry in Records or in the ranked logbook ({at, you, opp}), or null. */
+export async function lineOf(e) { return (await import('../../replay/store.js')).find(e).catch(() => null); }
+/** The film that belongs to a log of the analysis. Without one: a simple film from the log itself, without balls. */
+export async function forLog(app, { log, at, names }) {
+  const p = app.session; if (p?.film && p.analysis?.log === log) return finished(p); const a = log.me >= 0 ? log.robots[log.me].a : 0, S = [log.score.red.total, log.score.blue.total], l = at && await lineOf({ at, you: S[a], opp: S[1 - a] }); if (l) { const f = await stored(l.id); if (f) return f; } return (await import('../../replay/old.js')).fromLog(log, { names, at });
+}
+/** For the sheet of a match in Records: a button, or null. log(): the log of the analysis, when it is still there. */
+export async function recordButton(app, e, back) {
+  const l = await lineOf(e), old = l ? null : (await import('../../analysis/store.js')).find(e); if (!l && !old) return null; return btn('Watch', async () => { document.querySelector('.veil')?.remove(); const log = old?.log; watch(app, l ? await stored(l.id) : log && (await import('../../replay/old.js')).fromLog(log, { names: old.names, at: old.at }), { back }); }, { ic: 'play', cls: 'go' });
+}
+/** The way in on a results screen, beside the one to the analysis. */
+function card(app, play, el) {
+  const done = finished(play); if (!done || el.querySelector('.rpteaser')) return; const at = el.querySelector('.anteaser'); if (!at) return; const go = show => async () => watch(app, await done, { show }), b = h('button', { type: 'button', class: 'anteaser rpteaser', onclick: go(false) }, icon('play', 26), h('span', {}, h('small', {}, 'Replay'), h('b', {}, 'Watch it again')));
+  const pair = h('div', { class: 'anpair' }); at.replaceWith(pair); pair.append(at, b);
+}
+export function install(app) {
+  if (app.replays) return; app.replays = { watch: (f, o) => watch(app, f, o), forLog: x => forLog(app, x), recordButton: (e, back) => recordButton(app, e, back) }; styles(); const { Play } = app.playMod, create = Play.create, finish = app.finish, results = app.screens.results, teaser = app.analysisCard;
+  Play.create = async (...a) => { const p = await create.apply(Play, a); quiet(attach)(app, p); return p; };
+  app.finish = function () { const s = this.session; finish.call(this); if (s?.film && !s.film.done) setTimeout(() => quiet(finished)(s), 50); }; // modes with a results screen of their own
+  app.analysisCard = (play, el) => { teaser?.(play, el); quiet(card)(app, play, el); }; app.screens = { ...app.screens, results: (a, sim, stats, me) => { const el = results(a, sim, stats, me), s = app.session; if (s && s.sim === sim) quiet(card)(app, s, el); return el; } };
+}
+/** The list of all films (You, Replays). */
+export const open = async app => (await import('./list.js')).open(app);
+export const status = () => null;

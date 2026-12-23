@@ -59,16 +59,16 @@ export function outcome(sim) { const m = sim.match, r = m.result; return { steps
 
 // ---- playing again ----------------------------------------------------------------------------------------------------
 /** env = {RAPIER, fieldData, resolve}. Plays the match again as fast as it can. Returns {ok, result, at}: `at` = seconds until the first check mark that differs, null when none does.
- *  Everything it says about the result comes from this run, nothing from the file. tick(fraction) may be async: it lets a page breathe, or throws to stop. */
-export async function rerun(rep, env, tick = null) {
+ *  Everything it says about the result comes from this run, nothing from the file. tick(fraction) may be async: it lets a page breathe, or throws to stop. watch(sim): called once, may return a function that runs after every step (src/replay/make.js films the match that way); it then takes the events. */
+export async function rerun(rep, env, tick = null, watch = null) {
   const cfg = goodCfg(rep.cfg), { robots, options } = setup(cfg, env.fieldData, env.resolve), sim = await createSim({ RAPIER: env.RAPIER, fieldData: env.fieldData, robots, mode: 'match', seed: cfg.seed, options });
   try {
-    const m = sim.match, me = sim.robots[0], ops = rep.ops; let k = 0, cmd = unpack(pack({})), at = null, n = 0;
+    const m = sim.match, me = sim.robots[0], ops = rep.ops; let k = 0, cmd = unpack(pack({})), at = null, n = 0; const each = watch?.(sim);
     while (m.phase !== 'post' && sim.steps < MAX_STEPS) {
       for (; k < ops.length && ops[k][0] === sim.steps; k++) { const o = ops[k]; if (o[1] === 's') m.start(); else if (o[1] === 'n') m.requestNectar(me.alliance); else cmd = unpack(o[2]); }
       Object.assign(me.cmd, cmd);
       if (m.phase === 'pre' && k >= ops.length) throw new Error('This match never starts.');
-      sim.step(); if (sim.steps % 240 === 0) sim.drainEvents(); if (sim.steps % MARK === 0) { if (at === null && rep.marks?.[n] !== stateHash(sim)) at = sim.time; n++; if (tick) await tick(Math.min(1, sim.steps / (rep.result?.steps || 38000))); }
+      sim.step(); if (each) each(); else if (sim.steps % 240 === 0) sim.drainEvents(); if (sim.steps % MARK === 0) { if (at === null && rep.marks?.[n] !== stateHash(sim)) at = sim.time; n++; if (tick) await tick(Math.min(1, sim.steps / (rep.result?.steps || 38000))); }
     }
     if (m.phase !== 'post') throw new Error('This match never ends.');
     const result = outcome(sim), R = rep.result || {}; return { ok: at === null && result.hash === R.hash && result.red === R.red && result.blue === R.blue && result.steps === R.steps, result, at };
@@ -77,10 +77,10 @@ export async function rerun(rep, env, tick = null) {
 
 // ---- as text ----------------------------------------------------------------------------------------------------------
 const A64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', I64 = new Int8Array(128).fill(-1); for (let i = 0; i < 64; i++) I64[A64.charCodeAt(i)] = i;
-const to64 = b => { const out = []; let s = ''; for (let i = 0; i < b.length; i += 3) { const k = b.length - i, v = b[i] << 16 | (k > 1 ? b[i + 1] : 0) << 8 | (k > 2 ? b[i + 2] : 0); s += A64[v >> 18] + A64[v >> 12 & 63] + (k > 1 ? A64[v >> 6 & 63] : '') + (k > 2 ? A64[v & 63] : ''); if (s.length > 8000) { out.push(s); s = ''; } } return out.join('') + s; };
-const from64 = s => { const out = new Uint8Array(s.length * 3 >> 2); let v = 0, bits = 0, o = 0; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i), d = c < 128 ? I64[c] : -1; if (d < 0) return null; v = (v << 6 | d) & 0xffffff; bits += 6; if (bits >= 8) { bits -= 8; out[o++] = v >> bits & 255; } } return out; };
+export const to64 = b => { const out = []; let s = ''; for (let i = 0; i < b.length; i += 3) { const k = b.length - i, v = b[i] << 16 | (k > 1 ? b[i + 1] : 0) << 8 | (k > 2 ? b[i + 2] : 0); s += A64[v >> 18] + A64[v >> 12 & 63] + (k > 1 ? A64[v >> 6 & 63] : '') + (k > 2 ? A64[v & 63] : ''); if (s.length > 8000) { out.push(s); s = ''; } } return out.join('') + s; };
+export const from64 = s => { const out = new Uint8Array(s.length * 3 >> 2); let v = 0, bits = 0, o = 0; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i), d = c < 128 ? I64[c] : -1; if (d < 0) return null; v = (v << 6 | d) & 0xffffff; bits += 6; if (bits >= 8) { bits -= 8; out[o++] = v >> bits & 255; } } return out; };
 /** Runs bytes through a (de)compressor and stops at `max`: a small text must not unfold into gigabytes. */
-async function pipe(bytes, stream, max) { const r = new Blob([bytes]).stream().pipeThrough(stream).getReader(), parts = []; let n = 0; for (;;) { const { done, value } = await r.read(); if (done) break; if ((n += value.length) > max) { r.cancel().catch(() => {}); throw new Error('too long'); } parts.push(value); } const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; }
+export async function pipe(bytes, stream, max) { const r = new Blob([bytes]).stream().pipeThrough(stream).getReader(), parts = []; let n = 0; for (;;) { const { done, value } = await r.read(); if (done) break; if ((n += value.length) > max) { r.cancel().catch(() => {}); throw new Error('too long'); } parts.push(value); } const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; }
 function opsToBytes(ops) { // step difference as a variable-length number, then what changed (one bit each), then the changed numbers
   const b = []; let at = 0, last = pack({}); for (const [step, kind, a] of ops) { let d = step - at; at = step; while (d > 127) { b.push(d & 127 | 128); d >>>= 7; } b.push(d); if (kind !== 'i') { b.push(0, kind === 's' ? 1 : 2); continue; } let mask = 0; a.forEach((v, i) => { if (v !== last[i]) mask |= 1 << i; }); if (!mask) { b.push(0, 3); continue; } b.push(mask); a.forEach((v, i) => { if (mask >> i & 1) b.push(v & 255); }); last = a; } return b;
 }
@@ -95,7 +95,7 @@ export async function encode(rep) {
 }
 /** Reads it back and checks every number. Throws one plain sentence. */
 export async function decode(text) {
-  const m = /SR1\.([\w-]+)\.(\w+)/.exec(String(text).slice(0, 2e6)); if (!m) throw new Error('This is not a ranked match. It starts with SR1.'); if (print(m[1]) !== m[2]) throw new Error('The text is damaged: a part is missing or changed.');
+  const m = /SR1\.([\w-]+)\.(\w+)/.exec(String(text).slice(0, 2e6)); if (!m) throw new Error('This is not the proof of a ranked match. It starts with SR1.'); if (print(m[1]) !== m[2]) throw new Error('The text is damaged: a part is missing or changed.');
   try {
     const b = await pipe(from64(m[1]), new DecompressionStream('deflate-raw'), MAX_BYTES), n = new DataView(b.buffer).getUint32(0); if (n > b.length - 4 || n > 20000) throw new Error('head'); const h = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))), int = v => Number.isInteger(v) && v >= 0 && v < 1e5, str = (v, l) => typeof v === 'string' && v.length <= l ? v : '';
     const R = h.result || {}; if (!int(R.steps) || !int(R.red) || !int(R.blue)) throw new Error('result');

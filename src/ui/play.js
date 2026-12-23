@@ -26,9 +26,11 @@ export async function buildVenue(renderer, fieldData, mobile, onProgress) {
   if (!arena) arena = buildArena(renderer, fieldData, { mobile });
   if (!fieldView) await (building ||= createFieldView({ THREE, fieldData, loadGLB, onProgress, mobile, scene: arena.scene }).then(v => { fieldView = v; if (v.group && !v.group.parent) arena.scene.add(v.group); }).finally(() => { building = null; }));
 }
+/** Hall and FIELD, for the replay viewer: it draws with the same pieces. */
+export const pieces = () => ({ arena, fieldView }), cells = cellOf;
 export const venue = () => arena?.scene, keyLight = () => arena?.key;
 /** On a phone one point of the shadow map covers 5 mm: finer detail casts no shadow of its own. */
-const cellOf = mobile => mobile ? .006 : 0;
+function cellOf(mobile) { return mobile ? .006 : 0; }
 /** A robot as the others in a match are drawn: once made, its model stays ready. */
 export const warmRobot = (spec, mobile) => new RobotView(spec, { lo: true, simple: true, cell: cellOf(mobile) });
 /** Sees the whole hall at once: for getting it ready (main.js, warm). */
@@ -54,7 +56,7 @@ export class Play {
     this.me = this.sim.robots[0]; this.flower = cfg?.watch ? null : new FlowerAssist(this.sim, this.me); this.tank = me.drive?.type === 'tank'; this.stats = new DriverStats(this.sim, this.me);
     this.scene = arena.scene; this.rig = new CameraRig(); this.rig.set(cfg?.watch ? 'broadcast' : prefs.view.camera); arena.stand[S.alliance].visible = false; arena.stand[other(S.alliance)].visible = true;
     const lo = app.mobile || app.quality === 'low', part = robots.map(() => 0), prog = (i, v) => { part[i] = v; onProgress?.(part.reduce((a, b) => a + b, 0) / part.length); };
-    this.views = robots.map((r, i) => { const v = new RobotView(r.spec, { alliance: r.alliance, lo: i > 0 || lo, simple: i > 0, cell: cellOf(app.mobile), plate: r.plate || i === 0 && prefs.number || plateNumber(r.spec, (r.alliance === 'red' ? 'R' : 'B') + r.slot) }); this.scene.add(v.group); return v; });
+    this.plates = []; this.views = robots.map((r, i) => { const v = new RobotView(r.spec, { alliance: r.alliance, lo: i > 0 || lo, simple: i > 0, cell: cellOf(app.mobile), plate: this.plates[i] = r.plate || i === 0 && prefs.number || plateNumber(r.spec, (r.alliance === 'red' ? 'R' : 'B') + r.slot) }); this.scene.add(v.group); return v; });
     await wait(Promise.all(this.views.map((v, i) => v.load(p => prog(i, p)).finally(() => prog(i, 1)))));
     this.extras(); fieldView.reset?.(this.sim);
     this.touch = isTouch() || app.forceTouch ? buildTouch(app.input, me && { spec: me }) : null;

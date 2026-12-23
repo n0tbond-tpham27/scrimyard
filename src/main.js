@@ -99,12 +99,12 @@ const app = {
     else { if (this.el?.matches('.setup,.opaque')) return; this.stage.update(dt, W, H); d = this.stage; }
     // Phones refresh shadows every other frame; a robot's shadow is at most one frame old. At 30 frames a second it would show, so there every frame has its own.
     const sm = this.renderer.shadowMap; sm.autoUpdate = !(this.mobile && s) && this.ql < 4; if (!sm.autoUpdate && this.ql < 4 && ((this.fn = (this.fn || 0) + 1) % 2 === 0 || dt > .025)) sm.needsUpdate = true;
-    this.work += (performance.now() - t0 - this.work) * .05; this.renderer.render(d.scene, d.camera);
+    this.work += (performance.now() - t0 - this.work) * .05; this.renderer.render(d.scene, d.camera); s?.drawn?.(this.renderer.domElement); /* a replay that is being saved as a video */
   },
   /** Frames a second worth drawing now. A phone in the menus or in a pause has nothing to show that needs more, and stays cool. */
   fpsLimit() {
     const cap = Math.min(prefs.fpsCap || Infinity, this.steady ? 30 : Infinity); if (!this.mobile || this.stage?.grab > 1.4 || this.testMode) return isFinite(cap) ? cap : 0;
-    const s = this.session, rest = s ? s.paused && !!this.overlay ? 10 : this.screen === 'results' ? 30 : 0 : this.screen === 'loading' ? 0 : 30; return rest ? Math.min(cap, rest) : isFinite(cap) ? cap : 0;
+    const s = this.session, rest = s ? s.paused && !!this.overlay || s.rest ? 10 : this.screen === 'results' ? 30 : 0 : this.screen === 'loading' ? 0 : 30; return rest ? Math.min(cap, rest) : isFinite(cap) ? cap : 0;
   },
   adapt(ms) { // average frame time decides resolution, then shadows
     if (document.hidden || this.glEl || this.mobile && this.fpsLimit() && this.fpsLimit() < 30) return; this.acc = (this.acc || 0) + ms; this.cnt = (this.cnt || 0) + 1; if (this.cnt < 90) return; const avg = this.acc / this.cnt, span = this.acc, s = this.session; this.acc = this.cnt = 0; if (this.session) this.session.fps = Math.round(1000 / avg);
@@ -157,6 +157,7 @@ async function start() {
   addEventListener('online', () => { if (!app.session && !app.busy && app.stage.view?.isBox) app.robotChanged(); });
   try { (await import('./ui/progress/index.js')).install(app); } catch (e) { console.warn('progress', e); } // the game works without it
   try { (await import('./ui/analysis/index.js')).install(app); } catch (e) { console.warn('analysis', e); } // after progress: it adds to that results screen
+  try { (await import('./ui/replay/index.js')).install(app); } catch (e) { console.warn('replay', e); } // last: it takes the log from the analysis
   app.go('menu'); app.up = true; hideBoot(); if (!flags.includes('test-noloop')) venue.then(() => setTimeout(() => (globalThis.requestIdleCallback || setTimeout)(() => app.warm()), 1500), () => {}); if (view.turned && prefs.turnHint && !app.testMode) { prefs.turnHint = false; save(); app.notice('Turn your phone sideways. To play upright: You > Settings > Touch > Follow the phone.'); } if (document.querySelector('meta[name=scrimyard-server]')) import('./ui/online.js').then(m => m.boot(app)).catch(e => { console.error(e); app.notice('Online play did not load. Reload the page to try again.'); });
   const clock = app.clock = new FrameClock(); let ms = 0;
   const pace = app.pace = new Pace(); // first the sharpness, then the picture: the other way round the changed canvas would stay empty for one frame, and flicker

@@ -10,5 +10,6 @@ export const MODULES = [
   { id: 'drills', tab: 'you', name: 'Drills', ic: 'watch', line: 'Short tests for one skill at a time', load: () => import('./modes/drills.js') },
   { id: 'teams', tab: 'you', name: 'Teams and their CAD', ic: 'link', line: 'Who designed each robot, with links to their pages', load: () => import('./teams.js').then(m => ({ open: m.openTeams })) },
   { id: 'addrobot', tab: 'you', name: 'Add your robot', ic: 'wrench', line: 'A short form to send in your own team’s robot', load: () => import('./teams.js').then(m => ({ open: app => m.openAdd(app, () => app.go('you')) })) },
+  { id: 'replays', tab: 'you', name: 'Replays', ic: 'film', line: 'Watch your last matches again, from every side', load: () => import('./replay/index.js') },
   { id: 'records', tab: 'you', name: 'Records', ic: 'chart', line: 'Your best matches, by robot', load: () => import('./modes/records.js') },
 ].filter(m => !(STATIC && m.id === 'online')); // a static page has no rooms

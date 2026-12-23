@@ -40,6 +40,9 @@ const P = {
   link2: '<circle cx="6.5" cy="8" r="3"/><circle cx="17.5" cy="8" r="3"/><path d="M1.5 19c0-3 2-5 5-5s5 2 5 5M12.5 19c0-3 2-5 5-5s5 2 5 5"/>',
   wrench: '<path d="M20 7.5a5 5 0 01-6.7 5.6L6.8 19.6a2.1 2.1 0 01-3-3l6.5-6.5A5 5 0 0116 3.5l-3 3 1 3.5 3.5 1z"/>',
   turn: '<path d="M19 12a7 7 0 11-2.5-5.4"/><path d="M17.5 2.5V7H13"/>',
+  evNext: '<path d="M5 5l8 7-8 7z" fill="currentColor"/><path d="M18 5v14" stroke-width="3"/>', evPrev: '<path d="M19 5l-8 7 8 7z" fill="currentColor"/><path d="M6 5v14" stroke-width="3"/>',
+  stepNext: '<path d="M9 6l6 6-6 6"/><path d="M19 9v6"/>', stepPrev: '<path d="M15 6l-6 6 6 6"/><path d="M5 9v6"/>',
+  star: '<path d="M12 3.5l2.6 5.5 6 .8-4.400 4.200 1.100 6-5.300-2.900L6.700 20l1.100-6L3.400 9.800l6-.8z"/>', starOn: '<path d="M12 3.500l2.600 5.500 6 .8-4.400 4.200 1.100 6-5.300-2.900L6.700 20l1.100-6L3.400 9.800l6-.8z" fill="currentColor"/>', bolt: '<path d="M13 2.500L5 13.500h6l-1 8 8-11h-6z" fill="currentColor"/>', ghost: '<path d="M5 20V11a7 7 0 0114 0v9l-2.300-2-2.400 2-2.300-2-2.300 2-2.400-2z"/><path d="M9.500 11v.5M14.500 11v.5" stroke-width="3"/>', more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4.500"/>', film: '<path d="M3 6h12v12H3zM15 10.500l6-3.500v10l-6-3.500"/>', bin: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   compass: '<circle cx="12" cy="12" r="8.5"/><path d="M12 6l3 9-3-2-3 2z" fill="currentColor"/>', pad: '<path d="M7 8h10a4 4 0 014 4l-.6 4.2a2.2 2.2 0 01-4 .8L15 15H9l-1.4 2a2.2 2.2 0 01-4-.8L3 12a4 4 0 014-4z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="16" cy="11.5" r="1" fill="currentColor"/>',
 };
 export const icon = (name, size = 24) => {
