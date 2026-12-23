@@ -1,0 +1,25 @@
+name: Leaderboard run
+description: Send a run from the game. The game fills this in for you.
+title: "Leaderboard run"
+labels: ["leaderboard"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Everything here is public:** your GitHub name and picture, the robot, your result, the date and, if you give one, your FTC team number. Please write nothing else about yourself.
+        A program plays your run again and answers in a minute or two.
+  - type: textarea
+    id: run
+    attributes:
+      label: Your run
+      description: In the game, press "Send to the leaderboard". If this box is empty, paste here (Ctrl + V, or hold your finger on the box).
+      placeholder: SB1.
+    validations:
+      required: true
+  - type: input
+    id: team
+    attributes:
+      label: FTC team number (if you like)
+      placeholder: "12345"
+    validations:
+      required: false

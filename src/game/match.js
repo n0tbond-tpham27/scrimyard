@@ -17,6 +17,7 @@ export class Match {
    * opts: mode 'match'|'practice', driverAuto (player drives AUTO; practice convenience, not legal play), playerAuto (AUTOS id),
    *       practiceFouls (referee on in practice), foulsOff (referee off in a match),
    *       playerLoad (POLLEN on board of the player's robot, default 4; the rest of its 4 lies on the TILES ahead of it).
+   *       race {alliance, tips}: a race of src/board: no AUTO, and it is over with that many TIPS of that ALLIANCE.
    */
   constructor(sim, opts = {}) {
     this.sim = sim; this.opts = opts; this.mode = opts.mode || 'match';
@@ -40,6 +41,7 @@ export class Match {
 
   start() {
     if (this.phase !== 'pre') return;
+    if (this.opts.race) return this.setPhase('teleop', MATCH.TELEOP);
     this.setPhase(this.mode === 'practice' ? 'practice' : 'auto', this.mode === 'practice' ? Infinity : MATCH.AUTO);
   }
   requestNectar(alliance, { force = false } = {}) { return this.humans[alliance].request(force); }
@@ -99,7 +101,7 @@ export class Match {
     const auto = this.phase === 'auto' || this.phase === 'transition';     // 10.5 B: complete before TELEOP starts = AUTO
     this.scoring.tip(alliance, auto); this.humans.onTip(alliance);
     this.log.push({ t: this.elapsed, phase: this.phase, clock: this.clock, type: 'tip', alliance, auto, n: this.score[alliance].tips });
-    this.liveScore();
+    this.liveScore(); const R = this.opts.race; if (R && alliance === R.alliance && this.score[alliance].tips >= R.tips) this.finish();
   }
   liveScore() {
     const was = { red: this.score.red.total, blue: this.score.blue.total };

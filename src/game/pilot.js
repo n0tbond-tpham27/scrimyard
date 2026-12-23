@@ -131,7 +131,7 @@ export class Pilot {
     else if (nectarAlliance(bad) !== this.robot.alliance && !this.cmd.shoot) { this.cmd.intake = -1; this.cmd.flower = false; }
   }
   /** A match loader that still lies under a FLOWER: straight back until it can be raised, before anything else. */
-  clearArm() { const r = this.robot, c = this.cmd; if (!c.flower && r.arm?.at >= 1 && r.arm.near()) { c.fwd = -0.5 * this.front; c.strafe = c.turn = 0; this.stuck = 0; } }
+  clearArm() { const r = this.robot, c = this.cmd; if (!c.flower && r.arm?.at >= r.arm?.low && r.arm.near()) { c.fwd = -0.5 * this.front; c.strafe = c.turn = 0; this.stuck = 0; } }
   get hive() { return this.sim.field.hives[this.robot.alliance]; }
 
   // ---- driving -------------------------------------------------------------------------------------------------------

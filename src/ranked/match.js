@@ -11,7 +11,7 @@ const bot = (robot, rating, style = 'offense') => { rating = clamp(rating); if (
 /** A match for this driver, made from the seed alone. p = {r, rd}, games = ranked matches so far this season, robots = ids that can be loaded.
  *  Returns {seed, side, partner, opps}; partner and opps = {robot, rating, strength, style, side}. */
 export function propose(p, { seed, games = PLACEMENT, robots = ROBOTS }) {
-  const rng = rngOf(seed ^ 0x5bd1e995), have = ROBOTS.filter(id => robots.includes(id)), one = v => (rng() * 2 - 1) * v; if (!have.length) throw new Error('No robots for a ranked match');
+  const rng = rngOf(seed ^ 0x5bd1e995), have = ROBOTS.filter(id => robots.includes(id)), one = v => (rng() * 2 - 1) * v; if (!have.length) throw new Error('No robots for a Climb match');
   const deck = have.slice().sort(() => 0), draw = [0, 1, 2].map(i => { if (i % have.length === 0) for (let k = deck.length - 1; k > 0; k--) { const j = Math.floor(rng() * (k + 1)); [deck[k], deck[j]] = [deck[j], deck[k]]; } return deck[i % have.length]; }); // each robot once before any comes twice
   const colour = rng() < .5 ? 'red' : 'blue', slot = rng() < .5 ? 1 : 2, foe = colour === 'red' ? 'blue' : 'red', partner = { ...bot(draw[0], p.r + one(SPREAD.mate)), side: colour + (3 - slot) };
   // The first matches start a little easier: somebody who meets this for the first time should see how it works.

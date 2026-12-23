@@ -19,9 +19,10 @@ export const tape = id => { const t = read(TAPES); return Array.isArray(t) ? t.f
 export function addTape(id, code) { const t = read(TAPES), l = [{ id, code }, ...(Array.isArray(t) ? t.filter(x => x?.id !== id && typeof x?.code === 'string') : [])]; for (let n = KEEP_TAPES; n; n--) if (write(TAPES, l.slice(0, n))) return true; return false; }
 
 // ---- a copy of the logbook as a file
+/** scrimyard: 'ranked' is the old name of the Climb. It stays in the file, so that old copies open here and new ones in an older version */
 export const copyText = () => JSON.stringify({ scrimyard: 'ranked', ...get(), open: {}, next: null });
 /** Puts a saved copy and what is here together; nothing here is lost. Throws a sentence. */
-export function loadCopy(text) { let d; try { d = JSON.parse(text); } catch { d = null; } if (d?.scrimyard !== 'ranked') throw new Error('This file is not a ranked logbook from Scrimyard.'); const m = Book.mend(d), here = get(), n = here.matches.length; m.born = here.born; /* a copy is added, it never replaces */ change(x => Book.join(x, m)); return get().matches.length - n; }
+export function loadCopy(text) { let d; try { d = JSON.parse(text); } catch { d = null; } if (d?.scrimyard !== 'ranked') throw new Error('This file is not a Climb logbook from Scrimyard.'); const m = Book.mend(d), here = get(), n = here.matches.length; m.born = here.born; /* a copy is added, it never replaces */ change(x => Book.join(x, m)); return get().matches.length - n; }
 
 // ---- which pages with a running match are still open? A lock lives exactly as long as its page; where there are none, a sign of life every few seconds has to do.
 const lock = id => 'scrimyard-ranked-' + id, QUIET = 90e3; let free = null;

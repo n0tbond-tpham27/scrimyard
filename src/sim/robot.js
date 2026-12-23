@@ -123,10 +123,12 @@ export class Robot {
     const up = this.R[4]; if (up > 0.9) this.lastYaw = this.yaw; if (this.wedged(dt)) return this.setFree(); if (up > 0.9 || up > 0.5 && Math.hypot(this.v[0], this.v[2]) > 0.15) { this.flipT = 0; return; } // leaning on something counts too once it is stuck there
     if ((this.flipT = (this.flipT || 0) + dt) < FLIP_S) return; this.flipT = 0; this.setFree();
   }
-  /** Hung up on the HIVE frame: for WEDGE_S the driver has pushed at least two opposite ways and the robot has not come loose. Pushing one way against something never counts, however long, nor does being held by another robot (G421). */
+  /** Off its wheels at a FLOWER: leaning by more than 2.5 degrees or lifted by more than 12 mm */
+  onFlower() { const p = this.pos; if (this.R[4] > 0.999 && p.y < 0.012) return false; for (const f of this.sim.field.flowers || []) if (Math.hypot(f.pos.x - p.x, f.pos.z - p.z) < 0.6) return true; return false; }
+  /** Hung up on the HIVE frame, or on a FLOWER (onFlower): for WEDGE_S the driver has pushed at least two opposite ways and the robot has not come loose. Pushing one way against something never counts, however long, nor does being held by another robot (G421). */
   wedged(dt) {
     const p = this.pos, c = this.active, W = this._wedge ??= { x:p.x, z:p.z, yaw:this.yaw, t:0, d:new Float64Array(6) };
-    if (Math.abs(p.x) > 1.151 || Math.abs(p.z) > 1.151 || Math.hypot(p.x - W.x, p.z - W.z) > 0.06 || Math.abs(wrap(this.yaw - W.yaw)) > 0.2 || Math.hypot(p.x, p.z) > 1.15 || this.besideRobot(0.62)) return this.unwedge(W); if (!this.enabled) return false;
+    if ((Math.abs(p.x) > 1.151 || Math.abs(p.z) > 1.151 || Math.hypot(p.x, p.z) > 1.15) && !this.onFlower() || Math.hypot(p.x - W.x, p.z - W.z) > 0.06 || Math.abs(wrap(this.yaw - W.yaw)) > 0.2 || this.besideRobot(0.62)) return this.unwedge(W); if (!this.enabled) return false;
     let k = 0, m = c.fwd; if (Math.abs(c.strafe) > Math.abs(m)) { k = 1; m = c.strafe; } if (Math.abs(c.turn) > Math.abs(m)) { k = 2; m = c.turn; } if (!(Math.abs(m) > 0.3)) return false;
     W.t += dt; const d = W.d; d[2*k + (m > 0 ? 1 : 0)] += dt; if (W.t < WEDGE_S || !(d[0] > 0.5 && d[1] > 0.5 || d[2] > 0.5 && d[3] > 0.5 || d[4] > 0.5 && d[5] > 0.5)) return false; this.unwedge(W); return true;
   }

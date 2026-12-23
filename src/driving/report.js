@@ -66,11 +66,13 @@ export function judge(m) {
 /** habit -> [number, cases, seconds] */
 export const numbers = m => { const h = {}; for (const id in HABITS) { const v = HABITS[id].get(m); if (v != null) h[id] = [v, HABITS[id].n(m), costOf(id, m)]; } return h; };
 const at = (id, m) => (id === 'hold' ? m.aim : id === 'side' ? { at: [] } : m[id]).at || [];
+/** Stood about after shooting or before it: that is said among the habits, so nobody is praised for never standing still. */
+const waited = m => (m.after.list || []).some(x => x.secs > 1) || ['after', 'hold'].some(id => { const v = HABITS[id].get(m); return v != null && beyond(id, v) >= OUT; });
 /** What went better than for three of four bots. */
 function good(m) {
   const o = [], b = (id, few = HABITS[id].few) => { const v = HABITS[id].get(m); return v != null && HABITS[id].n(m) >= few && beyond(id, v) < -.4; };
   if (b('direct')) o.push(`Straight ways: ${pc(m.direct.v)} of what you drove was needed. Bots: ${pc(REF.direct[0])}.`); if (b('peak')) o.push(`Full speed: ${pc(m.peak.v)} of what is possible on long drives. Bots: ${pc(REF.peak[0])}.`); if (b('after')) o.push(`Off at once: you stood only ${f1(m.after.v)} s after the last shot. Bots: ${f1(REF.after[0])} s.`); if (b('pick')) o.push(`Good choice of balls: only ${f1(m.pick.v)} s lost at each. Bots: ${f1(REF.pick[0])} s.`);
-  if (!m.stops.n && m.drives >= 10) o.push('You never stood still without a reason.'); if (!m.bumps.v && m.drives >= 10) o.push('You hit no wall and no bar at speed.'); return o.slice(0, 3);
+  if (!m.stops.n && m.drives >= 10 && !waited(m)) o.push('You never stood still without a reason.'); if (!m.bumps.v && m.drives >= 10) o.push('You hit no wall and no bar at speed.'); return o.slice(0, 3);
 }
 /** How it looks from outside, in plain words: speed, ways, turning. Only what is measured. h: habit -> [number, cases]. */
 export function style(h) {

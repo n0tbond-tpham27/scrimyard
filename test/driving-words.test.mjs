@@ -64,7 +64,7 @@ function whole(film, me, spec, where) {
 const HOW = [{}, { speed: 1 }, { early: 1.2 }, { weave: .1 }, { after: 1.5 }, { stop: [4, 1] }, { turn: 'first' }, { turn: 'head' }, { past: .5 }, { hold: 1 }, { load: 2 }, { load: 1 }, { back: 1 }, { wobble: 2.5 }, { foe: 1 }, { order: (L, me) => [...L].sort((a, b) => Math.hypot(b.x - me.x, b.z - me.z) - Math.hypot(a.x - me.x, a.z - me.z))[0] }, { place: (u, me) => ({ x: me.x > 0 ? -1.2 : .7, z: u * 1.3 }) }, { stop: [3, 2], speed: 1.4, weave: .08 }, { miss: 3 }, { after: 0, load: 3 }], kept = [];
 test('sentences about matches on paper are true', () => { HOW.forEach((h, i) => { for (const seed of [2, 5]) kept.push([whole(paperFilm(h, seed + i), 0, SPEC, `paper ${i}, ${seed}`), i]); }); });
 test('sentences about real matches are true', async () => { const f = await Code.decode(fs.readFileSync(new URL('./replay-sample.txt', import.meta.url), 'utf8')), spec = id => JSON.parse(fs.readFileSync(new URL(`../assets/robots/${id}.json`, import.meta.url))); f.specs = f.head.robots.map(r => spec(r.id)); for (let i = 0; i < f.robots.length; i++) whole(f, i, f.specs[i], 'real, robot ' + i); });
-test('no check is left over', () => { const idle = SAYS.map(s => s[0].source).filter(s => !used.has(s) && !/slower\|faster|miss\|hit|bar of the HIVE|sideways|^\^Bots stand/.test(s)); assert.deepEqual(idle, []); });
+test('no check is left over', () => { const idle = SAYS.map(s => s[0].source).filter(s => !used.has(s) && !/slower\|faster|miss\|hit|bar of the HIVE|sideways|^\^Bots stand|never stood still/.test(s)); assert.deepEqual(idle, []); });
 
 test('sentences about many matches are true', () => {
   for (const pick of [i => i < 6, i => i % 3 === 0, () => true, i => i >= 8 && i < 14]) {

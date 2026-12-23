@@ -7,8 +7,8 @@ import { useExact } from '../shared/exact.js';
 import { forgetSpots } from '../game/pilot.js';
 
 /** Goes up with every change that makes a match run differently: physics, aiming, referee, AI drivers, robot files. A replay only works with the same number (test/ranked.test.mjs watches it).
- *  1: 23 December 2026, 2: aiming on the move and better AI drivers */
-export const SIM = 3;
+ *  1: 23 December 2026, 2: aiming on the move and better AI drivers, 3: solid match loaders, 4: match loaders never lift a robot (all 23 December 2026) */
+export const SIM = 4;
 export const OLD = 'This match was played with an earlier version of the game. Robots and AI drivers have changed since then, so it cannot be played again here. Nothing is wrong with it: its result and your rating stay as they are.';
 export const VERSION = 1, MARK = 2400;                      // steps between two check marks: 10 s of match
 const MAX_STEPS = Math.ceil(200 / DT), MAX_OPS = 60000, MAX_BYTES = 1 << 20, SIDES = ['red1', 'red2', 'blue1', 'blue2'], ID = /^[\w.:-]{0,48}$/;
@@ -20,6 +20,8 @@ const lim = v => { v = Math.round((Number.isFinite(+v) ? +v : 0) * 100); return 
 export function pack(c) { const a = AXES.map(k => lim(c[k])); a.push(KEYS.reduce((s, k, i) => s | (c[k] ? 1 << i : 0), 0)); const t = Math.round((Number.isFinite(+c.rpmTrim) ? +c.rpmTrim : 0) / 10); a.push(Math.max(-120, Math.min(120, t)) || 0); return a; }
 export function unpack(a) { const c = {}; AXES.forEach((k, i) => { c[k] = a[i] / 100; }); KEYS.forEach((k, i) => { c[k] = !!(a[6] >> i & 1); }); c.rpmTrim = a[7] * 10; c.pilot = false; /* a person: AI drivers get a stronger auto-aim */ return c; }
 
+/** Leaves out trembling: a stick value stays as it was until it has moved by more than n hundredths, a little more the further the stick is out. 0 and full stick always arrive. For proofs that have to be short (src/board); without n nothing changes. */
+export function near(a, last, n) { if (n) for (let i = 0; i < 6; i++) { const v = a[i], w = last[i]; if (v && v > -100 && v < 100 && Math.abs(v - w) <= n + Math.floor(Math.abs(w) / 12)) a[i] = w; } return a; }
 /** 53-bit text fingerprint (cyrb53). It finds differences; it is no protection against forging, playing the match again is. */
 export function print(s) { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909); b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); }
 /** Everything that can be seen of the match right now: robots, balls, HIVES, score. Positions to a thousandth of a millimetre. */
@@ -38,7 +40,7 @@ export function setup(cfg, fieldData, resolve) {
 }
 /** A line-up from outside, checked. Throws one plain sentence. */
 export function goodCfg(c) {
-  const no = t => { throw new Error('Not a ranked match: ' + t); }; if (!c || typeof c !== 'object' || c.v !== VERSION) no('other version.'); if (!Number.isInteger(c.seed) || c.seed < 0 || c.seed > 4294967295) no('seed.'); if (typeof c.auto !== 'string' || !ID.test(c.auto)) no('AUTO.');
+  const no = t => { throw new Error('Not a Climb match: ' + t); }; if (!c || typeof c !== 'object' || c.v !== VERSION) no('other version.'); if (!Number.isInteger(c.seed) || c.seed < 0 || c.seed > 4294967295) no('seed.'); if (typeof c.auto !== 'string' || !ID.test(c.auto)) no('AUTO.');
   if (!Array.isArray(c.robots) || c.robots.length !== 4 || new Set(c.robots.map(r => r?.side)).size !== 4) no('robots.');
   return { v: VERSION, seed: c.seed, auto: c.auto, robots: c.robots.map((r, i) => { if (!SIDES.includes(r.side) || typeof r.robot !== 'string' || !ID.test(r.robot) || !r.robot || r.variant != null && (typeof r.variant !== 'string' || !ID.test(r.variant))) no('robot.'); const o = { robot: r.robot, side: r.side }; if (!i) { if (r.variant) o.variant = r.variant; } else { if (!(r.strength >= 0 && r.strength <= 4) || !['offense', 'defense'].includes(r.style)) no('AI driver.'); o.strength = r.strength; o.style = r.style; } return o; }) };
 }
@@ -50,8 +52,8 @@ export class Recorder {
     this.sim = sim; this.cfg = cfg; this.ops = []; this.marks = []; this.last = pack({}); this.cmd = unpack(this.last); this.inside = false; this.done = null;
     const step = sim.step.bind(sim), m = sim.match, start = m.start.bind(m), ask = m.requestNectar.bind(m), me = sim.robots[0];
     sim.step = () => {
-      const a = pack(now() || {}); if (a.some((v, i) => v !== this.last[i])) { this.ops.push([sim.steps, 'i', a]); this.last = a; this.cmd = unpack(a); } Object.assign(me.cmd, this.cmd); // the match rules clear it again while robots are disabled
-      this.inside = true; try { step(); } finally { this.inside = false; } if (sim.steps % MARK === 0) this.marks.push(stateHash(sim)); if (m.phase === 'post' && !this.done) this.done = outcome(sim);
+      const a = near(pack(now() || {}), this.last, this.cfg.near); if (a.some((v, i) => v !== this.last[i])) { this.ops.push([sim.steps, 'i', a]); this.last = a; this.cmd = unpack(a); } Object.assign(me.cmd, this.cmd); // the match rules clear it again while robots are disabled
+      this.inside = true; try { step(); } finally { this.inside = false; } if (sim.steps % MARK === 0) this.marks.push(stateHash(sim)); if (m.phase === 'post' && !this.done) this.done = cfg.board ? alone(sim) : outcome(sim);
     };
     m.start = () => { if (m.phase === 'pre') this.ops.push([sim.steps, 's']); start(); };
     m.requestNectar = (a, o) => { if (!this.inside && a === me.alliance) { this.ops.push([sim.steps, 'n']); return ask(a); } return ask(a, o); };
@@ -59,6 +61,8 @@ export class Recorder {
   /** null until the match is over */
   replay(more = {}) { return this.done && { v: VERSION, sim: SIM, cfg: this.cfg, ops: this.ops, marks: this.marks, result: this.done, ...more }; }
 }
+/** The same for a run for the leaderboard (src/board/run.js): one robot, Red. gave: points that its fouls gave to the other side. */
+export function alone(sim) { const m = sim.match, s = m.score; return { steps: sim.steps, you: s.red.total, gave: s.blue.foulsFor, tips: s.red.tips, card: !!m.result?.disqualified?.length, hash: stateHash(sim) }; }
 export function outcome(sim) { const m = sim.match, r = m.result; return { steps: sim.steps, red: m.score.red.total, blue: m.score.blue.total, winner: r.winner, red0: r.disqualified?.includes(0) || false, hash: stateHash(sim) }; }
 
 // ---- playing again ----------------------------------------------------------------------------------------------------
@@ -99,10 +103,10 @@ export async function encode(rep) {
 }
 /** Reads it back and checks every number. Throws one plain sentence. */
 export async function decode(text) {
-  const m = /SR1\.([\w-]+)\.(\w+)/.exec(String(text).slice(0, 2e6)); if (!m) throw new Error('This is not the proof of a ranked match. It starts with SR1.'); if (print(m[1]) !== m[2]) throw new Error('The text is damaged: a part is missing or changed.');
+  const m = /SR1\.([\w-]+)\.(\w+)/.exec(String(text).slice(0, 2e6)); if (!m) throw new Error('This is not the proof of a Climb match. A proof starts with SR1.'); if (print(m[1]) !== m[2]) throw new Error('The text is damaged: a part is missing or changed.');
   try {
     const b = await pipe(from64(m[1]), new DecompressionStream('deflate-raw'), MAX_BYTES), n = new DataView(b.buffer).getUint32(0); if (n > b.length - 4 || n > 20000) throw new Error('head'); const h = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))), int = v => Number.isInteger(v) && v >= 0 && v < 1e5, str = (v, l) => typeof v === 'string' && v.length <= l ? v : '';
     const R = h.result || {}; if (!int(R.steps) || !int(R.red) || !int(R.blue)) throw new Error('result');
     return { v: VERSION, sim: Number.isInteger(h.sim) ? h.sim : 1, id: str(h.id, 40), at: Number.isFinite(h.at) ? h.at : 0, build: str(h.build, 40), data: str(h.data, 20), ticket: str(h.ticket, 200), cfg: goodCfg(h.cfg), ops: bytesToOps(b, 4 + n), marks: (Array.isArray(h.marks) ? h.marks : []).slice(0, 40).map(x => str(x, 16)), result: { steps: R.steps, red: R.red, blue: R.blue, winner: ['red', 'blue', 'tie'].includes(R.winner) ? R.winner : '', red0: R.red0 === true, hash: str(R.hash, 16) } };
-  } catch (e) { throw new Error(/^Not a ranked/.test(e.message) ? e.message : 'The text is damaged and cannot be read.'); }
+  } catch (e) { throw new Error(/^Not a Climb/.test(e.message) ? e.message : 'The text is damaged and cannot be read.'); }
 }

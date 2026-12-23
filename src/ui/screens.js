@@ -21,7 +21,7 @@ export function garage(app) {
   const show = base => {
     const s = withVariant(base, prefs.variant[base.id]); prefs.robot = s.id; save(); for (const c of wall.children) c.setAttribute('aria-pressed', c.dataset.id === s.id);
     const prov = provenance(s), est = prov.get('Estimated') || [], items = [...prov].filter(([k]) => k !== 'Estimated'), plain = s.variants?.find(v => !v.patch || !Object.keys(v.patch).length);
-    panel.replaceChildren(...[h('div', {}, h('h3', {}, s.name)), creditCard(s), meter,
+    panel.replaceChildren(...[h('div', {}, h('h3', {}, s.name)), creditCard(s), h('button', { type: 'button', class: 'lesson boardlink', onclick: () => app.openModule({ name: 'The leaderboard', load: () => import('./board/index.js') }) }, icon('podium', 20), h('b', {}, 'Leaderboard'), h('span', {}, 'of this robot')), meter,
       (s.simplifiedBody || s.placeholderBody) && h('p', { class: 'note' }, 'Simplified body. Drive, ball path and launcher are the real numbers.'), s.reconstructed && h('p', { class: 'note' }, 'Rebuilt from the published build guide.'),
       h('dl', { class: 'bars' }, ratings(s).map(([k, v, t]) => h('div', {}, h('dt', {}, k), h('dd', {}, comb(v), t)))),
       s.measured && h('dl', { class: 'nums' }, numbers(s).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))), s.measured && h('p', { class: 'hint' }, 'Measured in this simulator with a full battery. Range is from the middle of the HIVE.'),

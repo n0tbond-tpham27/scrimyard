@@ -1,0 +1,48 @@
+# Plays the runs that players send as issues again and writes the lists on the branch "leaderboard". docs/LEADERBOARD.md
+# Issues are written by strangers: nothing from them appears in this file, neither in a command nor in an expression, except for the two searches in "if", which only answer yes or no.
+# No secrets, no actions from other people. Only the token that GitHub makes for this one run, with the two rights below.
+name: Leaderboard
+on:
+  issues:
+    types: [opened]
+  schedule:
+    - cron: "17 5 * * *" # once a day: what was left over when GitHub had a problem
+  workflow_dispatch:
+    inputs:
+      what:
+        description: What to do
+        type: choice
+        default: check
+        options: [check, remove a run, remove a person, block a person, unblock a person]
+      who:
+        description: Number of the issue (remove a run) or GitHub name (all others)
+        type: string
+        required: false
+permissions: {}
+concurrency: # one at a time. A run that waits may be replaced by a newer one: that is fine, every run goes through all open issues
+  group: leaderboard
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.event_name != 'issues' || contains(github.event.issue.body, 'SB1.') || contains(github.event.issue.body, 'Take all my runs off the leaderboards')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - name: Get the game, without models and pictures
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth 1 --filter=blob:none --no-checkout "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" game
+          cd game
+          git sparse-checkout set --no-cone '/board/' '/board.json' '/package.json' '/src/' '/vendor/' '/server/lib/content.js' '/assets/field/field.json' '/assets/robots/*.json' '!/assets/robots/*.glb.json' '!/assets/robots/*.path.json'
+          git checkout --quiet
+      - name: Check the runs
+        shell: bash
+        run: node --disable-warning=ExperimentalWarning game/board/run.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          WHAT: ${{ inputs.what }}
+          WHO: ${{ inputs.who }}

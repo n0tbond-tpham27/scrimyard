@@ -1,0 +1,12 @@
+name: Take me off the leaderboards
+description: Removes all your runs from the lists.
+title: "Take me off the leaderboards"
+labels: ["leaderboard"]
+body:
+  - type: checkboxes
+    id: off
+    attributes:
+      label: A program does this in a minute or two. It cannot be undone.
+      options:
+        - label: Take all my runs off the leaderboards
+          required: true

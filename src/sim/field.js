@@ -271,7 +271,7 @@ class Flower {
     const [side, front, back] = F.outline, mid = (back - front) / 2, half = (front + back) / 2, q = qAxis(0, 1, 0, yawN);
     for (const [y0, y1] of [[0, F.bottomRing.yTop], [F.middleRing.yPlate[0], F.middleRing.yTop], F.topRing.y]) {
       const [x, z] = at(-mid, 0);
-      field._box([x, (y0 + y1) / 2, z], [half, (y1 - y0) / 2, side], S, ONLY_ROBOT, q);
+      field._box([x, (y0 + y1) / 2, z], [half, (y1 - y0) / 2, side], S, y0 ? ONLY_ROBOT : GROUP.SILL, q);
     }
   }
   _in(b, y0, y1, r) { const x = b.pos.x - this.pos.x, z = b.pos.z - this.pos.z; if (x > 0.06 || x < -0.06 || z > 0.06 || z < -0.06) return false; /* r is never more than 0.052 */ return b.pos.y + b.r > y0 && b.pos.y - b.r < y1 && Math.hypot(b.pos.x - this.pos.x, b.pos.z - this.pos.z) < r; }

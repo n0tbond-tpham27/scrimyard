@@ -9,8 +9,10 @@ export const BALL = {
 };
 // Collision groups: (membership<<16)|filter for Rapier
 const S=1,B=2,R=4,H=8;
+const SILL = 0x1000;           // bits 4 to 11 belong to the single robots (sim/robot.js)
 export const GROUP = {
-  STATIC:(S<<16)|(B|R), BALL:(B<<16)|(S|B|R|H), ROBOT:(R<<16)|(S|B|R|H), HIVE:(H<<16)|(B|R),
+  STATIC:(S<<16)|(B|R), BALL:(B<<16)|(S|B|R|H), ROBOT:(R<<16)|(S|B|R|H|SILL), HIVE:(H<<16)|(B|R),
+  SILL:(SILL<<16)|R,   // the 9 mm bottom ring of a FLOWER for robots: a match loader does not feel it (sim/robot/arm.js)
 };
 // Motors at 12 V, output-shaft values. gear = internal gearbox ratio (motor turns per output turn)
 export const MOTORS = {
