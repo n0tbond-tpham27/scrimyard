@@ -25,12 +25,12 @@ export function marks(film, o = null) {
 /** Chance of ALLIANCE a to win, second by second, not smoothed: [{t, p}] */
 export function chances(film, a) { const { log } = film, out = []; for (let i = 0; i < log.S.length; i++) { if (log.S[i][1] === 5 && i < log.S.length - 1) continue; const p = outlook(log, i).p; out.push({ t: log.S[i][0], p: a ? 1 - p : p }); } return out; }
 
-/** The most important moments, in the order of the match: [{t (focus), t0, t1, d (change of the chance), a, text, clock, pivot: 'red'|'blue'|null}]. All of them together can be watched in under a minute. */
+/** The most important moments, in the order of the match: [{t (focus), t0, t1, from, to (the chance before and after the change that chose it), d = to - from, a, text, clock, pivot: 'red'|'blue'|null}]. All of them together can be watched in under a minute. */
 export function highlights(film, { a = film.head.robots[Math.max(0, film.head.me)].a, top = TOP, seconds = SECONDS } = {}) {
   const L = chances(film, a), { log } = film, W = 6, end = (film.end - film.t0) / RATE, tips = log.tips, all = marks(film).filter(m => m.type === 'tip' || m.type === 'foul' || m.type === 'volley'), cand = [];
   for (let i = 0; i + 1 < L.length; i++) { let j = i + 1; while (j < L.length - 1 && L[j].t - L[i].t < W) j++; const d = L[j].p - L[i].p, inside = tips.filter(t => t.t > L[i].t && t.t <= L[j].t + .5).length; cand.push({ i, j, t0: L[i].t, t1: L[j].t, d, s: Math.abs(d) + .006 * inside }); }
   cand.sort((x, y) => y.s - x.s); const out = [];
-  for (const c of cand) { if (out.length >= top) break; const m = focus(film, all, c, a); if (out.some(o => near(o.t, m.t, 9))) continue; out.push({ ...m, d: c.d, s: c.s }); }
+  for (const c of cand) { if (out.length >= top) break; const m = focus(film, all, c, a); if (out.some(o => near(o.t, m.t, 9))) continue; out.push({ ...m, d: c.d, from: L[c.i].p, to: L[c.j].p, s: c.s }); }
   out.sort((x, y) => x.t - y.t); let lead = 7; const cut = () => { let last = 0; for (const m of out) { m.t0 = S(Math.max(0, last, m.t - lead)); m.t1 = S(Math.min(end, m.t + 2.4)); last = m.t1; } return out.reduce((s, m) => s + runTime(m), 0); }; while (cut() > seconds && lead > 2.5) lead -= .25; return out;
 }
 /** What happened in a window in which the chance moved, and the second to look at. */
@@ -43,6 +43,15 @@ const smooth = u => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u
 export const slowAt = (t, tip) => { const d = t - tip; return 1 - .68 * smooth((d + 1.15) / .4) * (1 - smooth((d - .45) / .45)); };
 /** Seconds of watching. */
 export function runTime(m) { if (m.type !== 'tip') return m.t1 - m.t0; let t = m.t0, s = 0; while (t < m.t1) { t += slowAt(t, m.t) / 30; s += 1 / 30; } return s; }
+
+/** A jump to a mark starts this long before it (s); a new phase needs no run-up. */
+export const LEAD = 3;
+const landing = m => Math.max(0, m.t - (m.type === 'phase' ? .3 : LEAD));
+/** The mark that Next (d = 1) or Previous (-1) goes to from second t: {at, m}, or null. Stops are ordered by where the jump lands, so both ways visit the same ones. While it plays, Previous goes past the stop that has only just begun. */
+export function hopTo(marks, t, d, playing = false) {
+  const l = []; for (const s of marks.map(m => ({ at: landing(m), m })).sort((a, b) => a.at - b.at)) if (!l.length || s.at - l.at(-1).at >= .5) l.push(s);
+  return (d > 0 ? l.find(s => s.at > t + .05) : l.filter(s => s.at < t - (playing ? 1.2 : .05)).at(-1)) || null;
+}
 
 // ---- one robot ----------------------------------------------------------------------------------------------------------
 /** What robot i is doing at second t, in three words. C: its loads (cycles()), v: its bits, r: robot of the stage. */

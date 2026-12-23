@@ -22,7 +22,7 @@ async function film(v, name, show) {
 }
 function result(v, blob, name, what) {
   const u = URL.createObjectURL(blob), file = new File([blob], name, { type: blob.type }), el = what === 'video' ? h('video', { class: 'rpclip', src: u, controls: true, playsinline: true, loop: true, muted: true, autoplay: true }) : h('img', { class: 'rpclip', src: u, alt: 'Picture of the match' });
-  over(what === 'video' ? 'Your video' : 'Your picture', [el, h('p', { class: 'hint' }, `${name}, ${(blob.size / 1e6).toFixed(1)} MB. It has no sound and is only on this device until you send it.`)], [can(file) && btn('Send', () => give(file, 'Scrimyard'), { cls: 'flat', ic: 'link' }), btn('Save', () => save(blob, name), { cls: 'go' })].filter(Boolean), () => setTimeout(() => URL.revokeObjectURL(u), 30000)); return el;
+  over(what === 'video' ? 'Your video' : 'Your picture', [el, h('p', { class: 'hint' }, `${name}, ${(blob.size / 1e6).toFixed(1)} MB. ${what === 'video' ? 'It has no sound. ' : ''}It is only on this device until you send it.`)], [can(file) && btn('Send', () => give(file, 'Scrimyard'), { cls: 'flat', ic: 'link' }), btn('Save', () => save(blob, name), { cls: 'go' })].filter(Boolean), () => setTimeout(() => URL.revokeObjectURL(u), 30000)); return el;
 }
 /** Opening a friend's match, or a ranked replay (SR1), from a file or from text. */
 export function openText(app, back) {

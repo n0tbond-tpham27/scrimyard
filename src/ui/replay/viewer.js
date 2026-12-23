@@ -1,7 +1,7 @@
 // The replay viewer. It takes the place of a running match in the game (app.session), so that the same loop, field, robots, scoreboard and cameras draw it, and puts everything back when it closes.
 import * as THREE from 'three';
 import { Stage } from '../../replay/stage.js';
-import { you, marks, highlights, slowAt, doing, station, ghostOf, sideBySide, madeBy, chances } from '../../replay/moments.js';
+import { you, marks, highlights, slowAt, doing, station, ghostOf, sideBySide, madeBy, chances, hopTo, LEAD } from '../../replay/moments.js';
 import { RATE } from '../../replay/track.js';
 import { analyseSoftly, clockAt, canShow } from '../../analysis/analyse.js';
 import { cycles } from '../../analysis/cycles.js';
@@ -19,7 +19,8 @@ import { showClock } from '../clock.js';
 import { ReplayRig, VIEWS } from './rig.js';
 import { Panel } from './panel.js';
 
-export const SPEEDS = [.25, .5, 1, 2, 4], LEAD = 3, STEP = 1 / 30;     // s: a jump to an event starts this long before it; one step
+export { LEAD };
+export const SPEEDS = [.25, .5, 1, 2, 4], STEP = 1 / 30;     // s: one step
 const other = a => a === 'red' ? 'blue' : 'red', V = new THREE.Vector3();
 
 export async function openViewer(app, film, { t = null, follow = null, show = false, back = null, ghost = null } = {}) {
@@ -33,7 +34,7 @@ export class Viewer {
   constructor(app, film, specs, was, back) {
     film.head.robots.forEach((r, i) => { if (r.name === r.id) r.name = specs[i].name || r.id; }); Object.assign(this, { app, film, specs, was, back, isReplay: true, paused: false, practice: false, online: null, fps: 60, simMs: 0, playing: false, speed: 1, k: 0, who: Math.max(0, film.head.me), show: null, ghost: null, jump: prefs.replay?.jump || 'main', slowTips: prefs.replay?.slow ?? true });
     this.log = film.log; this.stage = new Stage(film, app.fieldData, specs); this.sim = this.stage; this.T = (film.end - film.t0) / RATE; this.t = 0; this.side = film.head.robots[this.who].a ? 'blue' : 'red'; this.marks = marks(film); this.line = chances(film, this.side === 'blue' ? 1 : 0); this.C = []; this.tips = this.log.tips.map(q => q.t);
-    this.rig = new ReplayRig(); this.rig.set(VIEWS.some(x => x[0] === prefs.replay?.camera) && prefs.replay.camera !== 'free' ? prefs.replay.camera : 'broadcast'); Object.assign(this.rig.orbit, { a: this.side === 'red' ? -.7 : 2.44, d: 5.3 }); this.rig.onDrag = () => { this.touched = performance.now(); if (this.rig.mode === 'broadcast' || this.rig.mode === 'free') { if (this.rig.mode === 'broadcast') this.rig.loose(this.me.pos); return; } this.rig.loose(this.me.pos); this.panel?.sync(); };
+    this.rig = new ReplayRig(); this.rig.set(VIEWS.some(x => x[0] === prefs.replay?.camera) && prefs.replay.camera !== 'free' ? prefs.replay.camera : 'broadcast'); Object.assign(this.rig.orbit, { a: this.side === 'red' ? -.7 : 2.44, d: 5.3 }); this.rig.onDrag = () => { this.touched = performance.now(); if (this.rig.mode === 'free') return; this.rig.loose(this.me.pos); this.panel?.sync(); };
     this.poses = specs.map(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion() }));
   }
   get me() { return this.stage.robots[this.who]; }
@@ -78,7 +79,7 @@ export class Viewer {
   stops() { const j = this.jump; return this.marks.filter(m => j === 'shots' ? m.type === 'volley' && m.r === this.who : j === 'tips' ? m.type === 'tip' : ['tip', 'foul', 'turn'].includes(m.type) || m.type === 'phase' && m.p !== 2); }
   hop(d) {
     if (this.show) { const i = this.show.i + d; return i < 0 || i >= this.show.list.length ? d > 0 ? this.endShow() : this.clip(0) : this.clip(i); }
-    const at = m => Math.max(0, m.t - (m.type === 'phase' ? .3 : LEAD)), l = this.stops(), m = d > 0 ? l.find(m => at(m) > this.t + .6) : l.filter(m => at(m) < this.t - 1.2).at(-1); if (m) { this.seek(at(m)); this.said = m; } else if (d < 0) this.seek(0); this.panel.tick(true);
+    const to = hopTo(this.stops(), this.t, d, this.playing); if (to) { this.seek(to.at); this.said = to.m; } else if (d < 0) this.seek(0); this.panel.tick(true);
   }
   // ---- the five moments --------------------------------------------------------------------------------------------------------
   startShow() { const list = this.best ||= highlights(this.film); if (!list.length) return this.app.notice('This match is too short for highlights.'); if (this.rig.mode !== 'show') this.cam0 = this.rig.mode; this.show = { list, i: 0, from: this.who }; this.speed = 1; this.clip(0); this.play(true); }

@@ -31,6 +31,13 @@ test('a shared match says nothing about people', async () => {
 test('highlights: five at most, apart, in order, under a minute; marks belong to the match', () => {
   const H = M.highlights(F), sum = H.reduce((n, m) => n + M.runTime(m), 0), L = M.chances(F, 0), swing = m => Math.abs(m.d); assert.ok(H.length >= 3 && H.length <= 5); assert.ok(sum < 60 && sum > 15, sum); H.forEach((m, i) => { assert.ok(m.t0 < m.t && m.t < m.t1); if (i) assert.ok(m.t0 >= H[i - 1].t1); assert.ok(m.text.length > 5); }); assert.ok(Math.max(...H.map(swing)) > .2); const all = M.marks(F, analyse(F.log)); assert.equal(all.filter(m => m.type === 'tip').length, F.log.tips.length); assert.ok(all.every((m, i) => !i || m.t >= all[i - 1].t)); assert.equal(M.slowAt(10, 20), 1); assert.ok(M.slowAt(20, 20) < .35); assert.ok(L.length > 100);
 });
+test('highlights: the two chances on screen are those of the change that chose the moment', () => {
+  const L = M.chances(F, 0), at = p => L.some(q => q.p === p); for (const m of M.highlights(F)) { assert.ok(Math.abs(m.to - m.from - m.d) < 1e-9, `${m.from} ${m.to} ${m.d}`); assert.ok(at(m.from) && at(m.to)); }
+});
+test('Next and Previous visit the same stops, in the order where the jump lands', () => {
+  const mk = [{ t: 20, type: 'tip' }, { t: 77, type: 'tip' }, { t: 97.7, type: 'phase', p: 6 }, { t: 99, type: 'turn' }, { t: 99.2, type: 'tip' }, { t: 130, type: 'foul' }], walk = (d, t, l = []) => { for (let s; (s = M.hopTo(l.length > 20 ? [] : mk, t, d)); t = s.at) l.push(s.at); return l; }, on = walk(1, 0), back = walk(-1, 160); assert.deepEqual(on, [17, 74, 96, 97.4, 127]); /* the turning point at 99 starts before FLOWERS open; the TIP 0.2 s later is the same stop */ assert.deepEqual(back, [...on].reverse()); assert.equal(M.hopTo(mk, 74.8, -1, true).at, 17); assert.equal(M.hopTo(mk, 74.8, -1).at, 74);
+  const all = M.marks(F, analyse(F.log)).filter(m => ['tip', 'foul', 'turn'].includes(m.type) || m.type === 'phase' && m.p !== 2); let t = 0; const f = []; for (let s; (s = M.hopTo(all, t, 1)); t = s.at) f.push(s.at); const b = []; t = 1e9; for (let s; (s = M.hopTo(all, t, -1)); t = s.at) b.unshift(s.at); assert.deepEqual(b.filter(x => x > 0), f);
+});
 test('ghost: a run from the other side starts at the same place, half a turn round', () => {
   const g = M.ghostOf(F, 2, 0), p = g.at(20), q = new Reader(F.robots[2].pose).at(F.t0 + 1200); assert.equal(g.turn, true); assert.ok(Math.abs(p.x + q[0]) < 1e-9 && Math.abs(p.z + q[1]) < 1e-9); const same0 = M.ghostOf(F, 0, 0).at(20); assert.ok(Math.abs(same0.x - new Reader(F.robots[0].pose).at(F.t0 + 1200)[0]) < 1e-9); const rows = M.sideBySide(F, 0, F, 0); assert.ok(rows.length > 3 && rows.every(r => r.lead === 0)); assert.equal(M.madeBy(F.log, 0, 1e9), F.log.shots.filter(s => s.r === 0 && s.res === 'in').length);
 });
@@ -39,6 +46,9 @@ test('limits of the store: 30 newest, marked ones stay, never more than the byte
 });
 test('a match from before films: robots and HIVES from the log alone', () => {
   const f = fromLog(F.log, { names: ['a', 'b', 'c', 'd'], at: 5 }), st = stageOf(f); st.at(f.t0 + 60 * 60); const q = new Reader(F.robots[1].pose).at(F.t0 + 3600); assert.ok(Math.hypot(st.robots[1].pos.x - q[0], st.robots[1].pos.z - q[1]) < .01); st.at(f.end); assert.equal(st.match.score.red.total, F.log.score.red.total); assert.ok(M.marks(f).length > 10); const real = stageOf(F); let bad = 0, n = 0; for (let t = 1; t < 155; t += 2) { st.at(t * 60); real.at(F.t0 + t * 60); n++; if (st.field.hives.red.upSide !== real.field.hives.red.upSide) bad++; } assert.ok(bad < n * .06, `${bad} of ${n}`);
+});
+test('a simple film is marked, so that the screen can hide what it cannot show', async () => {
+  const f = fromLog(F.log), st = stageOf(f); st.at(f.t0 + 60 * 60); assert.equal(f.head.thin, true); assert.equal(st.balls.list.length, 0); assert.ok(st.robots.every(r => !r.held.length)); assert.equal((await Code.load(await Code.save(f))).head.thin, true); assert.ok(!F.head.thin);
 });
 test('filming costs under 0.02 ms of processor time per physics step', t => {
   const cpu = f => { const a = process.cpuUsage(); f(); const b = process.cpuUsage(a); return (b.user + b.system) / 1e3; }, run = w => { const st = stageOf(F); st.steps = 0; const c = w && new Camera(st); for (let k = 1; k < F.end; k++) { st.at(k); st.steps = k * 4; if (c) c.shoot(); } }, mid = w => [0, 1, 2].map(() => cpu(() => run(w))).sort((a, b) => a - b)[1], ms = (mid(true) - mid(false)) / F.end / 4; t.diagnostic(ms.toFixed(5) + ' ms, processor time, so other programs do not count'); assert.ok(ms < .02, ms);

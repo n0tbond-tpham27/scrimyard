@@ -1,6 +1,7 @@
 /* Replay viewer: dark instruments over the FIELD, honey for what can be pressed. */
 .anpair{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:8px}.anteabox .anpair{width:100%}.rpteaser{grid-template-columns:26px minmax(0,1fr)}
 .screen.rpl{display:block;padding:0;color:var(--wax);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;--rx:calc(16px + var(--sal));--ry:calc(16px + var(--sar))}
+.rpl.thin .rppips,.rpl.thin .gauge .comb,.rpl.thin .gauge .t{display:none}.rpl.thin .gauge{width:auto}.rpl.thin .gauge::before{display:none}.rpl.thin .gauge svg.tilt{display:block}.rpthin{font-size:15px;line-height:1.2;color:var(--honey)}
 .rpl .rphud{z-index:0}.rphud>*:not(.board){display:none!important}
 .rpl>:not(.hud){position:absolute;z-index:1}
 .rptl{top:calc(12px + var(--sat));left:var(--rx)}.rptr{top:calc(12px + var(--sat));right:var(--ry);display:flex;gap:8px}
@@ -38,6 +39,9 @@
 .anwatch{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;font-weight:700;font-size:16px;background:var(--ink);color:var(--honey);white-space:nowrap}.anwatch:hover{background:var(--ink2)}.anturns li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-bottom:1px solid rgba(35,22,11,.2)}.anturns li:last-child{border:0}.anturns li>button:first-child{border:0}
 .anloads li:has(.anwatch){grid-template-columns:52px minmax(0,1fr) 44px 44px}.anloads .anwatch{padding:0;justify-content:center;min-height:44px}
 @media (max-width:1180px){.rpbtn span{display:none}.rpbtn{padding:0 11px}.rpbtn.on span{display:inline}}
+/* small windows: the scoreboard with its HIVES takes the whole width, so the robot panel (and the camera list) go under it */
+@media (min-width:761px) and (max-width:1279px) and (min-height:521px){.rpwho{top:calc(144px + var(--sat))}}
+@media (min-width:761px) and (max-width:1150px) and (min-height:521px){.rptr{top:calc(144px + var(--sat))}}
 /* phones held sideways */
 @media (max-height:520px) and (orientation:landscape){
   .screen.rpl{--rx:calc(10px + var(--sal));--ry:calc(10px + var(--sar))}.rptl{top:calc(6px + var(--sat))}.rptl .btn{padding:0 14px 0 8px;min-height:44px;font-size:16px}.rptr{top:calc(6px + var(--sat));gap:4px}.rpib,.rpbtn,.rpsel{height:44px}.rpib,.rpbtn{width:44px}.rpbtn.on{width:auto}.rpib.big{width:54px}.rpsel{font-size:15px;padding:0 22px 0 8px}.rpsel.cam{min-width:0;width:112px}

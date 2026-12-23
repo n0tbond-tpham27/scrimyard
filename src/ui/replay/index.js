@@ -19,7 +19,8 @@ function finished(play) {
   })().catch(e => { console.warn('replay', e); return null; }); return f.done;
 }
 /** Watch a film. opts: {t: second, follow: robot, show: true for the highlights, back()} */
-export async function watch(app, film, opts = {}) { if (app.busy || app.replay) return; if (!film) return app.notice('This replay cannot be read any more.'); try { const [m] = await Promise.all([import('./viewer.js'), styles()]); return await m.openViewer(app, film, opts); } catch (e) { console.error(e); app.notice(/robot/.test(e.message) ? e.message : 'The replay did not load. Try again in a moment.'); } }
+let opening = false; // a second click while the first one still loads must not open a second replay
+export async function watch(app, film, opts = {}) { if (app.busy || app.replay || opening) return; if (!film) return app.notice('This replay cannot be read any more.'); opening = true; try { const [m] = await Promise.all([import('./viewer.js'), styles()]); return await m.openViewer(app, film, opts); } catch (e) { console.error(e); app.notice(/robot/.test(e.message) ? e.message : 'The replay did not load. Try again in a moment.'); } finally { opening = false; } }
 /** A stored film by its id. */
 export async function stored(id) { const [Store, Code] = await Promise.all([import('../../replay/store.js'), import('../../replay/code.js')]), b = await Store.get(id); if (!b) return null; try { const f = await Code.load(b); f.id = id; return f; } catch (e) { console.warn('replay', e); return null; } }
 /** The film of an entry in Records or in the ranked logbook ({at, you, opp}), or null. */
@@ -28,9 +29,9 @@ export async function lineOf(e) { return (await import('../../replay/store.js'))
 export async function forLog(app, { log, at, names }) {
   const p = app.session; if (p?.film && p.analysis?.log === log) return finished(p); const a = log.me >= 0 ? log.robots[log.me].a : 0, S = [log.score.red.total, log.score.blue.total], l = at && await lineOf({ at, you: S[a], opp: S[1 - a] }); if (l) { const f = await stored(l.id); if (f) return f; } return (await import('../../replay/old.js')).fromLog(log, { names, at });
 }
-/** For the sheet of a match in Records: a button, or null. log(): the log of the analysis, when it is still there. */
-export async function recordButton(app, e, back) {
-  const l = await lineOf(e), old = l ? null : (await import('../../analysis/store.js')).find(e); if (!l && !old) return null; return btn('Watch', async () => { document.querySelector('.veil')?.remove(); const log = old?.log; watch(app, l ? await stored(l.id) : log && (await import('../../replay/old.js')).fromLog(log, { names: old.names, at: old.at }), { back }); }, { ic: 'play', cls: 'go' });
+/** For the sheet of a match: a button, or null. Without a stored film the log of the analysis gives a simple one; useLog false: not that (the caller has a proof, which gives the whole match). */
+export async function recordButton(app, e, back, useLog = true) {
+  const l = await lineOf(e), old = l || !useLog ? null : (await import('../../analysis/store.js')).find(e); if (!l && !old) return null; return btn('Watch', async () => { document.querySelector('.veil')?.remove(); const log = old?.log; watch(app, l ? await stored(l.id) : log && (await import('../../replay/old.js')).fromLog(log, { names: old.names, at: old.at }), { back }); }, { ic: 'play', cls: 'go' });
 }
 /** The way in on a results screen, beside the one to the analysis. */
 function card(app, play, el) {
@@ -38,7 +39,7 @@ function card(app, play, el) {
   const pair = h('div', { class: 'anpair' }); at.replaceWith(pair); pair.append(at, b);
 }
 export function install(app) {
-  if (app.replays) return; app.replays = { watch: (f, o) => watch(app, f, o), forLog: x => forLog(app, x), recordButton: (e, back) => recordButton(app, e, back) }; styles(); const { Play } = app.playMod, create = Play.create, finish = app.finish, results = app.screens.results, teaser = app.analysisCard;
+  if (app.replays) return; app.replays = { watch: (f, o) => watch(app, f, o), forLog: x => forLog(app, x), recordButton: (e, back, useLog) => recordButton(app, e, back, useLog) }; styles(); const { Play } = app.playMod, create = Play.create, finish = app.finish, results = app.screens.results, teaser = app.analysisCard;
   Play.create = async (...a) => { const p = await create.apply(Play, a); quiet(attach)(app, p); return p; };
   app.finish = function () { const s = this.session; finish.call(this); if (s?.film && !s.film.done) setTimeout(() => quiet(finished)(s), 50); }; // modes with a results screen of their own
   app.analysisCard = (play, el) => { teaser?.(play, el); quiet(card)(app, play, el); }; app.screens = { ...app.screens, results: (a, sim, stats, me) => { const el = results(a, sim, stats, me), s = app.session; if (s && s.sim === sim) quiet(card)(app, s, el); return el; } };
