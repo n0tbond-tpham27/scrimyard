@@ -46,13 +46,15 @@ const app = {
   mySpec() { return this.assets.withVariant(this.getSpec(prefs.robot), prefs.variant[prefs.robot]); },
   /** The physics library, started. Asked for again if it did not arrive. */
   physics() { return this.phys ||= import('rapier').then(async R => { const P = R.default?.init ? R.default : R; await P.init?.(); try { P.__ready = true; } catch {} this.RAPIER = P; }).catch(e => { this.phys = null; throw e; }); },
+  /** Physics for the next session: in a worker where that is better (aside/link.js), otherwise on the page. */
+  async engine(cfg) { const A = await import('./aside/link.js'); this.aside = A.wanted(this, cfg); if (this.aside) try { return await A.warm(); } catch (e) { console.warn('worker', e); this.aside = false; } return this.physics(); },
   leave() { this.endEdit = null; this.session?.dispose(); this.session = null; },
   showRobot(spec, onProgress) { return this.stage.show(spec, { onProgress, lo: this.mobile }); },
   preload(id) { const s = this.getSpec(id); if (s) this.assets.loadGLB(this.assets.robotModelPath(s, this.mobile)).catch(() => {}); },
   async play(cfg) { cfg = cfg?.robots || cfg?.online ? cfg : null; // a mode's session, see docs/MODES.md
     if (this.busy) return; if (this.steady && this.tries < 2) this.steady = false; /* maybe only that match was slow */ if (prefs.autoFull && isPhone() && !this.testMode) goFull(); /* must run inside the tap */ this.busy = true; this.audio.unlock(); this.leave(); this.el?.remove(); this.el = null; this.overlay?.remove(); this.overlay = null; showBoot(line(VOICE.loading)); const G = this.gate = gate(); offer('Cancel', G.stop); await new Promise(r => setTimeout(r, 30));
     try {
-      if (cfg?.online) this.net = await import('./ui/online.js'); const { Play, buildVenue } = this.playMod; progress('physics', 1, 0); await G.wait(Promise.all([buildVenue(this.renderer, this.fieldData, this.mobile, p => progress('field', 2, p)), this.physics().then(() => progress('physics', 1, 1))])); progress('field', 2, 1);
+      if (cfg?.online) this.net = await import('./ui/online.js'); const { Play, buildVenue } = this.playMod; progress('physics', 1, 0); await G.wait(Promise.all([buildVenue(this.renderer, this.fieldData, this.mobile, p => progress('field', 2, p)), this.engine(cfg).then(() => progress('physics', 1, 1))])); progress('field', 2, 1);
       const s = this.session = await Play.create(this, p => progress('robots', 2, p), cfg); s.cfg?.onReady?.(s); this.screen = 'play'; this.setupEl?.remove(); this.setupEl = null; this.mount(s.hud.root, true); await G.wait(this.compile(s)); s.paused = false; this.input.active = true; hideBoot(); document.activeElement?.blur?.(); if (document.hidden) this.pause(); /* the player is in another tab: wait for them */ if (s.views.some(v => v.isBox && this.assets.robotModelPath(v.spec, v.lo))) s.hud.toast('Not every robot model arrived, so you see simple bodies. The next match tries again.', '', 6000);
       if (this.testMode) return s; if (cfg && !s.online && s.practice) return s; if (s.online && (s.practice || s.online.counted || s.sim.match.phase !== 'pre')) { /* a server counts down itself; no countdown over a match that already runs */ s.sim.match.start(); return s; } if (s.coach) return s; if (s.practice) s.hud.say('Practice', this.touch ? null : 'Balls stay in play. Reset whenever you like.', 1800);
       else { let n = 3; const tick = () => { if (this.session !== s) return; if (s.paused) return setTimeout(tick, 300); if (n) { s.hud.say(String(n--), null, 0); this.audio.sfx.tick(); setTimeout(tick, 800); } else s.sim.match.start(); }; setTimeout(tick, 500); }
@@ -91,11 +93,13 @@ const app = {
   layout() { // where the garage robot may sit: the gap the current screen leaves free
     const q = this.el?.querySelector?.('[data-stage]'), r = q && rect(q); if (this.stage) this.stage.setFrame(r && r.width > 40 ? { x: r.x, y: r.y, w: r.width, h: Math.max(r.height, 90) } : null);
   },
+  /** A screen refresh without a picture (30 or 60 pictures a second on a faster screen), t seconds after the last picture. With the physics in a worker the sticks are read now too, so that the next picture already shows it. */
+  between(t) { const s = this.session; if (!s?.far || s.paused || this.screen !== 'play' || !boot.hidden || t > .1) return; const d = t - (this.ahead || 0); if (d > .006) { this.ahead = t; try { s.step(d); } catch (e) { console.error(e); } } },
   frame(dt) {
     try { this.pad?.tick(); } catch (e) { if (!this.padErr) console.error(this.padErr = e); } // a pad must never stop the game
     if (!boot.hidden) return; // nobody sees it, and loading needs the time
     const W = view.W, H = view.H, s = this.session, t0 = performance.now(); let d; if (this.el?.matches('.an')) return; // the analysis covers everything
-    if (s && this.screen !== 'loading') { if (!s.paused) s.step(dt); if (this.screen === 'results' && !reducedMotion()) s.rig.orbit.a += dt * .12; d = s.draw(dt, W, H); }
+    if (s && this.screen !== 'loading') { const did = this.ahead || 0; this.ahead = 0; if (!s.paused) s.step(Math.max(0, dt - did)); if (this.screen === 'results' && !reducedMotion()) s.rig.orbit.a += dt * .12; d = s.draw(dt, W, H); }
     else { if (this.el?.matches('.setup,.opaque')) return; this.stage.update(dt, W, H); d = this.stage; }
     // Phones refresh shadows every other frame; a robot's shadow is at most one frame old. At 30 frames a second it would show, so there every frame has its own.
     const sm = this.renderer.shadowMap; sm.autoUpdate = !(this.mobile && s) && this.ql < 4; if (!sm.autoUpdate && this.ql < 4 && ((this.fn = (this.fn || 0) + 1) % 2 === 0 || dt > .025)) sm.needsUpdate = true;
@@ -116,7 +120,7 @@ const app = {
     this.good = 0;
     // A phone that stays below 60 with all we can spare gets an even 30, with a sharp picture again: that looks better than anything in between and heats less. The same at once when the physics and not the picture takes the time.
     if (this.mobile && s && !this.steady && (this.ql >= 3 || this.work > avg * .7)) { this.steady = true; this.tries = (this.tries || 0) + 1; this.setQuality(Math.min(this.ql, this.q0 + 1)); this.before = null; return; }
-    if (this.ql < 4) { if (!(this.session?.simMs > 12)) { this.before ||= [this.ql, avg]; this.slow[this.ql]++; this.heavy = !!s; this.setQuality(this.ql + 1); } }
+    if (this.ql < 4) { if (this.session?.far || !(this.session?.simMs > 12)) { this.before ||= [this.ql, avg]; this.slow[this.ql]++; this.heavy = !!s; this.setQuality(this.ql + 1); } }
     else if (this.before && avg > this.before[1] * .92) { this.held = true; this.setQuality(this.before[0]); } // it did not help at all: the browser itself holds the rate, as Safari does at 30 on a Mac or iPhone saving power
   },
   // ---- the browser took the graphics card away, and mostly gives it back
@@ -134,7 +138,7 @@ async function start() {
   progress('engine', 3, .05, 'Loading the engine'); progress('robot', 3, 0);
   // What the menu needs comes first: scripts, the chosen robot. The physics and the field, two thirds of all bytes, follow at once, but only Play waits for them.
   const early = import('./render/assets.js').then(a => { const quiet = p => { p.catch(() => {}); return p; }; const glb = a.loadGLB, list = quiet(a.loadCatalogue().then(() => { const s = a.getSpec(prefs.robot), m = s && a.robotModelPath(s, app.mobile); return { robot: m && quiet(a.loadGLB(m, p => progress('robot', 3, p))) }; })); return { data: quiet(a.fetchJSON('assets/field/field.json')), list, glb }; });
-  const some = ms => new Promise(r => setTimeout(r, ms)), rest = early.then(e => Promise.race([e.list.then(l => l.robot), some(3000)])).catch(() => {}).then(async () => { app.physics().catch(() => {}); (await early).glb('assets/field/field.glb', p => progress('field', 2, p)).catch(() => {}); }); early.catch(() => {});
+  const some = ms => new Promise(r => setTimeout(r, ms)), rest = early.then(e => Promise.race([e.list.then(l => l.robot), some(3000)])).catch(() => {}).then(async () => { app.engine().catch(() => {}); (await early).glb('assets/field/field.glb', p => progress('field', 2, p)).catch(() => {}); }); early.catch(() => {});
   const [THREE, assets, stageMod, screens, inputMod, audio, tabs, padMod] = await Promise.all([import('three'), import('./render/assets.js'), import('./render/garageStage.js'), import('./ui/screens.js'), import('./ui/input.js'), import('./ui/audio.js'), import('./ui/home.js'), import('./ui/pad/index.js')]);
   progress('engine', 3, .6); const [autos, playMod] = await Promise.all([import('./game/autos.js').catch(() => ({ AUTOS: [] })), import('./ui/play.js')]);
   Object.assign(app, { THREE, assets, screens, tabs, audio, autos: autos.AUTOS, playMod, getSpec: assets.getSpec, input: new inputMod.Input() }); audio.setScene(() => document.hidden || app.overlay && app.session?.paused ? 'off' : app.session && app.screen === 'play' ? 'match' : 'menu'); app.pad = new padMod.PadUI(app); progress('engine', 3, 1, 'Loading the field');
@@ -161,7 +165,7 @@ async function start() {
   app.go('menu'); app.up = true; hideBoot(); if (!flags.includes('test-noloop')) venue.then(() => setTimeout(() => (globalThis.requestIdleCallback || setTimeout)(() => app.warm()), 1500), () => {}); if (view.turned && prefs.turnHint && !app.testMode) { prefs.turnHint = false; save(); app.notice('Turn your phone sideways. To play upright: You > Settings > Touch > Follow the phone.'); } if (document.querySelector('meta[name=scrimyard-server]')) import('./ui/online.js').then(m => m.boot(app)).catch(e => { console.error(e); app.notice('Online play did not load. Reload the page to try again.'); });
   const clock = app.clock = new FrameClock(); let ms = 0;
   const pace = app.pace = new Pace(); // first the sharpness, then the picture: the other way round the changed canvas would stay empty for one frame, and flicker
-  const loop = now => { if (!app.stopped) requestAnimationFrame(loop); const t = clock.tick(now); ms += t; if (clock.n === 60 && clock.blurred) app.guarded(); if (!pace.due(t, app.fpsLimit())) return; if (ms < 250) app.adapt(ms); try { app.frame(Math.min(.1, Math.max(0, ms / 1000))); } catch (e) { console.error(e); if ((app.errs = (app.errs || 0) + 1) > 5) { app.stopped = true; fail(e); } } ms = 0; };
+  const loop = now => { if (!app.stopped) requestAnimationFrame(loop); const t = clock.tick(now); ms += t; if (clock.n === 60 && clock.blurred) app.guarded(); if (!pace.due(t, app.fpsLimit())) return app.between(ms / 1000); if (ms < 250) app.adapt(ms); try { app.frame(Math.min(.1, Math.max(0, ms / 1000))); } catch (e) { console.error(e); if ((app.errs = (app.errs || 0) + 1) > 5) { app.stopped = true; fail(e); } } ms = 0; };
   if (!flags.includes('test-noloop')) requestAnimationFrame(loop);
 }
 window.__game = { app, get sim() { return app.session?.sim; }, setCmd(c) { if (app.session) app.session.manual = c; }, frame: dt => app.frame(dt), step(n = 1) { const s = app.session; for (let i = 0; i < n; i++) { if (s.manual) Object.assign(s.me.cmd, s.manual); s.sim.step(); for (const e of s.sim.drainEvents()) s.event(e); if (i % 12 === 11) s.stats.sample(.05); } s.snap(); s.acc = 0; }, prefs };

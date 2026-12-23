@@ -28,7 +28,7 @@ export const dataPrint = (fieldData, specs) => print(JSON.stringify([fieldData, 
 // ---- line-up ----------------------------------------------------------------------------------------------------------
 /** cfg = {v, seed, auto, robots: [{robot, variant?, side, strength?, style?}]}: robots[0] is the driver, the others are AI drivers. Returns what createSim wants. */
 export function setup(cfg, fieldData, resolve) {
-  if (useExact()) forgetSpots(); // the same digits in every browser, or two of them would play two different matches
+  useExact(); forgetSpots(); // the same digits in every browser and nothing left over from the match before, or two of them would play two different matches
   const robots = cfg.robots.map((r, i) => { const spec = resolve(r.robot, r.variant); if (!spec) throw new Error('unknown robot ' + r.robot); return { spec, alliance: r.side.slice(0, -1), slot: +r.side.at(-1), controller: i ? 'bot' : 'player', ...(i ? { bot: { strength: r.strength, style: r.style } } : null) }; });
   lineUp(fieldData, robots).forEach((p, i) => { robots[i].start = p; }); return { robots, options: { hiveCalibration: 'official', playerAuto: cfg.auto } };
 }

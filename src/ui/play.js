@@ -18,7 +18,8 @@ import { plateNumber } from './specs.js';
 import { prefs, save, isTouch } from './store.js';
 import { sfx, drone, hush } from './audio.js';
 import { forAction, named, tell } from './pad/glyph.js';
-import { FlowerAssist, canEmpty, dropsNectar, flowerPrompt, flowerWhy } from './flower.js';
+import { FlowerAssist, canEmpty, dropsNectar, flowerCommand, flowerPrompt, flowerWhy } from './flower.js';
+import { open as openAside } from '../aside/link.js';
 
 let arena = null, fieldView = null, building = null; // built once, kept between matches
 const TQ = new THREE.Quaternion(), other = a => a === 'red' ? 'blue' : 'red', lerp = (a, b, t) => a + (b - a) * t;
@@ -52,7 +53,9 @@ export class Play {
     add(S.opp1, other(S.alliance), 1, S.oppLevel, S.defence === 'heavy' ? 'defense' : 'offense'); add(S.opp2, other(S.alliance), 2, S.oppLevel, S.defence !== 'none' ? 'defense' : 'offense'); }
     if (!game) lineUp(app.fieldData, robots.map((r, i) => i ? r : { ...r, want: cfg ? cfg.start || null : S.start, turn: cfg ? cfg.turn || 0 : S.turn })).forEach((p, i) => { robots[i].start = p; });
     this.practice = S.mode === 'practice';
-    this.sim = game ? await wait(game.createSim({ RAPIER: app.RAPIER, fieldData: app.fieldData })) : await createSim({ RAPIER: app.RAPIER, fieldData: app.fieldData, robots, mode: S.mode, seed: cfg?.seed ?? Math.random() * 1e9 | 0, options: { hiveCalibration: cfg ? 'official' : S.calibration, driverAuto: S.driveAuto, playerAuto: S.auto, ...(S.mode === 'practice' && !cfg && !app.coaching ? { playerLoad: 2 } : null) /* room to collect at once; the other two lie ahead */, ...cfg?.options } });
+    const what = game ? null : { fieldData: app.fieldData, robots, mode: S.mode, seed: cfg?.seed ?? Math.random() * 1e9 | 0, options: { hiveCalibration: cfg ? 'official' : S.calibration, driverAuto: S.driveAuto, playerAuto: S.auto, ...(S.mode === 'practice' && !cfg && !app.coaching ? { playerLoad: 2 } : null) /* room to collect at once; the other two lie ahead */, ...cfg?.options } };
+    if (app.aside && what) try { this.far = await wait(openAside(app, what, { watch: !!cfg?.watch })); this.far.play = this; } catch (e) { if (e.cancelled) throw e; console.warn('worker', e); await wait(app.physics()); } // no worker: as ever
+    this.sim = this.far ? this.far.sim : game ? await wait(game.createSim({ RAPIER: app.RAPIER, fieldData: app.fieldData })) : await createSim({ RAPIER: app.RAPIER, ...what });
     this.me = this.sim.robots[0]; this.flower = cfg?.watch ? null : new FlowerAssist(this.sim, this.me); this.tank = me.drive?.type === 'tank'; this.stats = new DriverStats(this.sim, this.me);
     this.scene = arena.scene; this.rig = new CameraRig(); this.rig.set(cfg?.watch ? 'broadcast' : prefs.view.camera); arena.stand[S.alliance].visible = false; arena.stand[other(S.alliance)].visible = true;
     const lo = app.mobile || app.quality === 'low', part = robots.map(() => 0), prog = (i, v) => { part[i] = v; onProgress?.(part.reduce((a, b) => a + b, 0) / part.length); };
@@ -64,7 +67,7 @@ export class Play {
     if (this.touch && !cfg?.watch) { this.hud.root.append(this.touch.root); this.hud.root.classList.toggle('onpad', app.input.device === 'gamepad'); } if (cfg?.watch) this.hud.root.classList.add('watching'); if (game?.el) this.hud.root.append(game.el);
     this.placed = () => { this.balls.clear(); this.snap(); }; // a mode moved robots or balls: do not draw a slide
     app.input.resetToggles(); this.prev = this.sim.robots.map(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion() })); this.pose = this.sim.robots.map(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), yaw: 0 })); this.balls = new Map(); this.hives = {}; this.snap();
-    for (let i = 0; i < 40 && this.sim.match.phase === 'pre'; i++) this.sim.step(); this.sim.drainEvents(); this.snap(); if (app.coaching) { this.coach = new Coach(this); app.coaching = false; }
+    if (!this.far) for (let i = 0; i < 40 && this.sim.match.phase === 'pre'; i++) this.sim.step(); this.sim.drainEvents(); this.snap(); if (app.coaching) { this.coach = new Coach(this); app.coaching = false; }
   }
   extras() {
     // ring on the tiles under your robot, and the shot preview
@@ -81,14 +84,13 @@ export class Play {
   command(dt) {
     if (this.cfg?.watch) { this.app.input.poll(dt, { yaw: 0, heading: null }); const p = this.app.input.pads.cur, x = p ? p.ax[2] : 0; if (Math.abs(x) > .2) this.rig.dragOrbit(x * 420 * dt, 0); return; } // bots drive every robot
     this.full = this.me.held.length >= (this.me.spec.path?.capacity || 4); let c = this.manual || this.app.input.poll(dt, { yaw: this.me.yaw, heading: this.rig.heading(this.me.alliance, prefs.view.centric), tank: this.tank, full: this.full, ...(this.touch || this.app.input.oneStick ? this.aimInfo() : null) });
-    if (this.flower && !this.manual) c = this.flowerButton(c, dt); Object.assign(this.me.cmd, c); this.cmd = c; this.intakeHint(dt); this.aimHints(c);
+    this.sent = c; if (this.flower && !this.manual) c = this.flowerButton(c, dt); if (!this.far) Object.assign(this.me.cmd, c); this.cmd = c; this.intakeHint(dt); this.aimHints(c);
   }
   /** The player drives, not the AUTO routine. */
   get driving() { return !['auto', 'transition'].includes(this.sim.match.phase) || prefs.setup.driveAuto && this.solo; }
   /** Holding the FLOWER button near a FLOWER does the whole job (flower.js). As long as it can do nothing, the display says why. */
   flowerButton(c, dt) {
-    const A = this.flower; if (!this.driving) return c; if (this.me.enabled === false) return A.drive(c, dt); let o = c; const job = A.job;
-    if (prefs.flowerAssist) o = A.drive(c, dt); else if (c.flower) { o = A.fifth(c); if (o.flower && !o.intake && canEmpty(this.me.spec) && !this.full && !A.nectar) o = { ...o, intake: 1 }; }
+    const A = this.flower; const job = this.hadJob, far = this.far, m = this.me.cmd, o = far ? A.job ? { ...c, flower: m.flower, intake: m.intake } : c /* the worker does it, with the state of its own step; here is what it said */ : flowerCommand(A, c, dt, { on: prefs.flowerAssist, driving: this.driving }); this.hadJob = A.job; if (!this.driving || this.me.enabled === false) return o;
     if (!c.flower) this.fN = 0; else if (prefs.flowerAssist && A.note) this.notice(A.note, 2.6); else if (!A.job && !A.done && this.fN++ % 8 === 0) { const t = flowerWhy(A); if (t) { const x = A.tools.length || dropsNectar(this.me.spec) ? t : t + this.loaders(); if (x === this.said && this.saidT > 0) this.saidT = Math.max(this.saidT, .5); else this.notice(x); } } else if (A.job && !job) this.saidT = 0;
     return o;
   }
@@ -127,10 +129,11 @@ export class Play {
     return { held, flower: near || drop, drop, nectar: !!hu && me.enabled !== false && (hu.returned > 0 || hu.nectarLeft > 0 && (m.phase === 'practice' || m.flowersOpen || hu.allowance > 0)), nectarLeft: hu ? hu.nectarLeft + (hu.returned || 0) : '', spin: !(c.spin || c.shoot) ? 0 : t.ready ? 1 : cat ? .5 : t.targetRPM ? (t.flywheelRPM || 0) / t.targetRPM * .97 : 0 };
   }
   step(dt) {
-    this.command(dt); this.nectarWaits(); this.acc = Math.min(this.acc + dt, .1); const t0 = performance.now(); let n = 0;
-    while (this.acc >= DT) { if (this.acc < 2 * DT) this.snap(); this.sim.step(); this.acc -= DT; n++; if (n % 4 === 0 && performance.now() - t0 > 30) { this.acc = Math.min(this.acc, DT * .99); this.snap(); this.slowFor++; break; } }
-    this.simMs = lerp(this.simMs, performance.now() - t0, .1); this.sampleT = (this.sampleT || 0) + dt; if (this.sampleT > .05) { this.stats.sample(this.sampleT); this.sampleT = 0; }
+    const t0 = performance.now(); let n = 0; if (this.far) this.far.frame(this, dt); else { this.command(dt); this.nectarWaits(); this.acc = Math.min(this.acc + dt, .1); }
+    while (!this.far && this.acc >= DT) { if (this.acc < 2 * DT) this.snap(); this.sim.step(); this.acc -= DT; n++; if (n % 4 === 0 && performance.now() - t0 > 30) { this.acc = Math.min(this.acc, DT * .99); this.snap(); this.slowFor++; break; } }
+    this.simMs = lerp(this.simMs, this.far ? this.far.ms : performance.now() - t0, .1); this.sampleT = (this.sampleT || 0) + (this.far ? this.far.took : dt); if (this.sampleT > .05) { this.stats.sample(this.sampleT); this.sampleT = 0; }
     for (const e of this.sim.drainEvents()) this.event(e); this.cues(); this.checkReach(); this.coach?.update();
+    if (this.far) this.cost = this.far.load * DT * 1000; else if (n) this.cost = lerp(this.cost || (performance.now() - t0) / n, (performance.now() - t0) / n, .02); // ms for one step: decides whether the next match runs in a worker (aside/link.js)
     if (this.slowFor === 240) { this.slowFor++; this.hud.toast('This device cannot keep up, so the match runs slower than real time. Try fewer robots.', '', 7000); }
   }
   event(e) {
@@ -174,11 +177,10 @@ export class Play {
   }
   // ---- drawing -------------------------------------------------------------------------------------------------------
   draw(dt, W, H) {
-    const { sim, me } = this, t = Math.min(1, this.acc / DT);
-    sim.robots.forEach((r, i) => { const o = this.pose[i], p = this.prev[i]; o.p.set(lerp(p.p.x, r.pos.x, t), lerp(p.p.y, r.pos.y, t), lerp(p.p.z, r.pos.z, t)); o.q.copy(p.q).slerp(TQ.copy(r.quat), t); this.views[i].pose(o.p, o.q); this.views[i].telemetry(r.telemetry); });
+    const { sim, me, far } = this, t = Math.min(1, this.acc / DT); if (far) this.lend(); else sim.robots.forEach((r, i) => { const o = this.pose[i], p = this.prev[i]; o.p.set(lerp(p.p.x, r.pos.x, t), lerp(p.p.y, r.pos.y, t), lerp(p.p.z, r.pos.z, t)); o.q.copy(p.q).slerp(TQ.copy(r.quat), t); this.views[i].pose(o.p, o.q); this.views[i].telemetry(r.telemetry); });
     // Lend the field view interpolated positions, then put the simulation's own values back.
-    const keep = []; for (const b of sim.balls.list) { const s = this.balls.get(b); if (!s || s.st !== b.state || (b.pos.x - s.x) ** 2 + (b.pos.y - s.y) ** 2 + (b.pos.z - s.z) ** 2 > .04) continue; keep.push(b, b.pos.x, b.pos.y, b.pos.z); b.pos.x = lerp(s.x, b.pos.x, t); b.pos.y = lerp(s.y, b.pos.y, t); b.pos.z = lerp(s.z, b.pos.z, t); }
-    const ha = {}; for (const a of ['red', 'blue']) { const v = sim.field.hives[a]; ha[a] = v.angle; v.angle = lerp(this.hives[a], v.angle, t); }
+    const keep = this.kept || []; this.kept = null; if (!far) for (const b of sim.balls.list) { const s = this.balls.get(b); if (!s || s.st !== b.state || (b.pos.x - s.x) ** 2 + (b.pos.y - s.y) ** 2 + (b.pos.z - s.z) ** 2 > .04) continue; keep.push(b, b.pos.x, b.pos.y, b.pos.z); b.pos.x = lerp(s.x, b.pos.x, t); b.pos.y = lerp(s.y, b.pos.y, t); b.pos.z = lerp(s.z, b.pos.z, t); }
+    const ha = {}; for (const a of ['red', 'blue']) { const v = sim.field.hives[a]; ha[a] = v.angle; v.angle = far ? this.hives[a] : lerp(this.hives[a], v.angle, t); }
     fieldView.update(sim, dt); for (let i = 0; i < keep.length; i += 4) { const p = keep[i].pos; p.x = keep[i + 1]; p.y = keep[i + 2]; p.z = keep[i + 3]; } for (const a in ha) sim.field.hives[a].angle = ha[a];
     const o = this.pose[0]; this.rig.update(dt, { pos: o.p, quat: o.q, yaw: me.yaw, alliance: me.alliance, slot: me.slot, seat: prefs.view.seat, spec: me.spec, centric: prefs.view.centric, fov: prefs.view.fov, aspect: W / H, shift: H * (H > W ? 0 : H < 520 ? this.touch ? -.03 : .1 : .055), frame: this.touch && (H > W || H < 520) ? { band: H < W ? .56 : H < 700 ? .4 : .5, hive: this.hiveTop() } : null, W, H, floorY: this.app.fieldData.floorOutsideY });
     if (this.markT > 0) this.markT -= dt; this.mark.visible = this.markT > 0; const inside = this.rig.mode === 'robot'; this.ring.visible = !inside; this.ring.position.set(o.p.x, .003, o.p.z); this.ring.rotation.z = me.yaw; this.scene.fog.near = this.rig.mode === 'top' ? 30 : 10; this.scene.fog.far = this.rig.mode === 'top' ? 60 : 24; arena.cone.visible = this.rig.mode !== 'top';
@@ -187,6 +189,13 @@ export class Play {
     const c = this.cmd || {}, why = this.why(); this.hud.update(sim, me, { why, trim: this.trimText(), spin: this.app.input.toggles.spin, autoAim: c.autoAim, intake: this.intakeState(), slow: this.app.input.held('slow'), input: this.app.input, camera: CAMERAS.find(x => x[0] === this.rig.mode)[1], centric: this.tank ? 'Arcade drive' : this.rig.heading(me.alliance, prefs.view.centric) == null ? 'Robot centric' : 'Field centric', fps: this.fps, simMs: this.simMs }); const say = why === 'spin' || why === 'idle' ? 'wait' : why; this.hud.state(say); if (this.touch) { this.touch.update(say, this.padInfo()); this.tag(o.p, W, H); } this.autoBar();
     if (this.paused) hush(); else drone(me);
     return { scene: this.scene, camera: this.rig.cam };
+  }
+  /** The same from a simulation in the worker: between two moments that it has sent (aside/link.js). */
+  lend() {
+    const { sim } = this, [A, B, t] = this.far.between(), a = A.r, b = B.r, far2 = .04 * Math.max(1, B.step - A.step) ** 2, keep = this.kept = [];
+    sim.robots.forEach((r, i) => { const o = this.pose[i], k = i * 7; o.p.set(lerp(a[k], b[k], t), lerp(a[k + 1], b[k + 1], t), lerp(a[k + 2], b[k + 2], t)); o.q.set(a[k + 3], a[k + 4], a[k + 5], a[k + 6]).slerp(TQ.set(b[k + 3], b[k + 4], b[k + 5], b[k + 6]), t); this.views[i].pose(o.p, o.q); this.views[i].telemetry(r.telemetry); });
+    for (const q of sim.balls.list) { const k = q.id * 4, x = B.b, y = A.b, p = q.pos; if (!(x[k] >= 0)) continue; keep.push(q, p.x, p.y, p.z); const u = y[k] === x[k] && (x[k + 1] - y[k + 1]) ** 2 + (x[k + 2] - y[k + 2]) ** 2 + (x[k + 3] - y[k + 3]) ** 2 <= far2 ? t : 1; p.x = u === 1 ? x[k + 1] : lerp(y[k + 1], x[k + 1], u); p.y = u === 1 ? x[k + 2] : lerp(y[k + 2], x[k + 2], u); p.z = u === 1 ? x[k + 3] : lerp(y[k + 3], x[k + 3], u); }
+    this.hives.red = lerp(A.h[0], B.h[0], t); this.hives.blue = lerp(A.h[1], B.h[1], t);
   }
   /** Touch: what is on board floats over the robot, where the eyes are. */
   tag(p, W, H) { const cam = this.rig.cam, v = this._v ||= new THREE.Vector3(), hide = this.rig.mode === 'robot' || this.app.screen !== 'play'; v.set(p.x, p.y + (this.me.spec.dims?.h || .35) + .1, p.z).project(cam); this.hud.tagAt(hide || v.z > 1 ? null : [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H], W, H); }
@@ -215,7 +224,7 @@ export class Play {
     if (!this.bar) { this.barT = h('p', {}); this.bar = h('div', { class: 'autobar' }, this.barT, this.solo && h('button', { type: 'button', onclick: () => this.skipAuto() }, 'Skip AUTO')); this.barK = null; this.hud.root.append(this.bar); }
     const s = Math.ceil(m.clock + (m.phase === 'auto' ? 8 : 0)), t = `Your robot drives itself. You take over in ${s} s.`; if (this.barT.textContent !== t) this.barT.textContent = t; const c = this.app.input, k = c.device === 'gamepad' && this.solo ? c.name(c.gp.skip) : ''; if (k !== this.barK) { this.barK = k; this.bar.querySelector('.gks')?.remove(); if (k) { const g = forAction('skip', c); if (g) this.bar.querySelector('button').append(g); } } const stick = c.device === 'gamepad' && (c.padAxes.x || c.padAxes.y) || this.touch && (c.touch.lx || c.touch.ly) || Object.keys(prefs.kb).slice(0, 6).some(k => c.held(k)); this.bar.classList.toggle('ask', !!stick);
   }
-  skipAuto() { const m = this.sim.match; if (!this.solo || !['auto', 'transition'].includes(m.phase)) return; this.skipped = true; m.scoring.assessAuto(); m.setPhase('teleop', MATCH.TELEOP); }
+  skipAuto() { const m = this.sim.match; if (!this.solo || !['auto', 'transition'].includes(m.phase)) return; this.skipped = true; if (m.skipAuto) return m.skipAuto(); /* in the worker */ m.scoring.assessAuto(); m.setPhase('teleop', MATCH.TELEOP); }
   preview() {
     const { me, sim, dots } = this; dots.count = 0; dots.visible = false; if (!prefs.view.path || !me.held.length || this.noAmmo || !me.enabled || sim.match.phase === 'auto') return;
     let pts; try { pts = predictPath(sim, me); } catch { return; } if (!pts?.length) return; const n = Math.min(60, pts.length); for (let i = 0; i < n; i++) { const p = pts[i]; this.dm.makeTranslation(p.x, p.y, p.z); dots.setMatrixAt(i, this.dm); } dots.count = n; dots.visible = n > 0; dots.instanceMatrix.needsUpdate = true; dots.material.color.set(this.whyNow === 'ready' ? 0x3fe0a0 : 0xf7b718);
@@ -241,7 +250,9 @@ export class Play {
   nectarBlock(hu) { const r = this.sim.robots[hu.by]; return r === this.me ? 'Your robot is in the way in the LOADING ZONE. Drive out, then the NECTAR comes in.' : r ? `${stationName(r)} is in the way in your LOADING ZONE. The NECTAR comes in when it leaves.` : 'Balls fill your LOADING ZONE. Collect some, then the NECTAR comes in.'; }
   /** You asked, and then something got in the way: say it once. */
   nectarWaits() { const hu = this.sim.match.humans?.[this.me.alliance]; if (this.asked === true && hu?.waiting) { this.asked = 'told'; this.hud.toast(this.nectarBlock(hu), '', 4200); } }
-  resetField() { if (!this.practice || this.cfg?.noReset) return; try { this.sim.match.resetField(); } catch (e) { console.warn(e); } this.app.input.resetToggles(); this.saidT = this.hintT = this.fullN = 0; this.asked = false; this.balls.clear(); fieldView.reset?.(this.sim); this.snap(); this.rig.cut = true; this.hud.toast('Field reset', '', 1400); }
+  resetField() { if (!this.practice || this.cfg?.noReset) return; try { this.sim.match.resetField(); } catch (e) { console.warn(e); } this.app.input.resetToggles(); if (!this.far) this.wasReset(); }
+  /** The FIELD is laid out anew: nothing of the old one may be drawn on. */
+  wasReset() { this.saidT = this.hintT = this.fullN = 0; this.asked = false; this.balls.clear(); fieldView.reset?.(this.sim); this.snap(); this.rig.cut = true; this.hud.toast('Field reset', '', 1400); }
   /** Also for a session that was cancelled before it was complete. */
-  dispose() { hush(true); this.views?.forEach(v => v.dispose()); for (const m of [this.ring, this.mark, this.dots]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose?.(); } this.hud?.root.remove(); this.app.input.touch.hold = {}; try { this.sim.dispose(); } catch {} }
+  dispose() { hush(true); if (this.cost && this.sim?.time > 20 && !this.app.testMode && !this.cfg?.near && !this.online) { prefs.stepMs = Math.round(this.cost * 100) / 100; save(); } this.views?.forEach(v => v.dispose()); for (const m of [this.ring, this.mark, this.dots]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose?.(); } this.hud?.root.remove(); this.app.input.touch.hold = {}; try { this.far ? this.far.close() : this.sim.dispose(); } catch {} }
 }

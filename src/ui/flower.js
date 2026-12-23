@@ -131,6 +131,11 @@ export class FlowerAssist {
   /** Which way to turn so that driving forward takes the robot back towards the line. */
   hand(e) { const f = forward(this.job.q.yaw + 0.1); return f.x * e.t.x + f.z * e.t.z > 0 ? -1 : 1; }
 }
+/** What the FLOWER button makes of the driver's command, once a frame. on: the helper is switched on; driving: the player drives, not the AUTO routine. Also runs in the worker (aside/engine.js). */
+export function flowerCommand(A, c, dt, { on, driving }) {
+  const me = A.me; if (!driving) return c; if (me.enabled === false || on) return A.drive(c, dt); if (!c.flower) return c; const o = A.fifth(c);
+  return o.flower && !o.intake && canEmpty(me.spec) && me.held.length < (me.spec.path?.capacity || 4) && !A.nectar ? { ...o, intake: 1 } : o;
+}
 /** What to tell the driver right now: '{flower}' stands for the button. '' = nothing. */
 export function flowerPrompt(A) {
   const me = A.me; if (me.enabled === false || A.job || A.done) return ''; const nectar = A.nectar > 0;

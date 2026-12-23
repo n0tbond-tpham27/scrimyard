@@ -41,7 +41,7 @@ const RULES = shape({
   view: shape({ camera: one('driver', 'chase', 'robot', 'top', 'broadcast'), centric: one('field', 'robot'), seat: one('auto', 'audience', 'middle', 'far'), fov: num(30, 100) }),
   replay: shape({ camera: one('driver', 'chase', 'robot', 'top', 'broadcast', 'free'), jump: one('main', 'shots', 'tips') }),
   audio: shape({ volume: num(0, 1), musicVolume: num(0, 1) }),
-  quality: one('auto', 'low', 'mid', 'high'), fpsCap: one(0, 30, 60, 120), number: str(/^[^<>\u0000-\u001f]{0,8}$/), expo: num(0, 1), deadzone: num(0, .6), turnRate: num(.1, 1), stickSize: num(.5, 2), screen: one('landscape', 'auto'), layout: dict(k => /^\w{1,12}$/.test(k), v => pair(v, 2) ? v : undefined),
+  aside: one('auto', 'on', 'off'), stepMs: num(0, 1000), quality: one('auto', 'low', 'mid', 'high'), fpsCap: one(0, 30, 60, 120), number: str(/^[^<>\u0000-\u001f]{0,8}$/), expo: num(0, 1), deadzone: num(0, .6), turnRate: num(.1, 1), stickSize: num(.5, 2), screen: one('landscape', 'auto'), layout: dict(k => /^\w{1,12}$/.test(k), v => pair(v, 2) ? v : undefined),
   kb: keys, gp: pads, pad: shape({ dzL: maybe(0, .6), dzR: maybe(0, .6), curveD: maybe(0, 1), curveT: maybe(0, 1), speed: num(.1, 1), turn: num(.1, 1), slow: num(.05, 1), trig: num(.05, .95), rumble: num(0, 1), names: one('auto', 'xbox', 'ps', 'nin'), maps: dict(who, map), zero: dict(who, v => list(v, 4, x => typeof x === 'number' && Math.abs(x) <= .5) ? v : undefined) }),
 });
 /** Settings that are safe to use, from whatever was saved. The defaults are not touched. */

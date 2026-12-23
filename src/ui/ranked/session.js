@@ -29,7 +29,7 @@ export function play(app, { over, back }) {
     onReady: p => attach(app, p, R), onEnd: p => over(finish(app, p, R), p), onLeave: () => { if (R.ended || !R.begun) return back(); askLeave(app, R, back); } });
 }
 function attach(app, p, R) {
-  const rec = R.rec = new Recorder(p.sim, R.cfg, () => p.manual || p.cmd), start = p.sim.match.start, step = p.step.bind(p), free = Store.hold(R.id); let last = 0, simAt = 0; R.real = R.sim = 0;
+  const rec = R.rec = p.far ? p.far.record(R.cfg) : new Recorder(p.sim, R.cfg, () => p.manual || p.cmd), start = p.sim.match.start, step = p.step.bind(p), free = Store.hold(R.id); let last = 0, simAt = 0; R.real = R.sim = 0;
   const now = () => { const s = p.sim.match.score, a = p.me.alliance; return { you: s[a].total, opp: s[a === 'red' ? 'blue' : 'red'].total }; };
   R.now = now; R.stop = () => { clearInterval(R.beat); free(); }; const gone = p.dispose.bind(p); p.dispose = () => { R.stop(); gone(); };
   // It counts from the start of AUTO on. Before that, somebody who goes back has not seen anything of the match.
