@@ -1,11 +1,14 @@
 // On-screen driving controls. Left thumb: move, the robot turns to where it goes. Right thumb: tap Shoot to fire the whole load, hold to keep firing,
+// Spin up: tap once, and the flywheel is at speed on arrival. Flower: tap once, and the robot does the whole job.
 // drag to aim by hand and let go to fire, drag back to the middle to cancel. A stick appears where the thumb lands. Every control follows its own pointer.
 import { h, icon } from './dom.js';
 import { prefs, save } from './store.js';
 import { pt, rect, view } from './view.js';
 import { buttonName } from './flower.js';
+import { hasWheel } from './spin.js';
 
 const LABEL = { ready: 'Shoot', wait: 'Shoot', empty: 'Empty', wrong: 'Wrong side', far: 'Too far', angle: 'Bad angle', tipping: 'Tipping', jam: 'Jammed', over: 'Shoot', nectar: 'No POLLEN', close: 'Too close', blocked: 'Blocked', moving: 'Shoot', turning: 'Shoot' }, FIRES = ['ready', 'wait', 'over', 'moving', 'turning'];
+const SPIN = { rest: 'Spin up', up: 'Spinning', ready: 'At speed' }; // what the button says about the flywheel
 const TAP = 260, DRAG = 20, CANCEL = 15; // ms, px, px
 export function buildTouch(input, me = null) {
   const T = input.touch; Object.assign(T, { lx: 0, ly: 0, rx: 0, ry: 0, fx: 0, fy: 0, hold: {}, burst: 0, aim: null });
@@ -20,7 +23,7 @@ export function buildTouch(input, me = null) {
     }, () => { base.classList.remove('live'); base.style.left = base.style.top = nub.style.transform = ''; set(0, 0); });
   };
   const face = (cls, ic, label, size = 26) => h('button', { type: 'button', class: 'tb ' + cls, 'aria-label': label, 'data-key': cls }, icon(ic, size), h('span', {}, label));
-  const hold = (cls, ic, label, act) => { const b = face(cls, ic, label); b.dataset.act = act; return free(b, () => { T.hold[act] = true; b.classList.add('down'); input.rumble(.35, 60); }, null, () => { T.hold[act] = false; b.classList.remove('down'); }); };
+  const hold = (cls, ic, label, act) => { const b = face(cls, ic, label); b.dataset.act = act; return free(b, () => { T.hold[act] = true; input.press(act); b.classList.add('down'); input.rumble(.35, 60); }, null, () => { T.hold[act] = false; b.classList.remove('down'); }); };
   const tap = (cls, ic, label, act) => { const b = face(cls, ic, label); b.dataset.act = act; const off = () => b.classList.remove('down'); b.addEventListener('pointerdown', e => { e.preventDefault(); input.device = 'touch'; b.classList.add('down'); input.rumble(.35, 60); input.press(act); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, off); b.addEventListener('click', e => { if (!e.detail) input.press(act); }); return b; };
 
   const shoot = face('shoot', 'shoot', 'Shoot', 38), knob = h('i', { class: 'knob' }), ring = h('div', { class: 'ring', 'aria-hidden': 'true' }); let sx = 0, sy = 0, t0 = 0, state = 'wait', far = false;
@@ -32,10 +35,10 @@ export function buildTouch(input, me = null) {
     (e, clean) => { T.hold.shoot = false; shoot.classList.remove('down'); const quick = performance.now() - t0 < TAP, go = clean && (far ? T.aim?.r > 0 : quick); if (go) { T.shot = far ? T.aim : null; T.burst = performance.now(); } drop(); });
   shoot.addEventListener('click', e => { if (!e.detail) { T.shot = null; T.burst = performance.now(); } }); // keyboard or switch access
 
-  const spec = me?.spec, all = prefs.allButtons, does = !me ? 'FLOWER' : buttonName(spec), flower = does ? hold('e4', 'flower', 'Flower', 'flower') : null, nectar = tap('e5', 'nectar', 'Nectar', 'nectar'), badge = h('em', { 'aria-hidden': 'true' }); nectar.append(badge);
+  const spec = me?.spec, spin = !me || hasWheel(spec) ? hold('e6', 'spin', 'Spin up', 'spin') : null, all = prefs.allButtons, does = !me ? 'FLOWER' : buttonName(spec), flower = does ? hold('e4', 'flower', 'Flower', 'flower') : null, nectar = tap('e5', 'nectar', 'Nectar', 'nectar'), badge = h('em', { 'aria-hidden': 'true' }); nectar.append(badge);
   const drive = (x, y) => { T.lx = x; T.ly = y; }, turn = (x, y) => { T.fx = x; T.fy = y; };
-  const root = h('div', { class: 'touch' + (prefs.swapSticks ? ' swap' : ''), style: { '--k': prefs.stickSize } }, zone('L', 'Move: drag here', drive), zone('R', 'Turn: drag here', turn),
-    all && tap('e1', 'intake', 'Intake', 'intake'), all && tap('e3', 'aim', 'Aim', 'aim'), hold('e2', 'reverse', 'Reverse', 'reverse'), flower, nectar, shoot);
+  const root = h('div', { class: 'touch' + (prefs.swapSticks ? ' swap' : '') + (prefs.oldPlaces ? ' old' : '') + (spin ? '' : ' nospin'), style: { '--k': prefs.stickSize } }, zone('L', 'Move: drag here', drive), zone('R', 'Turn: drag here', turn),
+    all && tap('e1', 'intake', 'Intake', 'intake'), all && tap('e3', 'aim', 'Aim', 'aim'), hold('e2', 'reverse', 'Reverse', 'reverse'), flower, nectar, spin, shoot); spin?.prepend(h('div', { class: 'ring', 'aria-hidden': 'true' }));
   flower?.setAttribute('aria-label', does); root.addEventListener('contextmenu', e => e.preventDefault()); for (const t of ['touchstart', 'touchmove']) root.addEventListener(t, e => { if (e.cancelable && !e.target.closest('.padbar')) e.preventDefault(); }, { passive: false });
   const q = a => root.querySelector(`[data-act=${a}]`), I = q('intake'), A = q('aim'), flag = (b, c, v) => { if (b && b.classList.contains(c) !== !!v) b.classList.toggle(c, !!v); };
 
@@ -46,7 +49,7 @@ export function buildTouch(input, me = null) {
     const old = prefs.layout[b.dataset.key] || [0, 0], r = rect(b); b._r = { ...r, x: r.x - old[0] * view.W, y: r.y - old[1] * view.H }; grab = { b, id: e.pointerId, p, old }; b.classList.add('grab'); }, true);
   root.addEventListener('pointermove', e => { if (!grab || e.pointerId !== grab.id) return; e.stopPropagation(); const p = pt(e), { b, old } = grab, [x, y] = inside(b, old[0] * view.W + p.x - grab.p.x, old[1] * view.H + p.y - grab.p.y); prefs.layout[b.dataset.key] = [x / view.W, y / view.H]; place(); }, true);
   for (const t of ['pointerup', 'pointercancel']) root.addEventListener(t, e => { if (!grab || e.pointerId !== grab.id) return; e.stopPropagation(); grab.b.classList.remove('grab'); grab = null; save(); }, true);
-  const edit = done => { if (root.classList.contains('editing')) return; root.classList.add('editing'); const close = () => { grab?.b.classList.remove('grab'); grab = null; root.classList.remove('editing'); bar.remove(); save(); done?.(); }, bar = h('div', { class: 'padbar' }, h('p', {}, 'Drag each control where your thumb wants it.'), h('button', { type: 'button', onclick: () => { prefs.layout = {}; place(); save(); } }, 'Reset'), h('button', { type: 'button', class: 'yes', onclick: close }, 'Done')); root.append(bar); return close; };
+  const edit = done => { if (root.classList.contains('editing')) return; root.classList.add('editing'); const close = () => { grab?.b.classList.remove('grab'); grab = null; root.classList.remove('editing'); bar.remove(); save(); done?.(); }, bar = h('div', { class: 'padbar' }, h('p', {}, 'Drag each control where your thumb wants it.'), h('button', { type: 'button', onclick: () => { prefs.layout = {}; prefs.oldPlaces = false; root.classList.remove('old'); place(); save(); } }, 'Reset'), h('button', { type: 'button', class: 'yes', onclick: close }, 'Done')); root.append(bar); return close; };
   place();
 
   return { root, edit, place, update(why, ctx = {}) {
@@ -54,6 +57,7 @@ export function buildTouch(input, me = null) {
     if (T.burst && !FIRES.includes(why) && why !== 'empty' && !T.shot) { T.burst = 0; if (ctx.held) input.fire('refused', why); }
     flag(shoot, 'ready', why === 'ready'); flag(shoot, 'armed', FIRES.includes(why)); flag(shoot, 'burst', T.burst); const p = Math.max(0, Math.min(1, ctx.spin || 0)).toFixed(2); if (p !== shoot._p) shoot.style.setProperty('--p', shoot._p = p);
     flag(I, 'on', input.toggles.intake); flag(A, 'on', input.toggles.aim); I?.setAttribute('aria-pressed', input.toggles.intake); A?.setAttribute('aria-pressed', input.toggles.aim);
-    flag(flower, 'hot', ctx.flower); if (flower && ctx.drop !== undefined) { const n = ctx.drop || does === 'Drop NECTAR' ? 'Drop NECTAR' : 'Flower', t = flower.querySelector('span'); if (t.textContent !== n) t.textContent = n; } flag(nectar, 'hot', ctx.nectar); flag(nectar, 'none', !ctx.nectar); const n = String(ctx.nectarLeft ?? ''); if (badge.textContent !== n) badge.textContent = n;
+    if (spin) { const w = ctx.wheel || 'rest', n = SPIN[w]; flag(spin, 'on', w === 'up'); flag(spin, 'ready', w === 'ready'); flag(spin, 'none', w === 'rest' && !ctx.held); const t = spin.querySelector('span'); if (t.textContent !== n) { if (w === 'ready' && t.textContent === SPIN.up) input.rumble(.3, 40); t.textContent = n; } if (p !== spin._p) spin.style.setProperty('--p', spin._p = p); }
+    flag(flower, 'hot', ctx.flower); flag(flower, 'busy', ctx.job); if (flower && ctx.drop !== undefined) { const n = ctx.drop || does === 'Drop NECTAR' ? 'Drop NECTAR' : 'Flower', t = flower.querySelector('span'); if (t.textContent !== n) t.textContent = n; } flag(nectar, 'hot', ctx.nectar); flag(nectar, 'none', !ctx.nectar); const n = String(ctx.nectarLeft ?? ''); if (badge.textContent !== n) badge.textContent = n;
   } };
 }

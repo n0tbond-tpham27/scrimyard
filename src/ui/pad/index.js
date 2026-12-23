@@ -6,6 +6,8 @@ import { forAction, stick } from './glyph.js';
 import { openSetup } from './setup.js';
 import { loadDb, dbReady } from './layouts.js';
 import { buttonName } from '../flower.js';
+import { hasWheel } from '../spin.js';
+import { keyName } from '../input.js';
 
 export class PadUI {
   constructor(app) {
@@ -43,12 +45,13 @@ export class PadUI {
   }
 
   // ---- prompts while driving ----------------------------------------------------------------------------------------------
-  /** Main buttons, in practice and until a match is under way. */
+  /** Main buttons or keys, in practice and until a match is under way. */
   hints() {
-    const s = this.app.session, m = s?.sim?.match, on = !!s && this.app.screen === 'play' && this.input.device === 'gamepad' && !!this.input.pads.cur && prefs.pad.hints && !s.cfg?.watch && !s.cfg?.couch && !s.bare && !this.app.overlay && (s.practice || m.phase === 'pre' || m.phase === 'auto' || m.phase === 'transition' || m.phase === 'teleop' && m.clock > 100);
+    const s = this.app.session, m = s?.sim?.match, pad = this.input.device === 'gamepad' && !!this.input.pads.cur, on = !!s && this.app.screen === 'play' && (pad ? prefs.pad.hints : this.input.device === 'keyboard' && prefs.keyHints && !s.touch) && !s.cfg?.watch && !s.cfg?.couch && !s.bare && !this.app.overlay && (s.practice || m.phase === 'pre' || m.phase === 'auto' || m.phase === 'transition' || m.phase === 'teleop' && m.clock > 100);
     if (!on) { if (this.box) { this.box.remove(); this.box = null; this.key = ''; } return; } if (this.box && this.box.parentElement === s.hud.root && this.key && ((this.n = (this.n || 0) + 1) % 15 || this.key === this.sig())) return;
-    this.key = this.sig(); this.box?.remove(); const f = buttonName(s.me.spec), L = [['shoot', 'Shoot'], ['intake', 'Intake on / off'], ['reverse', 'Reverse intake'], ['slow', 'Slow'], f && ['flower', f === 'FLOWER' ? 'FLOWER (hold)' : f], ['nectar', 'Ask for NECTAR'], ['pause', 'Pause']].filter(Boolean), B = this.input.gp, side = b => (+(b || 'a0').slice(1) > 1) !== prefs.pad.swap ? 'R' : 'L';
+    this.key = this.sig(); this.box?.remove(); const f = buttonName(s.me.spec), wheel = hasWheel(s.me.spec) && ['spin', 'Spin up'], main = [['shoot', 'Shoot'], wheel, f && ['flower', f === 'FLOWER' ? 'Empty FLOWER' : f], ['nectar', 'Ask for NECTAR']], L = [...main, ['reverse', 'Reverse intake'], pad && ['intake', 'Intake on / off'], ['slow', 'Slow'], ['pause', 'Pause']].filter(Boolean), B = this.input.gp, side = b => (+(b || 'a0').slice(1) > 1) !== prefs.pad.swap ? 'R' : 'L';
+    if (!pad) { const K = l => h('span', { class: 'gks' }, l.map(a => this.input.kb[a]?.[0]).filter(Boolean).map(c => h('span', { class: 'gk' }, keyName(c).replace(/ arrow$/, '').replace(/^(Left|Right) (?=\w{3})/, '')))), row = (g, t) => g.childNodes.length ? h('div', {}, h('dt', {}, g), h('dd', {}, t)) : null; this.box = h('dl', { class: 'padhints keys' }, row(K(['up', 'left', 'down', 'right']), 'Drive'), row(K(['turnL', 'turnR']), 'Turn'), L.map(([a, t]) => row(K([a]), t))); s.hud.root.append(this.box); return; }
     this.box = h('dl', { class: 'padhints' }, h('div', {}, h('dt', {}, stick(side(B.axY))), h('dd', {}, 'Drive')), h('div', {}, h('dt', {}, stick(side(B.axTurn))), h('dd', {}, 'Turn')), L.map(([a, t]) => { const g = forAction(a, this.input); return g && h('div', {}, h('dt', {}, g), h('dd', {}, t)); })); s.hud.root.append(this.box);
   }
-  sig() { const p = this.input.pads.cur; let k = (p?.brand || '') + prefs.pad.names + prefs.flipAB + prefs.flipXY + prefs.pad.swap; const B = this.input.gp; for (const a in B) k += B[a]; return k; }
+  sig() { const p = this.input.pads.cur; let k = (p?.brand || '') + prefs.pad.names + prefs.flipAB + prefs.flipXY + prefs.pad.swap; const B = this.input.gp; for (const a in B) k += B[a]; if (this.input.device === 'keyboard') k += JSON.stringify(this.input.kb); return k; }
 }

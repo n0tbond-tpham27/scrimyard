@@ -1,4 +1,4 @@
-// One button for the FLOWER: hold it near one and the robot lines up, drives in gently, takes the POLLEN (or places its NECTAR) and stops by itself.
+// One button for the FLOWER: press it near one and the robot lines up, drives in gently, takes the POLLEN (or places its NECTAR) and stops by itself.
 // It only writes the driver's own command, so the simulation and online play know nothing about it. A clear push on a stick wins on that axis; letting go gives everything back at once.
 import { armRoom } from '../sim/robot/arm.js';
 import { clamp, dist2, forward, isNectar, nectarAlliance, right, sideOf, wrap, yawTo } from '../game/geom.js';
@@ -165,6 +165,21 @@ export class FlowerAssist {
   /** Which way to turn so that driving forward takes the robot back towards the line. */
   hand(e) { const f = forward(this.job.q.yaw + 0.1); return f.x * e.t.x + f.z * e.t.z > 0 ? -1 : 1; }
 }
+/**
+ * One press of the FLOWER button does the whole job, and a new push on a stick or a driving key ends it, as does Shoot or a second press. Holding the button works as well: then the sticks only correct, and
+ * nothing ends before the button is let go. Without the helper there is no job, so the button only counts while it is held.
+ */
+export class OnePress {
+  constructor() { this.reset(); }
+  reset() { this.go = this.was = this.mute = this.seen = this.pushing = false; this.t = 0; }
+  /** down: the button; c: the driver's command; on: the helper is switched on. Returns whether the button counts as held. */
+  step(A, dt, { down, c, on }) {
+    const push = Math.hypot(c.fwd, c.strafe) > (this.pushing ? 0.12 : 0.25) || Math.abs(c.turn) > (this.pushing ? 0.08 : 0.2) || c.shoot, fresh = push && !this.pushing; this.pushing = push; const first = down && !this.was; this.was = down;
+    if (!on || !A) { this.go = this.mute = false; return down; } if (first) { if (this.go && A.job) { this.go = false; this.mute = true; } else { this.go = true; this.seen = false; this.t = 0; } } else this.t += dt;
+    if (this.mute) { if (!down) this.mute = false; return false; } if (A.job) this.seen = true; if (down) return true; if (!this.go) return false;
+    const drop = !A.job && !this.seen && nectarOn(A.me) && this.t < 4; if (fresh || A.done || (this.seen ? !A.job : !drop && this.t > 0.3)) this.go = false; return this.go;
+  }
+}
 /** What the FLOWER button makes of the driver's command, once a frame. on: the helper is switched on; driving: the player drives, not the AUTO routine. Also runs in the worker (aside/engine.js). */
 export function flowerCommand(A, c, dt, { on, driving }) {
   const me = A.me; if (!driving) return c; if (me.enabled === false || on) return A.drive(c, dt); if (!c.flower) return c; const o = A.fifth(c);
@@ -173,12 +188,12 @@ export function flowerCommand(A, c, dt, { on, driving }) {
 /** What to tell the driver right now: '{flower}' stands for the button. '' = nothing. */
 export function flowerPrompt(A) {
   const me = A.me; if (me.enabled === false || A.job || A.done) return ''; const nectar = A.nectar > 0;
-  if (A.find()) return A.place ? `Hold {flower}: put ${nectar ? 'NECTAR' : 'POLLEN'} in the FLOWER` : 'Hold {flower}: empty FLOWER';
-  if (dropsNectar(me.spec) && nectar) return 'Hold {flower}: drop NECTAR'; return canEmpty(me.spec) && A.held >= LIMIT && A.close(0.8, f => { const b = f.bottomBall(); return b && !isNectar(b); }) ? 'Full: shoot first. Then {flower} here takes the POLLEN out' : '';
+  if (A.find()) return A.place ? `Press {flower}: put ${nectar ? 'NECTAR' : 'POLLEN'} in the FLOWER` : 'Press {flower}: empty the FLOWER';
+  if (dropsNectar(me.spec) && nectar) return 'Press {flower}: drop NECTAR'; return canEmpty(me.spec) && A.held >= LIMIT && A.close(0.8, f => { const b = f.bottomBall(); return b && !isNectar(b); }) ? 'Full: shoot first. Then {flower} here takes the POLLEN out' : '';
 }
 /** The button was pressed and there is nothing to do: say why. */
 export function flowerWhy(A) {
   const s = A.me.spec, near = A.close(), stop = A.me.loaderStop; if (!A.job && stop !== 'robot' && dropsNectar(s) && A.nectar && A.me.flowerArm > 0.1 && A.close(0.5)) return 'Too close: back up a little, then the NECTAR can roll out.'; if (stop && !A.job) return stop === 'flower' ? 'Too close: back up a little, then the match loader can swing down.' : stop === 'robot' ? 'A robot is in the way of the match loader.' : 'No room here: back up, then the match loader can swing down.'; if (A.job || dropsNectar(s) && A.nectar) return ''; if (!A.tools.length) return dropsNectar(s) ? 'No NECTAR on board.' : 'This robot has no match loader, so it cannot empty a FLOWER.';
-  if (!A.place && A.held >= LIMIT) return 'Full: 4 on board. Shoot first, then the match loader takes POLLEN.'; if (!near) return A.place ? 'Drive up to a FLOWER and keep holding.' : 'Match loader down. Drive up to a FLOWER and keep holding.'; if (A.place) return A.held ? '' : 'Nothing on board to put into the FLOWER.';
+  if (!A.place && A.held >= LIMIT) return 'Full: 4 on board. Shoot first, then the match loader takes POLLEN.'; if (!near) return 'No FLOWER here. Drive up to one, then press {flower}.'; if (A.place) return A.held ? '' : 'Nothing on board to put into the FLOWER.';
   return A.find() ? '' : 'No POLLEN to take at the bottom of this FLOWER.';
 }

@@ -21,6 +21,7 @@ const P = {
   intake: '<path d="M12 3v10M7.5 9l4.5 4.5L16.5 9"/><path d="M4 14v3a4 4 0 004 4h8a4 4 0 004-4v-3"/>',
   reverse: '<path d="M12 14V4M7.5 8L12 3.5 16.5 8"/><path d="M4 14v3a4 4 0 004 4h8a4 4 0 004-4v-3"/>',
   aim: '<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+  spin: '<circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><path d="M4.2 9.4A8.4 8.4 0 0 1 18.6 6.8M19 3.4v3.8h-3.8M19.8 14.6A8.4 8.4 0 0 1 5.4 17.2M5 20.6v-3.8h3.8"/>',
   flower: '<circle cx="12" cy="9" r="2.2" fill="currentColor"/><path d="M12 6.8c-3-5 3-5 0 0M14 8.3c5-2.6 5 3 0 1.4M13.2 11c3 5-3 5-2.4 0M10 9.7c-5 1.6-5-4 0-1.4M12 13v8"/>',
   nectar: '<circle cx="12" cy="13" r="7"/><path d="M12 10v6M9 13h6M9 3h6"/>',
   map: '<path d="M4 4h16v16H4z"/><path d="M4 12h4M16 12h4M12 4v4M12 16v4"/><circle cx="12" cy="12" r="2" fill="currentColor"/>',

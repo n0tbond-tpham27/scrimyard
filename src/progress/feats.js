@@ -17,7 +17,7 @@ export const FEATS = [
   { id: 'autofull', g: 'auto', name: 'Full AUTO', how: 'LEAVE, AUTO PARK and a TIP in one AUTO.', learn: 'That is 28 points before anybody touches a controller.', test: f => M(f) && f.legal && autoTip(f) && f.autoLeft && f.autoParked },
   { id: 'swarm', g: 'auto', name: 'Swarm', how: 'Collect 16 LEAVE and PARK points in a match.', learn: 'Both robots LEAVE and PARK in AUTO, or PARK again at the end. It is a ranking point.', test: f => M(f) && !!f.score.swarm },
 
-  { id: 'pull4', g: 'flower', name: 'Emptied', how: 'Pull 4 POLLEN out of FLOWERS in one match.', learn: 'Hold {flower} close to a FLOWER. The robot lines up and does the work.', test: f => M(f) && f.pulls >= 4 },
+  { id: 'pull4', g: 'flower', name: 'Emptied', how: 'Pull 4 POLLEN out of FLOWERS in one match.', learn: 'Press {flower} close to a FLOWER. The robot lines up and does the work.', test: f => M(f) && f.pulls >= 4 },
   { id: 'cap', g: 'flower', name: 'On top', how: 'End a match with your NECTAR on top of a FLOWER.', learn: 'The highest NECTAR owns the FLOWER, and every ball in it then scores 2 for that ALLIANCE.', test: f => M(f) && f.caps > 0 },
   { id: 'root', g: 'flower', name: 'Root and crown', how: 'End a match with your NECTAR lowest and highest in the same FLOWER.', learn: 'The lowest NECTAR is a separate 5 points, whoever owns the FLOWER. One NECTAR can be both.', test: f => M(f) && f.flowers.some(x => x.bottom === f.alliance && x.owner === f.alliance) },
   { id: 'garden', g: 'flower', name: 'Gardener', how: 'End a match with 6 balls in your GARDEN.', learn: 'Every ball that touches the GARDEN at the end is a point. Push loose ones in when you have nothing better.', test: f => M(f) && f.score.garden >= 6 },

@@ -45,6 +45,7 @@ export class CrewInput extends Input {
   of(a) { return this.parts?.find(p => p.may(a)); }
   resetToggles() { super.resetToggles(); for (const p of this.parts || []) { p.resetToggles(); p.toggles = this.toggles; } }
   held(a) { return this.parts.some(p => p.held(a)); }
+  down(a) { let on = false; for (const p of this.parts) if (p.down(a)) on = true; return on; }
   readPad() {}
   rumble(...a) { for (const p of this.parts) p.rumble(...a); }
   clear() { for (const p of this.parts) p.clear(); }

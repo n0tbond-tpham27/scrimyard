@@ -7,7 +7,9 @@ import { Binds, radial, curve } from './pad/feel.js';
 import { AXES, BACK, buttonName } from './pad/layouts.js';
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a = -1, b = 1) => v < a ? a : v > b ? b : v;
-const HOLD = ['up', 'down', 'left', 'right', 'turnL', 'turnR', 'slow', 'shoot', 'reverse', 'intakeHold', 'flower', 'hoodUp', 'hoodDown', 'turretL', 'turretR', 'rpmUp', 'rpmDown'];
+const HOLD = ['up', 'down', 'left', 'right', 'turnL', 'turnR', 'slow', 'shoot', 'reverse', 'intakeHold', 'flower', 'hoodUp', 'hoodDown', 'turretL', 'turretR', 'rpmUp', 'rpmDown', 'spin'];
+/** Held or tapped, both count: even a tap shorter than one picture must arrive. */
+const TAPS = ['spin', 'flower'];
 
 const ASSIST = .45, FACE_AT = .55; // rad around the CELL in which hand aiming hands over to auto-aim; stick push from which the robot turns to where it goes
 export class Input {
@@ -16,7 +18,7 @@ export class Input {
     this.keys = new Set(); this.active = false; this.listeners = {}; this.capture = null; this.dev = 'keyboard';
     this.touch = { lx: 0, ly: 0, rx: 0, ry: 0, fx: 0, fy: 0, hold: {}, burst: 0, aim: null, shot: null };
     this.smooth = { x: 0, y: 0, t: 0 }; this.rpmTrim = 0;
-    this.padHold = {}; this.padAxes = { x: 0, y: 0, t: 0 }; this.stickL = [0, 0]; this.stickR = [0, 0]; this.binds = new Binds(HOLD); /** set by the menus and the test page: (button, down) */ this.menu = this.grab = null; /** set while people share this device: gets the keys, and all pads */ this.couch = null; if (part) return void this.resetToggles();
+    this.padHold = {}; this.padAxes = { x: 0, y: 0, t: 0 }; this.stickL = [0, 0]; this.stickR = [0, 0]; this.tapped = new Set(); this.binds = new Binds(HOLD, TAPS); /** set by the menus and the test page: (button, down) */ this.menu = this.grab = null; /** set while people share this device: gets the keys, and all pads */ this.couch = null; if (part) return void this.resetToggles();
     this.pads = new Pads(prefs, { edge: (i, on) => this.padEdge(i, on), release: () => { this.binds.clear(); for (const a in this.padHold) this.padHold[a] = false; }, connect: p => this.fire('padconnect', p), lost: (p, mine) => this.fire('padlost', { pad: p, mine }), use: p => this.fire('pad', p), active: () => { this.device = 'gamepad'; } });
     this.resetToggles();
     addEventListener('keydown', e => this.key(e, true)); addEventListener('keyup', e => this.key(e, false));
@@ -30,13 +32,13 @@ export class Input {
   get active() { return this.on_; }
   set active(v) { v = !!v; if (v === this.on_) return; this.on_ = v; this.binds?.clear(); for (const a in this.padHold) this.padHold[a] = false; this.pads?.guard(); this.couch?.clear(); } // what is held now belonged to the other screen
   /** The intake runs from the start; it stops by itself at four balls (prefs.stopFull). */
-  resetToggles() { this.full = false; this.toggles = { intake: true, aim: true, spin: false }; this.rpmTrim = 0; Object.assign(this.touch, { burst: 0, aim: null, shot: null }); }
+  resetToggles() { this.full = false; this.toggles = { intake: true, aim: true }; this.tapped.clear(); this.rpmTrim = 0; Object.assign(this.touch, { burst: 0, aim: null, shot: null }); }
   on(name, fn) { (this.listeners[name] ||= []).push(fn); }
   fire(name, arg) { for (const f of this.listeners[name] || []) f(arg); this.any?.(name, arg); }
 
   key(e, down) {
     if (this.capture?.kind === 'kb' && down) { e.preventDefault(); const c = this.capture; if (c.refuse?.(e.code, e.key)) return; /* it says why and goes on waiting */ this.capture = null; c.done(e.code); return; }
-    // Letting go always counts: also in a pause, under Alt or in a text field, or the robot would drive on by itself. A Mac does not tell about keys let go under Command.
+    learn(e); // Letting go always counts: also in a pause, under Alt or in a text field, or the robot would drive on by itself. A Mac does not tell about keys let go under Command.
     if (!down) { this.keys.delete(e.code); this.couch?.up(e.code); } if (e.key === 'Meta' || e.metaKey) { this.keys.clear(); this.couch?.clear(); return; }
     if (!this.active) return;
     if (e.target.closest?.('input,select,textarea')) return;
@@ -55,11 +57,14 @@ export class Input {
   press(a) {
     if (a === 'intake' && this.toggles.intake && this.full && prefs.stopFull) this.fire('intakefull'); // it stands still because the robot is full: whoever presses now wants it to run, not to switch it off
     else if (a in this.toggles) { this.toggles[a] = !this.toggles[a]; if (a === 'aim') this.rpmTrim = 0; this.fire('toggle', a); }
-    else if (!HOLD.includes(a)) this.fire(a);
+    else if (TAPS.includes(a)) this.tapped.add(a); else if (!HOLD.includes(a)) this.fire(a);
   }
   /** The keys in use. */
   get kb() { return prefs.kb; }
   held(a) { return (this.kb[a] || []).some(k => this.keys.has(k)) || !!this.touch.hold[a] || !!this.padHold?.[a]; }
+
+  /** Held, or tapped since the last time somebody asked. */
+  down(a) { const t = this.tapped.delete(a); return this.held(a) || t; }
 
   // ---- gamepad: everything about pads themselves is in ./pad/
   readPad(t = performance.now()) { this.pads.driving = !!this.active; this.binds.sync(this.gp); this.pads.update(t, !globalThis.document?.hasFocus || document.hasFocus()); if (this.capture?.axis && this.pads.cur) this.captureAxis(this.pads.cur); }
@@ -91,7 +96,7 @@ export class Input {
   /**
    * Build the robot command.
    * ctx: { yaw (robot), heading (world yaw that "up" on the stick means; null = robot-centric), tank, full,
-   *   and for touch: rate (yaw speed), held (balls), launch (launcher yaw on the robot), goal (world yaw to the CELL) }
+   *   and for touch: rate (yaw speed), held (balls), busy (it works at a FLOWER by itself), launch (launcher yaw on the robot), goal (world yaw to the CELL) }
    */
   poll(dt, ctx) {
     this.full = !!ctx.full; this.readPad(); if (this.active) this.binds.held(this.padHold); else for (const a in this.padHold) this.padHold[a] = false;
@@ -123,18 +128,22 @@ export class Input {
         const d = dir(X, Y);
         if (ctx.tank) { // no sideways wheels: turn towards the thumb and go; straight back means reverse
           const e = wrap(d - ctx.yaw); this.back = Math.abs(e) > (this.back ? 1.9 : 2.5); t = 0; fwd = lm * (this.back ? Math.min(0, Math.cos(e)) : Math.max(0, Math.cos(e)) ** 2) * (h('slow') && !solo ? .4 : 1); strafe = 0; if (face == null) face = this.back ? d + Math.PI : d;
-        } else if (face == null && (prefs.autoFace || solo) && lm > (solo ? .3 : FACE_AT) && !T.hold.flower) face = d; // a gentle push slides sideways without turning
+        } else if (face == null && (prefs.autoFace || solo) && lm > (solo ? .3 : FACE_AT) && !T.hold.flower && !ctx.busy) face = d; // a gentle push slides sideways without turning
       } else this.back = false;
     }
     const e = face == null ? 0 : wrap(face - ctx.yaw), ft = Math.abs(e) < .03 ? 0 : clamp(2.4 * e - .2 * (ctx.rate || 0));
     const m = Math.max(1, Math.abs(fwd), Math.abs(strafe));
     const most = this.toggles.aim ? TRIM.rpm : 800, fine = h('slow') ? .4 : 1; this.rpmTrim = clamp(this.rpmTrim + (h('rpmUp') - h('rpmDown')) * dt * (this.toggles.aim ? 120 : 400), -most, most); // auto-aim can only be nudged
     const slewIn = h('reverse') ? -1 : (this.toggles.intake && !(ctx.full && prefs.stopFull) || h('intakeHold')) ? 1 : 0;
-    const shoot = !!h('shoot') || !!T.burst; return { fwd: fwd / m, strafe: strafe / m, turn: face == null ? clamp(-t) : ft, intake: slewIn, shoot, spin: this.toggles.spin || shoot || !!T.aim?.r, autoAim: this.toggles.aim && !hand,
-      turret: (h('turretL') - h('turretR')) * fine, hood: (h('hoodUp') - h('hoodDown')) * fine, flower: !!h('flower'), rpmTrim: clamp(this.rpmTrim + lob, -1200, 1200) };
+    const shoot = !!h('shoot') || !!T.burst; return { fwd: fwd / m, strafe: strafe / m, turn: face == null ? clamp(-t) : ft, intake: slewIn, shoot, spin: shoot || !!T.aim?.r, autoAim: this.toggles.aim && !hand,
+      turret: (h('turretL') - h('turretR')) * fine, hood: (h('hoodUp') - h('hoodDown')) * fine, flower: this.down('flower'), rpmTrim: clamp(this.rpmTrim + lob, -1200, 1200) };
   }
 }
 const NAMES = { Space: 'Space', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Left Alt', AltRight: 'Right Alt', ArrowLeft: 'Left arrow', ArrowRight: 'Right arrow', ArrowUp: 'Up arrow', ArrowDown: 'Down arrow', Escape: 'Esc', Equal: '+', Minus: '−', Backspace: 'Backspace' };
-export const keyName = c => NAMES[c] || c?.replace(/^(Key|Digit)/, '') || 'None';
+/** What is printed on the keys of this keyboard: a French one has A where others have Q. Known once a key was pressed, or at once where the browser tells. */
+const PRINTED = {}, latin = (c, k) => { if (/^Key[A-Z]$/.test(c) && /^[a-z]$/i.test(k || '')) PRINTED[c] = k.toUpperCase(); };
+const learn = e => { if (!e.ctrlKey && !e.altKey && !e.metaKey) latin(e.code, e.key); };
+try { globalThis.navigator?.keyboard?.getLayoutMap?.().then(m => { for (const [c, k] of m) latin(c, k); }, () => {}); } catch {}
+export const keyName = c => NAMES[c] || PRINTED[c] || c?.replace(/^(Key|Digit)/, '') || 'None';
 /** A pad binding in words: 'b7' is RT or R2, 'b8+b0' is View + A. */
 export const padName = (b, brand = 'xbox', p = null) => { if (!b) return 'None'; if (b[0] === 'a') return AXES[+b.slice(1)] || 'Axis ' + b.slice(1); return b.split('+').map(x => buttonName(+x.slice(1), prefs.pad.names === 'auto' ? brand : prefs.pad.names, { flipAB: prefs.flipAB, flipXY: prefs.flipXY, aFirst: p?.aFirst, back: p?.back, start: p?.start })).join(' + '); };

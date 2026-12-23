@@ -3,6 +3,7 @@ import { h } from '../dom.js';
 import { named, forAction, stick } from '../pad/glyph.js';
 import { keyName } from '../input.js';
 import { buttonName } from '../flower.js';
+import { hasWheel } from '../spin.js';
 import { prefs } from '../store.js';
 
 const LAMP = { ready: 'Shoot', wait: 'Aiming', spin: 'Spinning up', idle: null, empty: 'Collect POLLEN', nectar: 'NECTAR only: drop it', wrong: 'Go round the HIVE', far: 'Too far', close: 'Too close', blocked: 'HIVE in the way', angle: 'Bad angle', moving: 'Drive slower', turning: 'Turn slower', tipping: 'HIVE tipping' };
@@ -22,7 +23,7 @@ export class SeatHud {
     if (this.n++ % 3) return; const set = (e, t) => { if (e.textContent !== t) e.textContent = t; }, key = a => named(a, x.input), held = me.held;
     set(this.lamp, x.why === 'over' ? this.drop ? 'Over 4, drop NECTAR' : `Over 4, hold ${key('reverse')}` : x.why === 'jam' ? `Jammed, hold ${key('reverse')}` : LAMP[x.why] || `Hold ${key('shoot')}`);
     this.slots.forEach((s, i) => { const c = 'slot ' + (held[i]?.kind || ''); if (s.className !== c) s.className = c; });
-    const l = [{ off: ['Intake OFF', 'off'], full: ['FULL: shoot first', 'full'], rev: ['Reversing', 'on'] }[x.intake], !x.autoAim && ['Manual aim', 'full'], x.spin && ['Pre-spin', 'on'], x.slow && ['Slow', 'on'], x.trim && [x.trim, 'full']].filter(Boolean), k = JSON.stringify(l); if (k !== this.ck) { this.ck = k; this.chips.replaceChildren(...l.map(([t, c]) => h('span', { class: 'chip ' + c }, t))); }
+    const l = [{ off: ['Intake OFF', 'off'], full: ['FULL: shoot first', 'full'], rev: ['Reversing', 'on'] }[x.intake], !x.autoAim && ['Manual aim', 'full'], x.wheel && x.wheel !== 'rest' && x.why !== 'spin' && x.why !== 'ready' && [x.wheel === 'ready' ? 'Flywheel ready' : 'Spinning up', 'on'], x.slow && ['Slow', 'on'], x.trim && [x.trim, 'full']].filter(Boolean), k = JSON.stringify(l); if (k !== this.ck) { this.ck = k; this.chips.replaceChildren(...l.map(([t, c]) => h('span', { class: 'chip ' + c }, t))); }
   }
 }
 const keyWord = c => ({ Period: '.', Comma: ',', Slash: '/', Semicolon: ';', ShiftLeft: 'Shift', ShiftRight: 'Shift' })[c] || keyName(c).replace(/ arrow$/, '');
@@ -30,6 +31,6 @@ const keyWord = c => ({ Period: '.', Comma: ',', Slash: '/', Semicolon: ';', Shi
 export function buttonsOf(input, spec) {
   const f = buttonName(spec), B = input.gp, may = a => input.as === undefined || input.may(a), side = b => (+(b || 'a0').slice(1) > 1) !== prefs.pad.swap ? 'R' : 'L', out = [], K = a => input.kb[a]?.[0] && h('b', { class: 'kk', 'data-code': input.kb[a][0] }, keyWord(input.kb[a][0])), act = (a, t) => { if (!may(a)) return; const g = input.device === 'gamepad' ? forAction(a, input) : K(a); if (g) out.push([g, t]); };
   if (may('up')) { if (input.device === 'gamepad') out.push([stick(side(B.axY)), 'Drive'], [stick(side(B.axTurn)), 'Turn']); else { const arrows = input.kb.up[0] === 'ArrowUp'; out.push([arrows ? h('b', { class: 'kk' }, 'Arrows') : h('span', { class: 'gks' }, ['up', 'left', 'down', 'right'].map(K)), 'Drive'], [h('span', { class: 'gks' }, K('turnL'), K('turnR')), 'Turn']); } }
-  act('shoot', 'Shoot, aims by itself'); if (f) act('flower', f); act('nectar', 'Ask for NECTAR'); act('reverse', 'Reverse intake'); act('intake', 'Intake on or off'); act('slow', 'Slow'); act('camera', 'Camera'); return out;
+  act('shoot', 'Shoot, aims by itself'); if (f) act('flower', f); act('nectar', 'Ask for NECTAR'); if (hasWheel(spec)) act('spin', 'Spin up'); act('reverse', 'Reverse intake'); act('intake', 'Intake on or off'); act('slow', 'Slow'); act('camera', 'Camera'); return out;
 }
 export const legendRow = l => h('dl', { class: 'cpkeys' }, l.map(([g, t]) => h('div', {}, h('dt', {}, g), h('dd', {}, t))));

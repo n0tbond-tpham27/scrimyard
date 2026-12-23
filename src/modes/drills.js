@@ -58,7 +58,7 @@ export const DRILLS = [
     },
     tick(run, dt) { const n = scored(run, dt); run.note = `${n} of 4 in`; return n >= 4; } },
   { id: 'flower', name: 'Empty a FLOWER', mode: 'time', rounds: 2, limit: 40, medals: { gold: 10, silver: 18, bronze: 35 }, needs: spec => !!spec.flower?.extract, needText: 'This robot cannot empty FLOWERS.',
-    goal: 'Pull all 4 POLLEN out of a FLOWER, twice.', how: 'Drive up to the FLOWER and hold {flower}: the robot lines up and takes the POLLEN one after another. Leaving a ball on the TILES is fine, it only has to be out.',
+    goal: 'Pull all 4 POLLEN out of a FLOWER, twice.', how: 'Drive up to the FLOWER and press {flower}: the robot lines up and takes the POLLEN one after another. Leaving a ball on the TILES is fine, it only has to be out.',
     round(run, k) {
       const { me, sim } = run, s = sideOf(me.alliance); clearBalls(run); if (k === 0) me.reset(startPoseFor(sim.field.data, me.alliance, 2, me.spec));
       const near = sim.field.flowers.filter(f => f.pos.x * s > 0).sort((a, b) => Math.abs(b.pos.x) - Math.abs(a.pos.x)); run.flower = near[k % near.length]; for (let i = 0; i < 4; i++) drop(run, run.flower.pos.x, run.flower.pos.z, R + 0.0001 + i * 0.0716);

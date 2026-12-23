@@ -25,7 +25,7 @@ export function forAction(a, input) { input = input.of?.(a) || input; const b = 
 /** 'Hold {shoot}. It aims for you.' with pictures on a pad and key names on a keyboard. */
 export function say(text, input) { return text.split(/(\{\w+\})/).filter(Boolean).map(t => { const a = /^\{(\w+)\}$/.exec(t)?.[1]; if (!a) return t; const I = input.of?.(a) || input; return I.device === 'gamepad' ? forAction(a, I) || h('b', {}, 'a button of your choice') : h('b', {}, keyName(I.kb[a]?.[0])); }); }
 /** The control for an action in one word: 'Space' on a keyboard, 'RT' on a pad, 'Shoot' (what the button says) on a touch screen. touch: the page is driven by touch. */
-export const TOUCH = { shoot: 'Shoot', reverse: 'Reverse', flower: 'Flower', nectar: 'Nectar', intake: 'Intake', aim: 'Aim' };
+export const TOUCH = { shoot: 'Shoot', reverse: 'Reverse', flower: 'Flower', spin: 'Spin up', nectar: 'Nectar', intake: 'Intake', aim: 'Aim' };
 export const named = (a, input, touch) => (input = input.of?.(a) || input).device === 'gamepad' ? input.gp[a] ? input.name(input.gp[a]) : 'a button of your choice' : touch ? TOUCH[a] || a : keyName(input.kb[a]?.[0]);
 /** say() that also knows the touch buttons. */
 export const tell = (text, input, touch) => touch && input.device !== 'gamepad' ? text.split(/(\{\w+\})/).filter(Boolean).map(t => { const a = /^\{(\w+)\}$/.exec(t)?.[1]; return a ? h('b', {}, TOUCH[a] || a) : t; }) : say(text, input);

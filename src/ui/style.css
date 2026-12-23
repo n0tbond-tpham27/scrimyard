@@ -428,3 +428,39 @@ textarea{border:0;border-radius:0;padding:11px 13px;background:var(--wax);color:
 /* the name of a zone to find (zoneMark.js): on the zone, or at the edge with an arrow towards it */
 .zonetip{position:absolute;left:0;top:0;padding:3px 10px;background:var(--go2);color:var(--ink);font-weight:700;font-size:16px;line-height:1.25;white-space:nowrap;pointer-events:none}.zonetip[data-to=down]::after{content:" \2193"}.zonetip[data-to=right]::after{content:" \2192"}.zonetip[data-to=left]::before{content:"\2190 "}.zonetip[data-to=up]::after{content:" \2191"}
 .hud.marked :is(.own,.chips){visibility:hidden}
+/* Spin up and the FLOWER button: four buttons around Shoot, in the order a load needs them from the bottom up. .old: the player had moved three of them already, so they stay and the new one goes outside. */
+.touch:not(.old,.nospin) .tb.e4{right:calc(var(--c) + var(--R)*.97 - var(--e)/2 + var(--sar));bottom:calc(var(--c) - var(--R)*.242 - var(--e)/2 + var(--sab))}
+.tb.e6{right:calc(var(--c) + var(--R)*.914 - var(--e)/2 + var(--sar));bottom:calc(var(--c) + var(--R)*.407 - var(--e)/2 + var(--sab))}
+.touch:not(.old,.nospin) .tb.e5{right:calc(var(--c) + var(--R)*.485 - var(--e)/2 + var(--sar));bottom:calc(var(--c) + var(--R)*.875 - var(--e)/2 + var(--sab))}
+.touch:not(.old,.nospin) .tb.e2{right:calc(var(--c) - var(--R)*.122 - var(--e)/2 + var(--sar));bottom:calc(var(--c) + var(--R)*.993 - var(--e)/2 + var(--sab))}
+.old .tb.e6{right:calc(var(--c) + var(--R)*1.58 - var(--e)/2 + var(--sar));bottom:calc(var(--c) + var(--R)*.42 - var(--e)/2 + var(--sab))}
+.touch.swap:not(.old,.nospin) .tb.e4{right:auto;left:calc(var(--c) + var(--R)*.97 - var(--e)/2 + var(--sal))}
+.touch.swap .tb.e6{right:auto;left:calc(var(--c) + var(--R)*.914 - var(--e)/2 + var(--sal))}
+.touch.swap:not(.old,.nospin) .tb.e5{right:auto;left:calc(var(--c) + var(--R)*.485 - var(--e)/2 + var(--sal))}
+.touch.swap:not(.old,.nospin) .tb.e2{right:auto;left:calc(var(--c) - var(--R)*.122 - var(--e)/2 + var(--sal))}
+.touch.swap.old .tb.e6{right:auto;left:calc(var(--c) + var(--R)*1.58 - var(--e)/2 + var(--sal))}
+.tb.e6.ready{--face:linear-gradient(#a6ffd9,var(--go2) 48%,#17b47a);--lip:#07573a;color:var(--ink)}
+.tb.e6 .ring{inset:-7px}.tb.e6.ready .ring{background:#fff}.tb.e6:not(.on,.ready) .ring{opacity:0}
+.tb.e6.on .ico{animation:turn .7s linear infinite}@keyframes turn{to{transform:rotate(1turn)}}
+.tb.e4.busy{animation:none;--face:linear-gradient(#a6ffd9,var(--go2) 48%,#17b47a);--lip:#07573a;color:var(--ink);opacity:1}
+.pulse.atP{width:92px;height:92px;margin:-46px;right:calc(168px + var(--sar));bottom:calc(120px + var(--sab))}
+.fly .n span:last-child{font-size:14px;opacity:.85}
+.fly[data-w=up] .n span:last-child{color:var(--honey);opacity:1;font-weight:700}
+.fly[data-w=ready] .n span:last-child{color:var(--go2);opacity:1;font-weight:700}.fly[data-w=ready] .bar i{background:var(--go2)}
+.fly[data-w=rest] .bar i{background:rgba(255,243,207,.4)}
+.fprompt:not(.why,.job){background:var(--honey);color:var(--ink);font-size:22px;padding:8px 18px;margin-bottom:8px;box-shadow:0 0 0 3px var(--ink);animation:come .35s cubic-bezier(.3,1.7,.5,1)}
+.touchui .fprompt:not(.why,.job){font-size:18px}
+.fprompt:not(.why,.job) b{display:inline-block;min-width:32px;padding:1px 9px;background:var(--ink);color:var(--honey);text-align:center}
+.touchui .fprompt:not(.why,.job) b{min-width:0;padding:0 8px}
+.fprompt:not(.why,.job) .gk{background:var(--ink);color:var(--honey)}
+@media (orientation:landscape) and (max-height:520px){.touchui .fprompt:not(.why,.job){font-size:16px;padding:2px 10px;top:calc(86px + var(--sat))}}
+@keyframes come{from{transform:translateX(-50%) scale(.8);opacity:0}}
+.fmark{position:absolute;left:0;top:0;pointer-events:none;z-index:1}
+.fmark::before{content:"";position:absolute;left:-9px;top:-13px;border:9px solid transparent;border-top:12px solid var(--ink);border-bottom:0}
+.fmark>*{position:absolute;bottom:13px;left:0;transform:translateX(-50%);display:grid;place-items:center;min-width:42px;height:42px;padding:0 10px;background:var(--honey);color:var(--ink);box-shadow:0 0 0 3px var(--ink);font:700 24px/1 var(--num);white-space:nowrap;animation:bob 1s ease-in-out infinite alternate}
+.fmark .gks{padding:0 4px}
+.fmark[hidden],.hud:is(.bare,.busy) .fmark{display:none}
+@keyframes bob{to{margin-bottom:7px}}
+.padhints.keys{font-size:15px;gap:4px}.padhints.keys .gk{border-radius:0;height:25px;min-width:25px;font-size:15px}
+@media (max-width:1000px) and (min-height:521px),(max-width:900px){.padhints.keys{display:none}}
+@media (prefers-reduced-motion:reduce){.fmark>*,.fprompt,.tb.e6.on .ico{animation:none!important}}

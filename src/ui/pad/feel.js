@@ -13,14 +13,15 @@ export const centred = (v, zero) => { const d = v - zero; return d === 0 ? 0 : d
 
 /** Bindings: 'b7' one button, 'b8+b12' hold Back and press d-pad up. Hold Back, and its own action waits until you let go without a combination. */
 export class Binds {
-  constructor(hold) { this.hold = new Set(hold); this.plain = [...Array(N)].map(() => []); this.combo = [...Array(N)].map(() => []); this.via = new Uint8Array(N); this.down = new Uint8Array(N); this.used = false; this.key = {}; }
+  /** hold: actions that last while the button is down; also: those of them that a tap starts too */
+  constructor(hold, also = []) { this.hold = new Set(hold); this.fires = new Set(also); this.plain = [...Array(N)].map(() => []); this.combo = [...Array(N)].map(() => []); this.via = new Uint8Array(N); this.down = new Uint8Array(N); this.used = false; this.key = {}; }
   /** Rebuild only when something changed. */
   sync(gp) {
     let same = true; for (const a in gp) if (this.key[a] !== gp[a]) { same = false; break; } if (same) return; this.key = { ...gp }; for (let i = 0; i < N; i++) { this.plain[i].length = 0; this.combo[i].length = 0; }
     for (const a in gp) { const m = /^b(\d+)(?:\+b(\d+))?$/.exec(gp[a] || ''); if (!m) continue; const i = +(m[2] ?? m[1]); if (i < N) (m[2] ? this.combo : this.plain)[i].push(a); } this.mod = this.combo.some(l => l.length);
   }
   edge(i, on, fire) {
-    if (on) { this.down[i] = 1; const c = i !== BACK && this.down[BACK] && this.combo[i].length > 0; this.via[i] = c ? 1 : 0; if (i === BACK) this.used = false; if (c) this.used = true; if (i === BACK && this.mod) return; for (const a of c ? this.combo[i] : this.plain[i]) if (!this.hold.has(a)) fire(a); return; }
+    if (on) { this.down[i] = 1; const c = i !== BACK && this.down[BACK] && this.combo[i].length > 0; this.via[i] = c ? 1 : 0; if (i === BACK) this.used = false; if (c) this.used = true; if (i === BACK && this.mod) return; for (const a of c ? this.combo[i] : this.plain[i]) if (!this.hold.has(a) || this.fires.has(a)) fire(a); return; }
     if (!this.down[i]) return; this.down[i] = 0; if (i === BACK && this.mod && !this.used) for (const a of this.plain[i]) if (!this.hold.has(a)) fire(a);
   }
   /** Writes true or false for every hold action. */

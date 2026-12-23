@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { Play, pieces } from '../play.js';
 import { CameraRig, CAMERAS } from '../../render/cameras.js';
-import { FlowerAssist } from '../flower.js';
+import { FlowerAssist, OnePress } from '../flower.js';
+import { SpinUp } from '../spin.js';
 import { h } from '../dom.js';
 import { prefs } from '../store.js';
 import { view } from '../view.js';
@@ -38,10 +39,10 @@ export class CouchPlay extends Play {
   }
   seat(crew, i, parts) {
     const { app, sim } = this, s = Object.create(this), me = sim.robots[i], input = parts.length > 1 ? new CrewInput(app.input, parts) : parts[0], C = this.cfg.couch, D = share(app, { input, pad: { sig: () => app.pad.sig() + parts.map(p => p.pads.cur?.id || '').join() } });
-    Object.assign(s, { host: this, no: i, crew, parts, me, app: D, tank: me.spec.drive?.type === 'tank', flower: new FlowerAssist(sim, me), cmd: { autoAim: true }, told: null, fell: null, box: null }); let centric = prefs.view.centric; own(s, 'centric', () => centric);
+    Object.assign(s, { host: this, no: i, crew, parts, me, app: D, tank: me.spec.drive?.type === 'tank', flower: new FlowerAssist(sim, me), spinUp: new SpinUp(me.spec), press: new OnePress(), cmd: { autoAim: true }, told: null, fell: null, box: null }); let centric = prefs.view.centric; own(s, 'centric', () => centric);
     s.hud = new SeatHud({ big: this.hud, crew: crew.players, station: stationName(me) }); s.tipBox = s.hud.tip; this.box.append(s.hud.root); this.extras.call(s); s.ring.material.color.set(crew.players[0].colour); s.ring.material.opacity = .8;
     s.ownRig = new CameraRig(); s.ownRig.set(crew.camera || prefs.view.camera); s.tagEl = h('div', { class: 'cptag', 'aria-hidden': 'true' }, crew.players.map(p => h('b', { class: 'cpn', style: { '--pc': p.colour } }, p.name))); this.box.append(s.tagEl); s.shared = Object.create(this.rig, { update: { value() {} } }); // the shared picture moves once a frame, not once a player
-    const on = (k, f) => input.on(k, f); on('pause', () => this.pauseBy(s)); on('camera', () => this.nextCamera(s)); on('nectar', () => B.nectar.call(s)); on('reset', () => this.resetField()); on('skip', () => this.skipAuto()); on('hud', () => this.hideHud()); on('toggle', a => a === 'intake' && B.intakeSays.call(s)); on('intakefull', () => B.intakeSays.call(s, true));
+    const on = (k, f) => input.on(k, f); on('pause', () => this.pauseBy(s)); on('camera', () => this.nextCamera(s)); on('nectar', () => B.nectar.call(s)); on('reset', () => this.resetField()); on('skip', () => this.skipAuto()); on('hud', () => this.hideHud()); on('toggle', a => a === 'intake' ? B.intakeSays.call(s) : a === 'aim' && B.aimSays.call(s)); on('intakefull', () => B.intakeSays.call(s, true));
     on('path', () => { prefs.view.path = !prefs.view.path; }); on('centric', () => { centric = centric === 'field' ? 'robot' : 'field'; s.hud.toast(centric === 'field' ? 'Field centric' : 'Robot centric', '', 1300); }); on('notmine', ({ a, from }) => { const o = input.of?.(a), p = o && crew.players[parts.indexOf(o)]; if (p && o !== from) s.hud.toast(`${p.name} has that button`, '', 1200); });
     return s;
   }
@@ -114,7 +115,7 @@ export class CouchPlay extends Play {
     const L = this.single ? this.cams : CAMERAS, rigs = this.single ? [this.rig] : s ? [s.ownRig] : this.seats.map(x => x.ownRig), n = L[(L.findIndex(c => c[0] === rigs[0].mode) + 1) % L.length]; for (const r of rigs) r.set(n[0]);
     if (this.single) { this.cfg.couch.camera = n[0]; this.hud.toast(n[1] + ' camera', '', 1300); } else for (const x of this.seats) if (rigs.includes(x.ownRig)) { x.crew.camera = n[0]; x.hud.toast(n[1] + ' camera', '', 1300); }
   }
-  resetField() { if (!this.practice || this.cfg?.noReset || this.race) return; try { this.sim.match.resetField(); } catch (e) { console.warn(e); } for (const s of this.seats) { s.app.input.resetToggles(); s.asked = false; s.saidT = s.hintT = s.fullN = 0; s.ownRig.cut = true; } this.wasReset(); }
+  resetField() { if (!this.practice || this.cfg?.noReset || this.race) return; try { this.sim.match.resetField(); } catch (e) { console.warn(e); } for (const s of this.seats) { s.app.input.resetToggles(); s.spinUp.reset(); s.press.reset(); s.asked = false; s.saidT = s.hintT = s.fullN = 0; s.ownRig.cut = true; } this.wasReset(); }
   flip() {}
   who(s) { return s.crew.players.map(p => p.name).join(' and '); }
   pauseBy(s) { this.app.pause(); const o = this.real.overlay; if (o) { const t = `Paused by ${this.who(s)}`; o.querySelector('h2').textContent = t; o.querySelector('.sheet').setAttribute('aria-label', t); } }

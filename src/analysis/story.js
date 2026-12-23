@@ -41,7 +41,7 @@ export function voice(s) {
 /** The controls as this player has them. k: {device, drive, shoot, spin} with names of keys or buttons, null without a player (tests, spectators). */
 export function controls(k) {
   const key = k?.shoot, hold = !key ? 'shoot' : k.device === 'touch' ? 'tap Shoot' : `hold ${key}`;
-  return { drive: !k?.drive ? 'drive' : k.device === 'touch' ? 'drag on the left to drive' : `drive with ${k.drive}`, shoot: hold, spin: k?.spin ? `Press ${k.spin} once: it keeps the flywheel at speed while you drive. ` : '' };
+  return { drive: !k?.drive ? 'drive' : k.device === 'touch' ? 'drag on the left to drive' : `drive with ${k.drive}`, shoot: hold, spin: k?.spin ? `${k.device === 'touch' ? 'Tap' : 'Press'} ${k.spin} once on the way: then the flywheel is at speed when you arrive. ` : '' };
 }
 /** How it ended and why, in one or two sentences that are true for every result. */
 export function ending(s) {

@@ -2,10 +2,10 @@
 // columns of most keyboards; which ones a cheap keyboard loses when many are down can only be tried out (the join page shows what arrives).
 import { KB_DEFAULT } from '../store.js';
 const none = Object.fromEntries(Object.keys(KB_DEFAULT).map(a => [a, []]));
-export const LEFT = { ...none, up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], turnL: ['KeyQ'], turnR: ['KeyE'], shoot: ['Space'], flower: ['KeyR'], reverse: ['KeyF'], intake: ['KeyT'], nectar: ['KeyG'], slow: ['ShiftLeft'], camera: ['KeyC'], aim: ['KeyV'], pause: ['Escape', 'KeyP'], reset: [] };
-export const RIGHT = { ...none, up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], turnL: ['KeyJ'], turnR: ['KeyL'], shoot: ['KeyK', 'Enter'], flower: ['KeyI'], reverse: ['KeyO'], intake: ['KeyU'], nectar: ['KeyM'], slow: ['ShiftRight'], camera: ['Period'], aim: ['Comma'], pause: ['Escape', 'KeyP'], reset: [] };
+export const LEFT = { ...none, up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], turnL: ['KeyQ'], turnR: ['KeyE'], shoot: ['Space'], spin: ['KeyR', 'KeyX'], flower: ['KeyF'], reverse: ['KeyG'], intake: ['KeyT'], nectar: ['KeyB'], slow: ['ShiftLeft'], camera: ['KeyC'], aim: ['KeyV'], pause: ['Escape', 'KeyP'], reset: [] };
+export const RIGHT = { ...none, up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], turnL: ['KeyJ'], turnR: ['KeyL'], shoot: ['KeyK', 'Enter'], spin: ['KeyH', 'KeyN'], flower: ['KeyI'], reverse: ['KeyO'], intake: ['KeyU'], nectar: ['KeyM'], slow: ['ShiftRight'], camera: ['Period'], aim: ['Comma'], pause: ['Escape', 'KeyP'], reset: [] };
 /** What can be put on another key, in this order. */
-export const SHOWN = ['up', 'down', 'left', 'right', 'turnL', 'turnR', 'shoot', 'flower', 'reverse', 'intake', 'nectar', 'slow', 'camera', 'aim'];
+export const SHOWN = ['up', 'down', 'left', 'right', 'turnL', 'turnR', 'shoot', 'spin', 'flower', 'reverse', 'intake', 'nectar', 'slow', 'camera', 'aim'];
 const CODE = /^(?!Meta|OS|Unidentified|Escape$|KeyP$)[A-Z][A-Za-z0-9]{1,31}$/;
 /** Halves from what was saved: a wrong or doubled key falls back to its own default. */
 export function halves(saved) {

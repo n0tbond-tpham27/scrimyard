@@ -24,7 +24,7 @@ export class Hud {
     this.red = side('red'); this.blue = side('blue'); this.g = { red: gauge('red'), blue: gauge('blue') };
     this.clock = h('b', {}, '2:30'); this.phase = h('span', {}, 'Ready'); this.clockBox = h('div', { class: 'clock', role: 'timer' }, this.clock, this.phase);
     this.slots = [0, 1, 2, 3].map(() => h('i', { class: 'slot' })); this.rpm = h('span'); this.tgt = h('span'); this.fill = h('i'); this.mark = h('u'); this.lamp = h('div', { class: 'lamp' }, 'Spin up'); this.batt = h('div', { class: 'batt' });
-    this.own = h('div', { class: 'own' }, h('div', { class: 'slots' }, this.slots), h('div', { class: 'fly' }, h('div', { class: 'n' }, this.rpm, this.tgt), h('div', { class: 'bar' }, this.fill, this.mark)), this.lamp, this.batt);
+    this.fly = h('div', { class: 'fly' }, h('div', { class: 'n' }, this.rpm, this.tgt), h('div', { class: 'bar' }, this.fill, this.mark)); this.own = h('div', { class: 'own' }, h('div', { class: 'slots' }, this.slots), this.fly, this.lamp, this.batt);
     this.chips = h('div', { class: 'chips' }); this.toastBox = h('div', { class: 'toasts', role: 'status', 'aria-live': 'polite' }); this.banner = h('div', { class: 'banner', hidden: true });
     this.map = h('canvas', { class: 'minimap', width: 352, height: 352, 'aria-label': 'Field minimap' }); this.tele = h('div', { class: 'tele' }); this.graph = h('canvas', { width: 456, height: 104 });
     const ib = (ic, label, act) => h('button', { type: 'button', class: 'ib', 'aria-label': label, title: label, onclick: act }, icon(ic, 22));
@@ -68,13 +68,13 @@ export class Hud {
     const t = me.telemetry || {};
     if (n % 3 === 0) {
       const full = Math.max(t.targetRPM || 0, me.spec.shooter?.maxRPM || 6000, 1000) * 1.06, cat = me.spec.shooter?.type === 'catapult';
-      set(this.rpm, cat ? 'Catapult' : `${Math.round((t.flywheelRPM || 0) / 10) * 10} rpm`); set(this.tgt, cat ? '' : t.targetRPM ? Math.round(t.targetRPM / 10) * 10 : '');
+      set(this.rpm, cat ? 'Catapult' : `${Math.round((t.flywheelRPM || 0) / 10) * 10} rpm`); { const w = extra.wheel, s = cat || !w ? '' : w === 'ready' ? 'at speed' : w === 'up' ? 'spinning up' : me.held?.length && !this.touch ? `${named('spin', extra.input)}: spin up` : 'at rest'; set(this.tgt, s); if (this.fly.dataset.w !== (w || '')) this.fly.dataset.w = w || ''; }
       const frac = cat ? (t.ready ? 1 : .3) : Math.min(1, (t.flywheelRPM || 0) / full); this.fill.style.transform = `scaleX(${frac.toFixed(3)})`; this.mark.style.left = `${Math.min(100, (t.targetRPM || 0) / full * 100)}%`; this.mark.hidden = cat || !t.targetRPM;
       const held = me.held || [], why = extra.why, ready = why === 'ready'; this.own.classList.toggle('ready', ready); this.own.classList.toggle('jam', !!t.jam); this.own.classList.toggle('over', !!t.over);
       if (!this.touch) { const key = a => named(a, extra.input); set(this.lamp, why === 'over' ? this.drop ? 'Over 4, drop NECTAR' : `Over 4, hold ${key('reverse')}` : why === 'jam' ? `Jammed, hold ${key('reverse')}` : LAMP[why] || `Hold ${key('shoot')}`); }
       this.slots.forEach((s, i) => { const c = 'slot ' + (held[i]?.kind || ''); if (s.className !== c) s.className = c; }); if (this.tag) { const n = held.length; this.pips.forEach((s, i) => { const c = held[i]?.kind || ''; if (s.className !== c) s.className = c; }); if (n !== this.tagN) { if (n < this.tagN) { this.tag.classList.remove('kick'); void this.tag.offsetWidth; this.tag.classList.add('kick'); } this.tagN = n; } this.tag.classList.toggle('ready', ready); this.tag.classList.toggle('empty', !n); this.tag.classList.toggle('over', !!t.over); }
       set(this.batt, `${(t.battery ?? 12.6).toFixed(1)} V`);
-      const chips = [...(extra.intake ? [{ on: ['Intake ON', 'on'], off: ['Intake OFF', 'off'], full: ['FULL: shoot first', 'full'], rev: ['Reversing', 'on'] }[extra.intake]] : []), [extra.camera, 0], [extra.centric, 0], [extra.autoAim ? 'Auto-aim' : 'Manual aim', extra.autoAim], ...(extra.spin ? [['Pre-spin', 1]] : []), ...(extra.trim ? [[extra.trim, 'full']] : []), ...(extra.slow ? [['Slow', 1]] : [])], key = JSON.stringify(chips);
+      const chips = [...(extra.intake ? [{ on: ['Intake ON', 'on'], off: ['Intake OFF', 'off'], full: ['FULL: shoot first', 'full'], rev: ['Reversing', 'on'] }[extra.intake]] : []), [extra.camera, 0], [extra.centric, 0], [extra.autoAim ? 'Auto-aim' : 'Manual aim', extra.autoAim], ...(extra.trim ? [[extra.trim, 'full']] : []), ...(extra.slow ? [['Slow', 1]] : [])], key = JSON.stringify(chips);
       if (key !== this.ck) { this.ck = key; this.chips.replaceChildren(...chips.map(([x, on]) => h('span', { class: 'chip ' + (on ? on.length ? on : 'on' : '') }, x))); }
     }
     if (n % 20 === 3) { this.perf.hidden = !prefs.view.fps; if (prefs.view.fps) this.perf.textContent = `${extra.fps} fps, sim ${(extra.simMs || 0).toFixed(1)} ms`; }

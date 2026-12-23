@@ -34,8 +34,24 @@ const binding = (a, v) => typeof v === 'string' && (a.startsWith('ax') ? AXIS : 
 const pads = (v, d) => { const good = a => isObj(v) && own(v, a) && binding(a, v[a]), used = new Set(Object.keys(d).filter(good).map(a => v[a])), o = {}; for (const a in d) o[a] = good(a) ? v[a] : used.has(d[a]) ? '' : d[a]; return o; };
 const map = v => { if (!isObj(v)) return; const o = {}; if (v.left === true) o.left = true; if (list(v.src, N + 4, s => typeof s === 'string' && SRC.test(s))) o.src = v.src; if (isObj(v.gp)) { const g = {}; for (const a of Object.keys(v.gp)) if (/^\w{1,24}$/.test(a) && !BAD.has(a) && binding(a, v.gp[a])) g[a] = v.gp[a]; if (Object.keys(g).length) o.gp = g; } return Object.keys(o).length ? o : undefined; };
 
+// ---- new defaults --------------------------------------------------------------------------------------------------------
+/** Keys and buttons as they were until 23 December 2026. Who still has exactly these never chose them, and gets the new ones. Who changed even one keeps all of them. */
+const OLD = {
+  kb: { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], turnL: ['KeyQ', 'ArrowLeft'], turnR: ['KeyE', 'ArrowRight'], slow: ['ShiftLeft', 'ShiftRight'], intake: ['KeyF'], reverse: ['KeyG'], shoot: ['Space'], aim: ['KeyT'], spin: ['KeyX'], flower: ['KeyR'], hoodUp: ['ArrowUp'], hoodDown: ['ArrowDown'], turretL: ['KeyZ'], turretR: ['KeyB'], rpmUp: ['Equal'], rpmDown: ['Minus'], nectar: ['KeyN'], camera: ['KeyC'], hud: ['KeyH'], centric: ['KeyV'], map: ['KeyM'], telemetry: ['KeyI'], path: ['KeyL'], pause: ['KeyP', 'Escape'], reset: ['Backspace'] },
+  gp: { shoot: 'b7', intakeHold: 'b6', reverse: 'b4', slow: 'b5', intake: 'b0', flower: 'b1', aim: 'b2', nectar: 'b3', hoodUp: 'b12', hoodDown: 'b13', turretL: 'b14', turretR: 'b15', camera: 'b8', pause: 'b9', centric: 'b10', spin: 'b11', axX: 'a0', axY: 'a1', axTurn: 'a2', skip: 'b8+b0', hud: 'b8+b1', path: 'b8+b2', reset: 'b8+b3', rpmUp: 'b8+b12', rpmDown: 'b8+b13', map: 'b8+b14', telemetry: 'b8+b15' },
+};
+const same = (a, b) => Object.keys(b).every(k => JSON.stringify(a[k]) === JSON.stringify(b[k]));
+/** Settings saved with the old defaults, brought up to date once. */
+export function renew(v) {
+  if (!isObj(v) || v.keys >= 2) return v; const o = { ...v, keys: 2 };
+  if (isObj(o.kb)) { const k = keys(o.kb, OLD.kb), one = k.slow[0] === 'Digit1' && !OLD.kb.slow.includes('Digit1') ? k.slow : null; /* 1 was put there by the game, in browsers that hide Shift */ if (same({ ...k, ...(one && { slow: one.slice(1) }) }, OLD.kb)) o.kb = one ? { slow: one } : undefined; }
+  if (isObj(o.gp) && same(pads(o.gp, OLD.gp), OLD.gp)) o.gp = undefined;
+  if (isObj(o.layout) && Object.keys(o.layout).length) o.oldPlaces = true; return o;
+}
+
 const id = str(ID), level = one('rookie', 'regional', 'worlds'), who = k => k.length > 0 && k.length < 200;
 const RULES = shape({
+  keys: one(2),
   robot: id, variant: dict(k => ID.test(k), v => typeof v === 'string' && v.length <= 48 ? v : undefined), garageFilter: one('all', 'team', 'starter'),
   setup: shape({ mode: one('match', 'practice'), alliance: one('red', 'blue'), slot: one(1, 2), start: v => isObj(v) && pair([v.x, v.z], 3) ? { x: v.x, z: v.z } : null, turn: one(0, 1, 2, 3), auto: str(/^[\w.:-]{0,48}$/), partner: id, partnerLevel: level, opp1: id, opp2: id, oppLevel: level, defence: one('none', 'light', 'heavy'), calibration: one('official', 'varied', 'loose') }),
   view: shape({ camera: one('driver', 'chase', 'robot', 'top', 'broadcast'), centric: one('field', 'robot'), seat: one('auto', 'audience', 'middle', 'far'), fov: num(30, 100) }),
@@ -45,4 +61,4 @@ const RULES = shape({
   kb: keys, gp: pads, pad: shape({ dzL: maybe(0, .6), dzR: maybe(0, .6), curveD: maybe(0, 1), curveT: maybe(0, 1), speed: num(.1, 1), turn: num(.1, 1), slow: num(.05, 1), trig: num(.05, .95), rumble: num(0, 1), names: one('auto', 'xbox', 'ps', 'nin'), maps: dict(who, map), zero: dict(who, v => list(v, 4, x => typeof x === 'number' && Math.abs(x) <= .5) ? v : undefined) }),
 });
 /** Settings that are safe to use, from whatever was saved. The defaults are not touched. */
-export const mend = (saved, defaults) => RULES(saved, structuredClone(defaults));
+export const mend = (saved, defaults) => RULES(renew(saved), structuredClone(defaults));
