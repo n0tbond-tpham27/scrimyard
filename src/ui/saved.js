@@ -43,6 +43,7 @@ const OLD = {
 const same = (a, b) => Object.keys(b).every(k => JSON.stringify(a[k]) === JSON.stringify(b[k]));
 /** Settings saved with the old defaults, brought up to date once. */
 export function renew(v) {
+  if (isObj(v) && !Array.isArray(v.oldTop) && isObj(v.layout)) v = { ...v, oldTop: ['e1', 'e3'].filter(k => own(v.layout, k)) };
   if (!isObj(v) || v.keys >= 2) return v; const o = { ...v, keys: 2 };
   if (isObj(o.kb)) { const k = keys(o.kb, OLD.kb), one = k.slow[0] === 'Digit1' && !OLD.kb.slow.includes('Digit1') ? k.slow : null; /* 1 was put there by the game, in browsers that hide Shift */ if (same({ ...k, ...(one && { slow: one.slice(1) }) }, OLD.kb)) o.kb = one ? { slow: one } : undefined; }
   if (isObj(o.gp) && same(pads(o.gp, OLD.gp), OLD.gp)) o.gp = undefined;
@@ -57,7 +58,7 @@ const RULES = shape({
   view: shape({ camera: one('driver', 'chase', 'robot', 'top', 'broadcast'), centric: one('field', 'robot'), seat: one('auto', 'audience', 'middle', 'far'), fov: num(30, 100) }),
   replay: shape({ camera: one('driver', 'chase', 'robot', 'top', 'broadcast', 'free'), jump: one('main', 'shots', 'tips') }),
   audio: shape({ volume: num(0, 1), musicVolume: num(0, 1) }),
-  aside: one('auto', 'on', 'off'), stepMs: num(0, 1000), quality: one('auto', 'low', 'mid', 'high'), fpsCap: one(0, 30, 60, 120), number: str(/^[^<>\u0000-\u001f]{0,8}$/), expo: num(0, 1), deadzone: num(0, .6), turnRate: num(.1, 1), stickSize: num(.5, 2), screen: one('landscape', 'auto'), layout: dict(k => /^\w{1,12}$/.test(k), v => pair(v, 2) ? v : undefined),
+  aside: one('auto', 'on', 'off'), stepMs: num(0, 1000), quality: one('auto', 'low', 'mid', 'high'), fpsCap: one(0, 30, 60, 120), number: str(/^[^<>\u0000-\u001f]{0,8}$/), expo: num(0, 1), deadzone: num(0, .6), turnRate: num(.1, 1), stickSize: num(.5, 2), screen: one('landscape', 'auto'), oldTop: ok(v => Array.isArray(v) && v.length < 3 && v.every(k => k === 'e1' || k === 'e3')), layout: dict(k => /^\w{1,12}$/.test(k), v => pair(v, 2) ? v : undefined),
   kb: keys, gp: pads, pad: shape({ dzL: maybe(0, .6), dzR: maybe(0, .6), curveD: maybe(0, 1), curveT: maybe(0, 1), speed: num(.1, 1), turn: num(.1, 1), slow: num(.05, 1), trig: num(.05, .95), rumble: num(0, 1), names: one('auto', 'xbox', 'ps', 'nin'), maps: dict(who, map), zero: dict(who, v => list(v, 4, x => typeof x === 'number' && Math.abs(x) <= .5) ? v : undefined) }),
 });
 /** Settings that are safe to use, from whatever was saved. The defaults are not touched. */

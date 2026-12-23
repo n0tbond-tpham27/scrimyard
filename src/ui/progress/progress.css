@@ -35,7 +35,7 @@
 .pgtools{position:absolute;left:calc(10px + var(--sal));top:calc(64px + var(--sat));display:grid;gap:6px;justify-items:start}
 .pgchip{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 13px;background:rgba(27,16,7,.82);color:var(--wax);font-weight:700;font-size:15px}.pgchip.hot{background:var(--honey);color:var(--ink)}
 .pgrec{flex:none;width:13px;height:13px;border-radius:50%;background:#ff6a70}.pgrec.on{border-radius:2px;background:#fff}
-.hud:has(.tele:not([hidden])) .pgtools{left:calc(276px + var(--sal))}@media (min-width:721px) and (min-height:521px){.hud:has(.tele:not([hidden])) .pgtools{top:calc(142px + var(--sat))}}/* beside the telemetry, under the HIVE gauges */
+.hud:not(.touchui):has(.tele:not([hidden])) .pgtools{left:calc(276px + var(--sal))}@media (min-width:721px) and (min-height:521px){.hud:not(.touchui):has(.tele:not([hidden])) .pgtools{top:calc(142px + var(--sat))}}/* beside the telemetry, under the HIVE gauges */
 .hud:has(.coach) .pgtools{visibility:hidden}/* the lesson says one thing at a time */
 
 /* ---- today, cup, ghosts ---- */
@@ -76,7 +76,7 @@
   .pgstrip{margin:0 -12px;padding:2px 12px 4px}.pglic .pgstrip{margin:0}.pgadd{padding:12px 16px 0}
   .pgrow{gap:11px;padding:8px 9px 8px 8px}.pgpic .pic{width:62px}.pgrow b{font-size:18px}.pgshare{grid-template-columns:minmax(0,1fr)}.pgshare .btn{justify-self:start}
   .pgtabs .seg button{padding:2px 4px;font-size:15px}.pgcard{padding:13px 14px;gap:13px}.pgcard .pgbadge svg{width:78px;height:72px}.mode .pgcard h3{font-size:22px}.pgskill .in{padding-left:4px}.pgskill .acts .btn{flex:1;padding:0 12px}
-  .pglooks{grid-template-columns:1fr 1fr}.pgtools{top:calc(186px + var(--sat));left:8px}.hud:has(.minimap:not([hidden])) .pgtools{top:calc(284px + var(--sat))}.hud:has(.tele:not([hidden])) .pgtools{left:8px}
+  .pglooks{grid-template-columns:1fr 1fr}.hud:not(.touchui) .pgtools{top:calc(186px + var(--sat));left:8px}.hud:not(.touchui):has(.minimap:not([hidden])) .pgtools{top:calc(284px + var(--sat))}
 }
 @media (max-height:520px) and (orientation:landscape){
   .pgwrap{padding:0}.pgres{width:100%;height:100%;max-height:none;grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(330px,.95fr);padding:var(--sat) var(--sar) var(--sab) var(--sal)}.pgscore,.pgtop{grid-column:1/-1}.pgwho{white-space:normal;text-wrap:balance}.pgnext{grid-column:2;grid-row:2;align-content:end;padding:12px}.pgmid{padding:12px 16px;gap:10px}.pgscore>div{padding:6px 12px}.pgscore b{font-size:34px}.pgnudge{font-size:24px}.pgtop{padding:8px 16px}.pgtop h2{font-size:32px}.pgtop .pgbadge svg{width:58px;height:54px}
@@ -85,11 +85,9 @@
   .pgp .pgtoday{width:100%;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px 12px}.pgtoday>:not(.pgrow){grid-column:1/-1}.pgday{gap:8px}.pgday h3{font-size:22px}.pgrow b{font-size:18px}.pgrow small,.pgrow em{font-size:15px}.pgrow{gap:10px}
   .pgp .topbar{min-height:44px}.pgcol{gap:8px}.pgrow{min-height:66px}.pgpic .pic{width:54px}.pgtools{display:flex;top:calc(62px + var(--sat))}.pgcard{padding:10px 16px}.pgcard .pgbadge svg{width:70px;height:64px}
 }
-@media (max-height:520px) and (max-width:760px) and (orientation:landscape){.pgp .pgtoday{grid-template-columns:minmax(0,1fr)}}
+@media (max-height:520px) and (max-width:760px) and (orientation:landscape){.pgp .pgtoday{grid-template-columns:minmax(0,1fr)}.pgres .pgnudge{font-size:21px}}
 /* a strip of news on top of a mode's own result: one line, so that the score below keeps its room */
 @media (max-height:520px) and (orientation:landscape){.pgadd{padding:7px 18px 0;gap:6px;grid-template-columns:minmax(0,1fr) auto;align-items:center}.pgadd .pgnudge{font-size:18px}.pgadd>*{grid-column:1/-1}.pgadd .pgnudge,.pgadd .pgnews{grid-column:1}.pgadd .pgwatch{grid-column:2;grid-row:1/3}.pgadd .pgnews{gap:2px 22px}.pgadd .pgnews .more{padding:0}.pgadd .pgnews svg{width:28px;height:26px}.pgadd .pgnews b{font-size:16px}.pgadd .btn{min-height:44px;font-size:16px;padding:0 16px}}
-/* touch, sideways: the left edge belongs to the driving buttons, so the recorder sits beside pause and reset and the replay offer under the gauges */
-@media (orientation:landscape){
-  .touchui .pgtools{display:block;left:calc(114px + var(--sal));top:calc(10px + var(--sat))}@media (max-width:760px){.touchui .pgtools{left:auto;right:calc(60px + var(--sar))}}.touchui .pgchip:not(.hot){width:46px;height:46px;padding:0;justify-content:center}.touchui .pgchip:not(.hot) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .touchui .pgchip.hot{position:fixed;left:50%;transform:translateX(-50%);top:calc(130px + var(--sat));white-space:nowrap}
-}
+/* touch: the recorder sits beside pause and reset, or beside the camera where the score is too close; the replay offer goes into the column under the score */
+.hud.touchui .pgtools{display:block;left:calc(114px + var(--sal));right:auto;top:calc(10px + var(--sat))}.touchui .pgtools .pgchip{width:46px;height:46px;padding:0;justify-content:center}.touchui .pgtools .pgchip span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (orientation:portrait) and (max-width:540px){.hud.touchui .pgtools{top:calc(4px + var(--sat));left:calc(114px + var(--sal))}}@media (orientation:landscape) and (max-height:520px){.hud.touchui .pgtools{left:calc(104px + var(--sal));top:calc(8px + var(--sat))}}@media (orientation:landscape) and (max-height:520px) and (max-width:760px){.hud.touchui .pgtools{left:auto;right:calc(57px + var(--sar))}}

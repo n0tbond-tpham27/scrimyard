@@ -21,7 +21,7 @@ export class Coach {
     this.play = play; this.i = 0; const s = play.stats.r[play.me.index], x = play.me.pos.x, z = play.me.pos.z;
     this.steps = [['move', () => Math.hypot(play.me.pos.x - x, play.me.pos.z - z) > .45], ['shoot', () => s.shots >= 2], ['collect', () => s.got >= 2], ...(hasWheel(play.me.spec) ? [['spin', () => play.spinUp.mine || s.shots > this.shots || play.sim.match.score[play.me.alliance].tips >= 1]] : []), ['tip', () => play.sim.match.score[play.me.alliance].tips >= 1]];
     this.text = h('p', {}); this.dots = this.steps.map(() => h('i')); this.root = h('div', { class: 'coach', role: 'status' }, h('div', { class: 'dots', 'aria-hidden': 'true' }, this.dots), this.text, this.skip = h('button', { type: 'button', onclick: () => this.end(true) }, 'Skip')); this.ring = h('div', { class: 'pulse', 'aria-hidden': 'true' });
-    play.hud.root.append(this.root); if (play.touch) play.hud.root.append(this.ring); this.show();
+    play.hud.mid.append(this.root); if (play.touch) play.hud.root.append(this.ring); this.show();
   }
   get dev() { return this.play.app.input.device === 'gamepad' ? 'gamepad' : this.play.touch ? 'touch' : 'keyboard'; }
   show() {

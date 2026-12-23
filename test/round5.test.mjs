@@ -32,3 +32,8 @@ test('leaderboard: more than 100 entries are counted, a date is that day everywh
   const N = await import('../src/board/net.js'), B = await import('../src/board/book.js'), l = await N.list('vespa'); assert.equal(l.state, 'new'); const L = B.listOf(l.d, 1001, 'full'); assert.equal(L.length, 150); assert.equal(B.placeOf(L, 'full', 123), 140); const kept = JSON.parse(JSON.parse(mem['biobuzz-drive.board.lists.v1']).vespa.text); assert.deepEqual([kept.rounds[1000].full.length, kept.rounds[1001].full.length], [100, 150]);
   assert.match(src('ui/board/kit.js'), /timeZone: 'UTC'/);
 });
+test('Intake and Aim that a player had moved are measured from their old places, all others from the new ones', async () => {
+  const { mend } = await import('../src/ui/saved.js'), D = { keys: 2, oldPlaces: false, oldTop: [], layout: {} }, m = v => mend(v, D);
+  assert.deepEqual(m({ keys: 2, layout: { e1: [.1, .2], shoot: [0, .1] } }).oldTop, ['e1']); assert.deepEqual(m({ keys: 2, layout: { e1: [.1, .2], e3: [0, .1] } }).oldTop, ['e1', 'e3']); assert.deepEqual(m({ keys: 2, layout: {} }).oldTop, []); assert.deepEqual(m({}).oldTop, []); assert.deepEqual(m(null).oldTop, []);
+  assert.deepEqual(m({ keys: 2, oldTop: [], layout: { e1: [.1, .2] } }).oldTop, [], 'moved from the new place'); assert.deepEqual(m({ keys: 2, oldTop: ['x'], layout: {} }).oldTop, []); assert.deepEqual(m({ layout: { e3: [.1, .2] } }).oldTop, ['e3'], 'an even older save');
+});

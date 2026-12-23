@@ -37,7 +37,7 @@ export class Run {
   // ---- practice: record a run and race it, watch the last TIP ---------------------------------------------------------
   practiceTools() {
     const { play } = this, tools = h('div', { class: 'pgtools' }), b = h('button', { type: 'button', class: 'pgchip', onclick: () => this.rec ? this.stopGhost() : this.startGhost() }), again = h('button', { type: 'button', class: 'pgchip hot', hidden: true, onclick: () => this.watch(this.fresh) }, icon('camera', 20), h('span', {}, 'Watch that TIP'));
-    this.recBtn = b; this.recLabel(); tools.append(b, again); play.hud.root.append(tools); let timer; this.buffer.onClip = c => { this.fresh = c; if (!c) return; again.hidden = false; clearTimeout(timer); timer = setTimeout(() => { again.hidden = true; }, 7000); };
+    this.recBtn = b; this.recLabel(); tools.append(b); (play.touch ? play.hud.mid : tools).append(again); play.hud.root.append(tools); let timer; this.buffer.onClip = c => { this.fresh = c; if (!c) return; again.hidden = false; clearTimeout(timer); timer = setTimeout(() => { again.hidden = true; }, 7000); };
     const reset = play.resetField.bind(play); play.resetField = () => { reset(); if (this.rec) { this.rec = null; this.recLabel(); } this.ghostT = 0; }; const mine = Store.get().ghosts.find(g => g.key === 'practice'); if (mine) try { this.race(Ghost.decode(mine.code)); } catch {}
   }
   recLabel() { this.recBtn.setAttribute('aria-label', this.rec ? 'Save this run as a ghost' : 'Record a run as a ghost'); this.recBtn.replaceChildren(h('i', { class: this.rec ? 'pgrec on' : 'pgrec' }), h('span', {}, this.rec ? 'Save run' : 'Record run')); }

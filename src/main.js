@@ -82,7 +82,7 @@ const app = {
   notice(t) { const e = h('p', { class: 'notice', role: 'status' }, t); ui.append(e); setTimeout(() => e.remove(), Math.max(4000, 55 * t.length)); },
   mute() { prefs.audio.mute = !prefs.audio.mute; save(); this.audio.applyVolume(); this.session?.hud.syncButtons(); },
   fullscreen() { toggleFull(); },
-  applyPrefs() { this.audio.applyVolume(); if (this.qKey === prefs.quality + prefs.fpsCap) this.resize(); else this.setQuality(); const s = this.session; if (s) { s.hud.syncButtons(); s.touch?.root.style.setProperty('--k', prefs.stickSize); } this.el?.refresh?.(); },
+  applyPrefs() { this.audio.applyVolume(); if (this.qKey === prefs.quality + prefs.fpsCap) this.resize(); else this.setQuality(); const s = this.session; if (s) { s.hud.syncButtons(); s.touch?.place(); } this.el?.refresh?.(); },
   // ---- rendering
   /** level: set by adapt(). Without it the choice in the settings counts, and what adapt() has learned is forgotten. */
   setQuality(level) {

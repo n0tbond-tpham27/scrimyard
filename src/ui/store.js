@@ -24,7 +24,7 @@ export const ACTIONS = {
   axX: 'Strafe axis', axY: 'Drive axis', axTurn: 'Turn axis',
 };
 const DEF = {
-  keys: 2, /* which set of default keys and buttons these settings were made with (saved.js, renew) */ oldPlaces: false, /* touch buttons were moved while there were three beside Shoot: those stay where they are */
+  keys: 2, /* which set of default keys and buttons these settings were made with (saved.js, renew) */ oldPlaces: false, oldTop: [], /* which of e1 and e3 (Intake, Aim) had been moved while they stood at the top left: those are measured from there */ /* touch buttons were moved while there were three beside Shoot: those stay where they are */
   robot: 'lambdabot', variant: {}, garageFilter: 'all',
   setup: { mode: 'match', practiceBots: false, alliance: 'red', slot: 1, start: null, turn: 0, auto: '', driveAuto: false, partner: 'auto', partnerLevel: 'regional', opp1: 'auto', opp2: 'auto', oppLevel: 'regional', defence: 'none', calibration: 'official' },
   view: { camera: 'driver', centric: 'field', map: !(matchMedia('(pointer: coarse)').matches || innerWidth < 760), telemetry: false, path: true, fov: 66, seat: 'auto', fps: false, odds: false },

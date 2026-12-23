@@ -81,7 +81,7 @@ export class CouchPlay extends Play {
   setSplit(on) { this.split = this.cfg.couch.split = on; this.place(); this.cfg.couch.onSplit?.(on); }
   place(W = view.W, H = view.H) {
     const one = this.single, n = this.seats.length, R = this.rects = cut(one ? 1 : n, W, H), k = [one, n, W, H].join(); if (k === this.placeK) return; this.placeK = k; this.box.dataset.view = one ? 'one' : n === 2 ? R[0][2] < W ? 'side' : 'stack' : 'four'; this.hud.root.classList.toggle('split', !one);
-    this.seats.forEach((s, i) => { const e = s.hud.root.style, r = one ? [Math.round(W * i / n), 0, Math.round(W / n), H] : R[i]; s.rig = one ? s.shared : s.ownRig; ['left', 'top', 'width', 'height'].forEach((k, j) => { e.setProperty(k, r[j] + 'px'); }); s.hud.root.classList.toggle('slim', r[2] < 520 || r[3] < 420); });
+    this.seats.forEach((s, i) => { const e = s.hud.root.style, r = one ? [Math.round(W * i / n), 0, Math.round(W / n), H] : R[i]; s.rig = one ? s.shared : s.ownRig; ['left', 'top', 'width', 'height'].forEach((k, j) => { e.setProperty(k, r[j] + 'px'); }); s.hud.root.classList.toggle('slim', r[2] < 520 || r[3] < 420); s.hud.root.classList.toggle('tight', r[2] < 350); });
   }
   draw(dt, W, H) {
     this.place(W, H); this.move(dt); const one = this.single;

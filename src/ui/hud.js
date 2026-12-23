@@ -33,7 +33,7 @@ export class Hud {
       h('div', { class: 'board' }, this.red.root, this.clockBox, this.blue.root, h('div', { class: 'hives' }, this.g.red.root, this.g.blue.root)),
       h('div', { class: 'corner l' }, ib('pause', 'Pause', actions.pause), practice && ib('reset', 'Reset the field', actions.reset)),
       h('div', { class: 'corner' }, ib('camera', 'Next camera', actions.camera), !touch && [this.bMap, this.bTele, this.bSound]),
-      this.toastBox, this.own, this.chips, this.banner, this.perf = h('div', { class: 'perf', hidden: true }));
+      this.mid = h('div', { class: 'mid' }, this.toastBox), this.own, this.chips, this.banner, this.perf = h('div', { class: 'perf', hidden: true }));
     if (touch) { this.pips = [0, 1, 2, 3].map(() => h('i')); this.tag = h('div', { class: 'tag', 'aria-hidden': 'true' }, this.pips, h('b', null, '+1')); this.root.prepend(this.tag); }
     this.syncButtons();
   }
@@ -43,14 +43,16 @@ export class Hud {
     this.map.hidden = !prefs.view.map; this.tele.hidden = !prefs.view.telemetry; this.bMap.setAttribute('aria-pressed', prefs.view.map); this.bTele.setAttribute('aria-pressed', prefs.view.telemetry);
     this.bSound.replaceChildren(icon(prefs.audio.mute ? 'mute' : 'sound', 22)); this.bSound.setAttribute('aria-label', prefs.audio.mute ? 'Turn sound on' : 'Mute');
   }
+  /** Touch: older messages go when there is no room for them above the stick (.mid in style.css). */
+  fit() { const b = this.toastBox; if (this.touch) while (b.children.length > 1 && b.scrollHeight > b.clientHeight + 1) b.lastChild.remove(); }
   toast(text, cls = '', ms = 3200) {
     if (this.root.classList.contains('busy')) { (this.late ||= []).push([text, cls, ms]); if (this.late.length > 3) this.late.shift(); return; } // a foul card is up: say it afterwards
-    const e = h('div', { class: 'toast ' + cls }, text); this.toastBox.prepend(e); while (this.toastBox.children.length > (view.H < 520 ? 2 : view.W < 720 ? 3 : 6)) this.toastBox.lastChild.remove();
+    const e = h('div', { class: 'toast ' + cls }, text); this.toastBox.prepend(e); while (this.toastBox.children.length > (view.H < 520 ? 2 : view.W < 720 ? 3 : 6)) this.toastBox.lastChild.remove(); this.fit();
     setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 320); }, ms);
   }
   /** Who fouled whom, large enough to read at a glance. */
   foul(who, whom, alliance, rule, text, points) {
-    this.foulCard?.remove(); this.root.classList.add('busy'); clearTimeout(this.ft); this.ft = setTimeout(() => { this.root.classList.remove('busy'); const l = this.late || []; this.late = null; for (const t of l) this.toast(...t); }, 4200); const e = this.foulCard = h('div', { class: 'foulcard ' + alliance, role: 'alert' }, h('b', {}, whom ? `${who} fouled ${whom}` : `Foul on ${who}`), h('span', {}, `${text.charAt(0).toUpperCase()}${text.slice(1)} (${rule})`), points ? h('strong', {}, `+${points} ${alliance === 'red' ? 'Blue' : 'Red'}`) : ''); this.root.append(e); setTimeout(() => e.remove(), 4200);
+    this.foulCard?.remove(); this.root.classList.add('busy'); clearTimeout(this.ft); this.ft = setTimeout(() => { this.root.classList.remove('busy'); const l = this.late || []; this.late = null; for (const t of l) this.toast(...t); }, 4200); const e = this.foulCard = h('div', { class: 'foulcard ' + alliance, role: 'alert' }, h('b', {}, whom ? `${who} fouled ${whom}` : `Foul on ${who}`), h('span', {}, `${text.charAt(0).toUpperCase()}${text.slice(1)} (${rule})`), points ? h('strong', {}, `+${points} ${alliance === 'red' ? 'Blue' : 'Red'}`) : ''); this.mid.append(e); setTimeout(() => e.remove(), 4200);
   }
   /** Touch: the strip under the HIVE counters says what to do next. */
   state(why) { if (!this.touch || why === this.why) return; this.why = why; this.own.classList.toggle('quiet', ['ready', 'wait', 'auto', 'fires', 'next'].includes(why)); const a = this.alliance; this.lamp.textContent = { ready: 'Hold Shoot', wait: 'Aiming', empty: 'Collect POLLEN', nectar: 'NECTAR only: drop it', close: 'Too close, back up', blocked: 'Other HIVE in the way, move', moving: 'Drive slower', turning: 'Turn slower', wrong: `Go to the open side of the ${a} HIVE`, far: 'Too far, move closer', angle: 'No clear shot, move a little', tipping: 'HIVE tipping, wait', auto: 'AUTO', fires: 'Shooting', next: 'Get ready', jam: 'Jammed, hold Reverse', over: this.drop ? 'Over 4 balls, drop NECTAR' : 'Over 4 balls, hold Reverse' }[why]; }
@@ -77,7 +79,7 @@ export class Hud {
       const chips = [...(extra.intake ? [{ on: ['Intake ON', 'on'], off: ['Intake OFF', 'off'], full: ['FULL: shoot first', 'full'], rev: ['Reversing', 'on'] }[extra.intake]] : []), [extra.camera, 0], [extra.centric, 0], [extra.autoAim ? 'Auto-aim' : 'Manual aim', extra.autoAim], ...(extra.trim ? [[extra.trim, 'full']] : []), ...(extra.slow ? [['Slow', 1]] : [])], key = JSON.stringify(chips);
       if (key !== this.ck) { this.ck = key; this.chips.replaceChildren(...chips.map(([x, on]) => h('span', { class: 'chip ' + (on ? on.length ? on : 'on' : '') }, x))); }
     }
-    if (n % 20 === 3) { this.perf.hidden = !prefs.view.fps; if (prefs.view.fps) this.perf.textContent = `${extra.fps} fps, sim ${(extra.simMs || 0).toFixed(1)} ms`; }
+    if (n % 20 === 7) this.fit(); if (n % 20 === 3) { this.perf.hidden = !prefs.view.fps; if (prefs.view.fps) this.perf.textContent = `${extra.fps} fps, sim ${(extra.simMs || 0).toFixed(1)} ms`; }
     if (prefs.view.map && n % 3 === 1) this.drawMap(sim, me);
     if (prefs.view.telemetry && n % 6 === 2) this.drawTele(me, extra);
   }

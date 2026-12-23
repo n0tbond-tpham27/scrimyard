@@ -37,16 +37,21 @@ export function buildTouch(input, me = null) {
 
   const spec = me?.spec, spin = !me || hasWheel(spec) ? hold('e6', 'spin', 'Spin up', 'spin') : null, all = prefs.allButtons, does = !me ? 'FLOWER' : buttonName(spec), flower = does ? hold('e4', 'flower', 'Flower', 'flower') : null, nectar = tap('e5', 'nectar', 'Nectar', 'nectar'), badge = h('em', { 'aria-hidden': 'true' }); nectar.append(badge);
   const drive = (x, y) => { T.lx = x; T.ly = y; }, turn = (x, y) => { T.fx = x; T.fy = y; };
-  const root = h('div', { class: 'touch' + (prefs.swapSticks ? ' swap' : '') + (prefs.oldPlaces ? ' old' : '') + (spin ? '' : ' nospin'), style: { '--k': prefs.stickSize } }, zone('L', 'Move: drag here', drive), zone('R', 'Turn: drag here', turn),
+  const root = h('div', { class: 'touch' + (prefs.swapSticks ? ' swap' : '') + (prefs.oldPlaces ? ' old' : '') + (spin ? '' : ' nospin') }, zone('L', 'Move: drag here', drive), zone('R', 'Turn: drag here', turn),
     all && tap('e1', 'intake', 'Intake', 'intake'), all && tap('e3', 'aim', 'Aim', 'aim'), hold('e2', 'reverse', 'Reverse', 'reverse'), flower, nectar, spin, shoot); spin?.prepend(h('div', { class: 'ring', 'aria-hidden': 'true' }));
   flower?.setAttribute('aria-label', does); root.addEventListener('contextmenu', e => e.preventDefault()); for (const t of ['touchstart', 'touchmove']) root.addEventListener(t, e => { if (e.cancelable && !e.target.closest('.padbar')) e.preventDefault(); }, { passive: false });
   const q = a => root.querySelector(`[data-act=${a}]`), I = q('intake'), A = q('aim'), flag = (b, c, v) => { if (b && b.classList.contains(c) !== !!v) b.classList.toggle(c, !!v); };
 
   // ---- your own layout: every control can be dragged where your thumbs are
-  const items = [...root.querySelectorAll('[data-key]')], where = k => prefs.layout[k] || k === 'e6' && aside || null, put = b => { const p = where(b.dataset.key); b.style.translate = p ? `${p[0] * view.W}px ${p[1] * view.H}px` : ''; };
-  const place = () => { if (!root.classList.contains('editing')) aside = null; items.forEach(put); if (spin && !aside && !prefs.layout.e6 && root.classList.contains('old') && root.isConnected && (aside = room())) put(spin); };
-  /** Whoever moved buttons before there was a Spin up button may have put one where it stands now. Then it goes to the nearest place that is free, on its own half and not up at the scoreboard. null: it can stay. */
-  let aside = null, seen = false; function room() {
+  const items = [...root.querySelectorAll('[data-key]')], where = k => prefs.layout[k] || aside[k] || null, put = b => { const p = where(b.dataset.key); b.style.translate = p ? `${p[0] * view.W}px ${p[1] * view.H}px` : ''; };
+  const top = root.querySelectorAll('.e1,.e3'), old = root.classList.contains('old') && spin, news = [old, ...top].filter(Boolean);
+  const place = () => {
+    root.style.setProperty('--k', prefs.stickSize); root.parentNode?.style.setProperty('--k', prefs.stickSize); // the display around it reckons with the stick too
+    for (const b of top) b.classList.toggle('was', prefs.oldTop.includes(b.dataset.key) && !!prefs.layout[b.dataset.key]); root.classList.toggle('moved', top.length > 0 && [...top].every(b => prefs.layout[b.dataset.key]));
+    if (!root.classList.contains('editing')) aside = {}; items.forEach(put); if (root.isConnected && Object.keys(prefs.layout).length) for (const b of news) { const k = b.dataset.key; if (!aside[k] && !prefs.layout[k] && (k !== 'e6' || root.classList.contains('old')) && (aside[k] = room(b))) put(b); }
+  };
+  /** Whoever moved buttons may have put one where a newer one stands now (Spin up; Intake and Aim, which stood at the top left before). Then the newer one goes to the nearest place that is free, on its own half and not up at the scoreboard. null: it can stay. */
+  let aside = {}, seen = false; function room(spin) {
     const s = rect(spin), r = s.width / 2, x0 = s.x + r, y0 = s.y + r, strip = root.parentNode?.querySelector('.own'), o = strip && rect(strip), L = items.filter(b => b !== spin && b.classList.contains('tb')).map(b => rect(b)).filter(q => q.width).map(q => [q.x + q.width / 2, q.y + q.height / 2, q.width / 2]); if (!r) return null;
     const ok = (x, y) => L.every(q => Math.hypot(q[0] - x, q[1] - y) > q[2] + r) && !(o?.width && x + r > o.x && x - r < o.x + o.width && y + r > o.y && y - r < o.y + o.height); if (ok(x0, y0)) return null; const top = Math.min(y0 - r, view.H * .3);
     for (let d = 6; d < 320; d += 6) for (let k = 0; k < 24; k++) { const a = (k % 2 ? -1 : 1) * Math.ceil(k / 2) * Math.PI / 12, x = x0 - Math.cos(a) * d * (prefs.swapSticks ? -1 : 1), y = y0 - Math.sin(a) * d; if (x - r < 6 || x + r > view.W - 6 || y - r < top || y + r > view.H - 6 || (x > view.W / 2) === !!prefs.swapSticks) continue; if (ok(x, y)) return [(x - x0) / view.W, (y - y0) / view.H]; }
@@ -57,7 +62,7 @@ export function buildTouch(input, me = null) {
     const old = where(b.dataset.key) || [0, 0], r = rect(b); b._r = { ...r, x: r.x - old[0] * view.W, y: r.y - old[1] * view.H }; grab = { b, id: e.pointerId, p, old }; b.classList.add('grab'); }, true);
   root.addEventListener('pointermove', e => { if (!grab || e.pointerId !== grab.id) return; e.stopPropagation(); const p = pt(e), { b, old } = grab, [x, y] = inside(b, old[0] * view.W + p.x - grab.p.x, old[1] * view.H + p.y - grab.p.y); prefs.layout[b.dataset.key] = [x / view.W, y / view.H]; place(); }, true);
   for (const t of ['pointerup', 'pointercancel']) root.addEventListener(t, e => { if (!grab || e.pointerId !== grab.id) return; e.stopPropagation(); grab.b.classList.remove('grab'); grab = null; save(); }, true);
-  const edit = done => { if (root.classList.contains('editing')) return; root.classList.add('editing'); const close = () => { grab?.b.classList.remove('grab'); grab = null; root.classList.remove('editing'); bar.remove(); save(); done?.(); }, bar = h('div', { class: 'padbar' }, h('p', {}, 'Drag each control where your thumb wants it.'), h('button', { type: 'button', onclick: () => { prefs.layout = {}; prefs.oldPlaces = false; aside = null; root.classList.remove('old'); place(); save(); } }, 'Reset'), h('button', { type: 'button', class: 'yes', onclick: close }, 'Done')); root.append(bar); return close; };
+  const edit = done => { if (root.classList.contains('editing')) return; root.classList.add('editing'); const close = () => { grab?.b.classList.remove('grab'); grab = null; root.classList.remove('editing'); bar.remove(); save(); done?.(); }, bar = h('div', { class: 'padbar' }, h('p', {}, 'Drag each control where your thumb wants it.'), h('button', { type: 'button', onclick: () => { prefs.layout = {}; prefs.oldPlaces = false; prefs.oldTop = []; aside = {}; root.classList.remove('old'); place(); save(); } }, 'Reset'), h('button', { type: 'button', class: 'yes', onclick: close }, 'Done')); root.append(bar); return close; };
   place();
 
   return { root, edit, place, update(why, ctx = {}) {
