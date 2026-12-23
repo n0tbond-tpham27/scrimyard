@@ -2,6 +2,7 @@
 // So two tabs (or two devices) can be put together by putting their matches together, and a damaged entry costs one match, not the rating. No DOM, no storage: see store.js.
 import { START, PLACEMENT, SEASON_WEEKS, softReset, idle, tier } from './rating.js';
 import { chance, rate } from './match.js';
+import { verdict } from '../shared/verdict.js';
 const WEEK = 7 * 864e5, EPOCH = Date.UTC(2026, 11, 21);      // Monday, first day of season 1
 export const VERSION = 1, KEEP = 300, FOLD = 100, FREE = 1, OF = 10; // KEEP..KEEP+FOLD matches in detail, older ones only in the totals; FREE closed pages in OF matches do not count
 export const seasonAt = t => Math.max(1, 1 + Math.floor((t - EPOCH) / (SEASON_WEEKS * WEEK))), seasonEnd = n => EPOCH + n * SEASON_WEEKS * WEEK;
@@ -41,10 +42,12 @@ export function trim(doc) {
 // ---- a match from start to end -----------------------------------------------------------------------------------------
 /** The match has begun: from now on it counts, however it ends. */
 export const begin = (doc, m, now) => { doc.open[m.id] = { ...m, at: now, beat: now }; doc.next = null; return doc; };
-/** r = {score, how: 'played' | 'left' | 'closed', you, opp, pace?} */
+/** r = {score, how: 'played' | 'left' | 'closed', you, opp, card?, pace?}. Null when the match is not open any more: the logbook was deleted, or another tab has finished the same match. */
 export function finish(doc, id, r, now) {
-  const o = doc.open[id]; if (!o || doc.matches.some(m => m.id === id)) return null; delete doc.open[id]; const { beat, sec, ...m } = o; const e = { ...m, at: now, score: r.score, how: r.how, you: r.you ?? 0, opp: r.opp ?? 0, ...(r.pace ? { pace: r.pace } : null) }; doc.matches.push(e); return e;
+  const o = doc.open[id]; if (!o || doc.matches.some(m => m.id === id)) return null; delete doc.open[id]; const { beat, sec, ...m } = o; const e = { ...m, at: now, score: r.score, how: r.how, you: r.you ?? 0, opp: r.opp ?? 0, ...(r.card ? { card: 1 } : null), ...(r.pace ? { pace: r.pace } : null) }; doc.matches.push(e); return e;
 }
+/** Won, lost, tied or RED CARD, for every list and picture. Older entries did not say that there was a card, but a match that was played and lost with more points can only be that. */
+export const told = m => verdict({ you: m.you, opp: m.opp, how: m.how, card: m.card || m.how === 'played' && m.score === 0 && m.you >= m.opp });
 export const drop = (doc, id, why, now) => { if (!doc.open[id]) return; delete doc.open[id]; doc.voids.push({ id, at: now, why }); doc.voids = doc.voids.slice(-20); };
 /** A page that closed during a match: battery, crash, a parent, or a way out of a loss. Nobody can tell from here, so: once in ten matches it does not count, after that it is a loss. */
 export function orphan(doc, id, now, why = 'closed') { // why = 'differs' (server): the replay does not give the same match, as after a change to the game or to the file. Same rule, or it would be a way out too.
@@ -57,7 +60,7 @@ const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v), num = (v, 
 const bot = b => isObj(b) && id(b.robot) && num(b.rating, 0, 4000) && num(b.strength, 0, 4) && ['offense', 'defense'].includes(b.style) && SIDE.test(b.side) ? { robot: b.robot, rating: b.rating, strength: b.strength, style: b.style, side: b.side } : null;
 const plan = m => { if (!isObj(m) || !id(m.id) || !Number.isInteger(m.seed) || !SIDE.test(m.side) || !Array.isArray(m.opps) || m.opps.length !== 2) return null; const partner = bot(m.partner), opps = m.opps.map(bot); return partner && opps.every(Boolean) ? { id: m.id, seed: m.seed, side: m.side, partner, opps } : null; };
 const started = m => { const p = plan(m); return p && num(m.at, ...T) && id(m.robot) ? { ...p, at: m.at, robot: m.robot, ...(id(m.variant) ? { variant: m.variant } : null), ...(id(m.auto) ? { auto: m.auto } : null) } : null; };
-const match = m => { const p = started(m); return p && [0, .5, 1].includes(m.score) && ['played', 'left', 'closed'].includes(m.how) ? { ...p, score: m.score, how: m.how, you: num(m.you, 0, 5000) ? m.you : 0, opp: num(m.opp, 0, 5000) ? m.opp : 0, ...(num(m.pace, 0, 1) ? { pace: m.pace } : null) } : null; };
+const match = m => { const p = started(m); return p && [0, .5, 1].includes(m.score) && ['played', 'left', 'closed'].includes(m.how) ? { ...p, score: m.score, how: m.how, you: num(m.you, 0, 5000) ? m.you : 0, opp: num(m.opp, 0, 5000) ? m.opp : 0, ...(m.card ? { card: 1 } : null), ...(num(m.pace, 0, 1) ? { pace: m.pace } : null) } : null; };
 const dict = (o, f) => { const r = {}; if (isObj(o)) for (const k of Object.keys(o).slice(0, 200)) if (!BAD.has(k) && ID.test(k)) { const v = f(o[k]); if (v) r[k] = v; } return r; }, rec = o => isObj(o) && ['n', 'w', 'l', 't'].every(k => Number.isInteger(o[k]) && o[k] >= 0) ? { n: o.n, w: o.w, l: o.l, t: o.t } : null, rating = o => isObj(o) && num(o.r, -2000, 6000) && num(o.rd, 1, 400) && num(o.vol, 0, 1) ? { r: o.r, rd: o.rd, vol: o.vol } : null, count = v => Number.isInteger(v) && v >= 0;
 function base(b) {
   if (!isObj(b)) return null; const me = rating(b.me), total = rec(b.total), now = rec(b.now); if (!me || !total || !now || ![b.season, b.games, b.streak, b.bestStreak].every(count) || !num(b.at, ...T)) return null; const top = v => num(v, -2000, 6000) ? v : null, w = b.bestWin;

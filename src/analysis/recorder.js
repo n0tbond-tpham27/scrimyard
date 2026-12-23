@@ -19,9 +19,9 @@ const STEP = 0.05, FRAME = 1 / HZ, FLIGHT = 3, R2 = v => Math.round(v * 100) / 1
 export class Recorder {
   /** me: index of the player's robot, or -1 when only bots play. info: anything worth keeping with the log (seed, balance, kind ...). */
   constructor(sim, { me = -1, ...info } = {}) {
-    const n = sim.robots.length; Object.assign(this, { sim, me, info, n, last: -9, lastF: -9, lastS: -9, t0: null, over: false });
+    const n = sim.robots.length; Object.assign(this, { sim, me, info, n, last: -9, nextS: 0, t0: null, over: false });
     this.F = new Int16Array(1000 * (n * COLS)); this.nf = 0; this.S = []; this.shots = []; this.gets = []; this.tips = []; this.calls = []; this.more = []; this.phases = [];
-    this.fly = []; this.inside = []; this.inFlower = new Map(); this.spill = new Map(); this.load = { red: null, blue: null }; this.nearAt = new Float64Array(n).fill(-99);
+    this.fly = []; this.latest = new Map(); this.inside = []; this.inFlower = new Map(); this.spill = new Map(); this.load = { red: null, blue: null }; this.nearAt = new Float64Array(n).fill(-99);
   }
   get t() { return this.t0 === null ? 0 : this.sim.time - this.t0; }
   ball(id) { for (const b of this.sim.balls.list) if (b.id === id) return b; return null; }
@@ -45,7 +45,7 @@ export class Recorder {
     const h = this.sim.field.hives[r.alliance], s = h.upSide, o = h.opening(), dx = r.pos.x - o.center.x, dz = r.pos.z - o.center.z, tel = r.telemetry || {}, sol = tel.aim?.solution, b = this.ball(e.ball), l = b && h.toLocal(b.pos);
     const shot = { t, r: i, k: e.kind === 'pollen' ? 0 : 1, x: R3(r.pos.x), z: R3(r.pos.z), up: s, v: R2(Math.hypot(r.vel.x, r.vel.z)), d: R3(Math.hypot(dx, dz)), ang: Math.round(Math.atan2(dx * s, dz * s) * 573) / 10, // 0 = straight in front of the opening, + = to the right of it seen from the CELL
       load: R3(h.load()), tip: h.state === 'tipping' ? 1 : 0, near: this.sim.time - this.nearAt[i] < 1 ? 1 : 0, w: R2(Math.abs(r.angvel?.y || 0)), ok: sol ? sol.ok ? 1 : 0 : -1, err: Math.round((tel.aim?.yawError || 0) * 573) / 10, auto: r.cmd?.autoAim ? 1 : 0, res: 'open', end: null };
-    this.shots.push(shot);
+    this.shots.push(shot); this.latest.set(e.ball, shot);
     if (b) this.fly.push({ shot, id: e.ball, h, s, C: h.H.cell, d: l.z * s - h.H.cell.zOpen, x: l.x, y: l.y, p: { ...b.pos }, v: null, at: this.sim.time, born: e.t, side: r.pos.z * s < 0.3 /* not in front of the open CELL */, why: shot.tip ? 'tipping' : null });
   }
   got(e, r, i, t) {
@@ -66,8 +66,10 @@ export class Recorder {
       if (h.state !== 'tipping') this.load[a] = null; else if (!this.load[a]) this.load[a] = this.weigh(c);        // what was in the CELL when it began to move
     }
     if (this.fly.length) this.follow(now, inn);
-    if (now - this.lastF >= FRAME - 1e-6) { this.lastF = now; this.frame(now); this.stacks(now); }
-    if (now - this.lastS >= 1 - 1e-6) { this.lastS = now; this.state(ph, m); }
+    for (let k = 0; k < inn.length; k += 2) { const s = this.latest.get(inn[k]); if (s && s.res !== 'in' && inn[k + 1] === (sim.robots[s.r].alliance === 'red' ? 0 : 1) && this.ball(inn[k])?.launchedBy === s.r) { s.res = 'in'; s.end = R2(this.t); } } // in the CELL is in the CELL, also after a long way round: the same count as the statistics
+    // Frame k belongs to second k / HZ, whatever the rhythm of the pictures: at 50 pictures a second "0.2 s after the last one" would be 0.24 s, and half a minute wrong at the end of a match.
+    const t = now - this.t0; if (t >= this.nf * FRAME - 1e-6) { this.stacks(now); do this.frame(now); while (t >= this.nf * FRAME - 1e-6); }
+    if (t >= this.nextS - 1e-6) { this.nextS = Math.floor(t + 1e-6) + 1; this.state(ph, m); }
     if (m.phase === 'post') this.over = true;
   }
   weigh(c) { const L = { by: new Array(this.n).fill(0), other: 0, n: c.length, m: 0, ids: c.map(b => b.id) }; for (const b of c) { L.m += b.m; if (b.launchedBy != null && L.by[b.launchedBy] !== undefined) L.by[b.launchedBy] += b.m; else L.other += b.m; } return L; }

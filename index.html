@@ -23,151 +23,37 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gasoek+One&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="./live/cfae57bc56/src/ui/style.css">
-<style>
-  :root{--vw:1vw;--vh:1vh}html,body{margin:0;background:#F7B718;color:#23160B}
-  #boot{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:22px;padding:24px;background:#F7B718;z-index:50;font:600 17px/1.4 "Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;text-align:center}
-  #boot-bot{display:grid;place-items:center;width:min(calc(52*var(--vw)),calc(34*var(--vh)),220px);aspect-ratio:1}#boot-bot svg{width:100%;height:100%}
-  #boot-word svg{display:block;width:min(calc(66*var(--vw)),300px);height:auto}
-  #boot-bar{width:min(calc(66*var(--vw)),300px);height:12px;background:rgba(26,18,6,.2)}#boot-bar i{display:block;height:100%;background:#1A1206;transform:scaleX(0);transform-origin:0 50%}
-  #boot-msg{min-height:1.4em;margin:0;max-width:34ch}
-</style>
-<script id="heal">
-// The page could not start: most likely old saved files mixed with new ones. Fetch the page itself afresh and load again, once.
-addEventListener('error', e => e.message && __heal(e)); addEventListener('unhandledrejection', e => __heal(e.reason));
-function __heal(e) { if (window.__game?.ready || !/export|import|module|fetch/i.test(e?.message || '')) return false; try { if (sessionStorage.healed) return false; sessionStorage.healed = 1; } catch { return false; } fetch(location.pathname, { cache: 'reload' }).catch(() => {}).then(() => location.reload()); return true; }
-</script>
+<style>:root{--vw:1vw;--vh:1vh}html,body{margin:0;background:#f7b718;color:#23160b}#boot{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:22px;padding:24px;background:#f7b718;z-index:50;font:600 17px/1.4 Barlow Semi Condensed,Arial Narrow,system-ui,sans-serif;text-align:center}#boot-bot{display:grid;place-items:center;width:min(calc(52*var(--vw)),calc(34*var(--vh)),220px);aspect-ratio:1}#boot-bot svg{width:100%;height:100%}#boot-word svg{display:block;width:min(calc(66*var(--vw)),300px);height:auto}#boot-bar{width:min(calc(66*var(--vw)),300px);height:12px;background:#1a120633}#boot-bar i{display:block;height:100%;background:#1a1206;transform:scaleX(0);transform-origin:0 50%}#boot-msg{min-height:1.4em;margin:0;max-width:34ch}</style>
+<script id="heal">for(const t of["error","unhandledrejection"])addEventListener(t,e=>{e=e.reason||e,!window.__game?.ready&&(__lost(e)||e.message&&/\/live\//.test((e.filename||"")+e.stack))&&__heal(e)});function __lost(t){return/export|import|module|fetch|load failed/i.test(t?.message||"")}function __forget(){const t=navigator.serviceWorker;return Promise.race([Promise.all([t&&t.getRegistrations().then(e=>Promise.all(e.filter(r=>new URL("./",location.href).href===r.scope).map(r=>r.unregister()))),window.caches&&caches.keys().then(e=>Promise.all(e.filter(r=>r.startsWith("scrimyard-")).map(r=>caches.delete(r))))]).catch(()=>{}),new Promise(e=>setTimeout(e,2e3))])}function __heal(t,e){if(window.__game?.ready)return navigator.serviceWorker?.controller&&navigator.onLine&&!t?.slow&&!/failed to fetch|networkerror|load failed/i.test(t?.message||"")&&__forget(),!1;if(window.__old||navigator.onLine===!1||!navigator.serviceWorker?.controller&&!__lost(t))return!1;try{if(sessionStorage.healed)throw 0;sessionStorage.healed=1}catch{return e&&(document.getElementById("boot-msg").textContent="The game’s files did not arrive. Check your connection, wait a minute, then reload the page."),!1}return __forget().then(()=>fetch(location.pathname,{cache:"reload"})).catch(()=>{}).then(()=>location.reload()),!0}</script>
 <script type="importmap">
-{"imports":{"three":"./live/lib-4c8020f9/three.module.js","three/addons/":"./live/lib-4c8020f9/addons/","rapier":"./live/lib-4c8020f9/rapier.mjs"}}
+{"imports":{"three":"./live/lib-e7551136/three.js","rapier":"./live/lib-e7551136/rapier.mjs"}}
 </script>
-<!-- early -->
-<link rel="modulepreload" href="./live/lib-4c8020f9/three.module.js">
-<link rel="modulepreload" href="./live/lib-4c8020f9/rapier.mjs">
-<link rel="modulepreload" href="./live/cfae57bc56/src/main.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/render/assets.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/render/garageStage.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/screens.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/input.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/audio.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/home.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/pad/index.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/game/autos.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/play.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/sim/placeholderSpec.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/progress/index.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/analysis/index.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/dom.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/brand.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/store.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/view.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/clock.js">
-<link rel="modulepreload" href="./live/lib-4c8020f9/addons/loaders/GLTFLoader.js">
-<link rel="modulepreload" href="./live/lib-4c8020f9/addons/libs/meshopt_decoder.module.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/contact.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/render/robotView.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/render/arena.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/render/paint.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/teams.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/soon.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/stats.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/saved.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/pad/panel.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/specs.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/shared/constants.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/pad/pads.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/pad/feel.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/pad/layouts.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/sound/cues.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/sound/robot.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/startMap.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/modules.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/pad/nav.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/pad/glyph.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/pad/setup.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/flower.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/game/pilot.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/game/geom.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/game/scoring.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/sim/engine.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/sim/aim.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/render/fieldView.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/render/cameras.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/hud.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/touch.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/coach.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/startSpots.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/progress/run.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/progress/kit.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/progress/index.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/progress/results.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/modes/records.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/modes/drills.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/progress/today.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/analysis/recorder.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/analysis/store.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/shared/merge3.js">
-<link rel="modulepreload" href="./live/lib-4c8020f9/addons/utils/BufferGeometryUtils.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/render/bake.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/modes/summary.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/pad/diagram.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/pad/db.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/pad/pop.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/game/nav.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/sim/balls.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/sim/field.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/sim/robot.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/game/match.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/sim/robot/mathx.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/progress/effects.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/progress/replayer.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/modes/common.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/progress/store.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/progress/skills.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/progress/feats.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/progress/mastery.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/progress/nudge.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/progress/looks.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/progress/observer.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/modes/event.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/game/bots.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/ui/progress/drillRun.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/sim/robot/drivetrain.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/sim/robot/motor.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/sim/robot/intake.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/sim/robot/shooter.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/sim/robot/spec.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/game/rules.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/game/human.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/progress/replay.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/modes/rng.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/modes/model.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/game/strength.js">
-<link rel="modulepreload" href="./live/cfae57bc56/src/modes/calibration.js">
-<link rel="preload" as="fetch" crossorigin href="./live/lib-4c8020f9/rapier-ff7c98c9.wasm">
+<link rel="modulepreload" href="./live/e01b90aa95/boot.js">
+<link rel="modulepreload" href="./live/e01b90aa95/core.js">
+<link rel="modulepreload" href="./live/lib-e7551136/three.js">
+<link rel="modulepreload" href="./live/lib-e7551136/rapier.mjs" fetchpriority="low">
 <link rel="preload" as="fetch" crossorigin href="./live/models/field.fa53c7ee.json">
-<link rel="preload" as="fetch" crossorigin href="./live/cfae57bc56/robots/index.json">
-<link rel="preload" as="fetch" crossorigin href="./live/models/field.95eff62b.glb" fetchpriority="low">
-<!-- /early -->
+<link rel="preload" as="fetch" crossorigin href="./live/e01b90aa95/robots/index.json">
+<link rel="preload" as="fetch" crossorigin href="./live/e01b90aa95/robots/lambdabot.json">
+<link rel="preload" as="fetch" crossorigin href="./live/e01b90aa95/robots/vespa.json">
+<link rel="preload" as="fetch" crossorigin href="./live/e01b90aa95/robots/wxyz-ri3d.json">
+<script id="first">(()=>{const a={lambdabot:["live/models/lambdabot.488d46a3.glb","live/models/lambdabot.lo.30538b7c.glb"],vespa:["live/models/vespa.b7a05e44.glb","live/models/vespa.lo.61cde23a.glb"],"wxyz-ri3d":["live/models/wxyz-ri3d.f64c95cb.glb","live/models/wxyz-ri3d.lo.de2b740a.glb"]},t=(e,s)=>{const l=document.createElement("link");return l.rel="preload",l.as=e,l.crossOrigin="",l.href="./"+s,document.head.append(l),l};let i;try{i=JSON.parse(localStorage.getItem("biobuzz-drive.v1")).robot}catch{}const d=matchMedia("(pointer: coarse)").matches||navigator.maxTouchPoints>1&&innerWidth<1100&&matchMedia("(any-pointer: coarse)").matches||Math.min(innerWidth,innerHeight)<560,r=a[i]||a.lambdabot,o=[...document.querySelectorAll("link[rel=modulepreload]")];r&&o.push(t("fetch",r[d?1:0]));let n=o.length;const c=()=>{if(!--n)for(const e of["live/lib-e7551136/rapier-ff7c98c9.wasm","live/models/field.95eff62b.glb"])t("fetch",e)};for(const e of o)e.onload=e.onerror=c})();</script>
 </head>
 <body>
 <canvas id="gl" aria-label="3D view"></canvas>
 <div id="ui"></div>
 <div id="boot" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-  <span id="boot-bot"><svg xmlns="http://www.w3.org/2000/svg" class="sy-mark" width="190" height="190" viewBox="-74.48 -80.56 161.12 161.12" aria-hidden="true"><path fill="#FFFFFF" d="M86.63 -21.65A20 20 0 1 1 46.63 -21.65A20 20 0 1 1 86.63 -21.65Z"/><path fill="#1A1206" d="M-58.22 -17.39A3.5 3.5 0 0 0 -62.63 -19.64L-62.85 -19.56A3.58 3.58 0 0 1 -67.37 -21.87L-71.7 -35.2A9 9 0 0 1 -65.92 -46.54L-48.01 -52.36A7.17 7.17 0 0 1 -38.98 -47.75L-37.76 -43.99A3.5 3.5 0 0 0 -33.34 -41.74L2.44 -53.37A3.5 3.5 0 0 0 4.69 -57.78L3.47 -61.54A7.17 7.17 0 0 1 8.07 -70.58L25.98 -76.4A9 9 0 0 1 37.32 -70.62L41.7 -57.15A3.44 3.44 0 0 1 39.49 -52.82L37.04 -52.02A1 1 0 0 0 36.4 -50.76L40.37 -38.53A3 3 0 0 1 40 -35.91L22.15 -9.69A3 3 0 0 0 23.62 -5.18L53.47 5.54A3 3 0 0 1 55.31 7.44L59.28 19.67A1 1 0 0 0 60.54 20.32L62.99 19.52A3.44 3.44 0 0 1 67.32 21.73L71.7 35.2A9 9 0 0 1 65.92 46.54L48.01 52.36A7.17 7.17 0 0 1 38.98 47.75L37.76 43.99A3.5 3.5 0 0 0 33.34 41.74L-2.44 53.37A3.5 3.5 0 0 0 -4.69 57.78L-3.47 61.54A7.17 7.17 0 0 1 -8.07 70.58L-25.98 76.4A9 9 0 0 1 -37.32 70.62L-41.65 57.29A3.58 3.58 0 0 1 -39.35 52.77L-39.13 52.7A3.5 3.5 0 0 0 -36.88 48.29ZM-8.7 -20.31A12 12 -18 0 0 -31.53 -12.89A12 12 -18 0 0 -8.7 -20.31ZM-57.42 -26.92L-54.42 -27.9L-68.01 -40.26L-71.01 -39.29ZM-48.43 -29.84L-45.44 -30.82L-59.02 -43.18L-62.02 -42.21ZM-39.45 -32.76L-36.45 -33.74L-50.04 -46.1L-53.03 -45.13ZM-34.35 73.52L-31.36 72.55L-27.63 54.56L-30.63 55.53ZM-25.36 70.6L-22.37 69.63L-18.65 51.64L-21.64 52.61ZM-16.38 67.68L-13.38 66.71L-9.66 48.72L-12.65 49.69ZM9.66 -48.72L12.65 -49.69L16.38 -67.68L13.38 -66.71ZM18.65 -51.64L21.64 -52.61L25.36 -70.6L22.37 -69.63ZM27.63 -54.56L30.63 -55.53L34.35 -73.52L31.36 -72.55ZM50.04 46.1L53.03 45.13L39.45 32.76L36.45 33.74ZM59.02 43.18L62.02 42.21L48.43 29.84L45.44 30.82ZM68.01 40.26L71.01 39.29L57.42 26.92L54.42 27.9Z"/></svg></span>
-  <span id="boot-word"><svg xmlns="http://www.w3.org/2000/svg" class="sy-word" height="44" width="248.48" viewBox="1.7 -113.5 753.9 133.5" role="img" aria-label="Scrimyard"><path fill="#1A1206" d="M86.6 -55.6Q79.7 -59.7 71.9 -61.8Q64.2 -63.8 53.2 -64.5Q52.3 -64.7 51.5 -64.7Q50.6 -64.8 49.9 -64.8Q47.1 -64.8 47.1 -62.6Q47.1 -61.3 48.6 -60.8Q50.1 -60.4 52.7 -60.1Q57.8 -59.5 63.4 -58.6Q69 -57.8 74.3 -56.1Q79.6 -54.4 84 -51.2Q88.3 -47.9 90.8 -42.6Q93.4 -37.3 93.4 -29.2Q93.4 -20.3 89.2 -14.2Q85.1 -8.2 78 -4.6Q70.9 -1 61.9 0.5Q52.9 2.1 43.2 2.1Q32.1 2.2 21.1 0.8Q10.1 -0.5 1.7 -2.6L5.3 -48.3Q8.3 -46.1 12.5 -43.6Q16.6 -41 23.8 -39Q30.9 -36.9 42.6 -35.7Q43.2 -35.6 43.8 -35.6Q44.4 -35.6 44.9 -35.6Q46.4 -35.6 47.1 -36Q47.8 -36.4 47.8 -37.7Q47.8 -39.1 46.6 -39.5Q45.3 -39.9 42.7 -40.3Q35.7 -41 28.8 -42.5Q21.8 -43.9 16.1 -46.9Q10.4 -49.9 6.9 -55.2Q3.5 -60.5 3.5 -69.1Q3.5 -81.3 9.3 -88.5Q15.1 -95.7 24.9 -98.9Q34.8 -102.1 47 -102.1Q57.3 -102.1 68.4 -100.2Q79.6 -98.3 90.5 -95.1ZM111.8 -82.6H168.7A9 9 0 0 1 177.7 -73.6V-66.6L133.8 -41.3L177.7 -16V-9A9 9 0 0 1 168.7 0H111.8A15 15 0 0 1 96.8 -15V-67.6A15 15 0 0 1 111.8 -82.6ZM240.5 -82.6Q242.1 -82.6 244.4 -82.4Q246.6 -82.2 249.1 -81.6L245.2 -39.5L244.9 -39.4Q243 -40.1 240.3 -40.8Q237.5 -41.6 233.6 -41.6Q230.8 -41.6 227.5 -40.8Q224.3 -40 222 -38.1Q219.7 -36.1 219.7 -32.5V0.1L183 0V-60.3Q183 -64.8 182.9 -70.1Q182.7 -75.3 182.1 -80.5H212.3Q214.9 -75.7 215.8 -69.6Q216.6 -63.5 216.8 -58.2H217.8Q217.8 -60 218.8 -64Q219.7 -67.9 222.3 -72.2Q224.8 -76.5 229.2 -79.5Q233.6 -82.6 240.5 -82.6ZM290.6 0H253.2V-80.5H290.6ZM397.1 -82.6Q404.9 -82.6 409.5 -80.1Q414 -77.7 416.2 -73.3Q418.4 -69 419.2 -63.2Q419.9 -57.5 420 -51V0L383.8 0.1V-48.1Q383.8 -48.4 383.3 -50Q382.9 -51.6 380.3 -51.6Q377.7 -51.6 377.2 -50Q376.8 -48.4 376.8 -48.1V0L342.2 0.1V-48.1Q342.2 -48.4 341.8 -50Q341.3 -51.6 338.7 -51.6Q336.1 -51.6 335.6 -50Q335.2 -48.4 335.2 -48.1V0H296.8V-52.2Q296.8 -56.4 296.8 -64.3Q296.9 -72.2 295.8 -80.5H328.8Q330.4 -72.3 330.4 -63.6H331.6Q331.6 -68.7 333.6 -73Q335.6 -77.3 340.1 -79.9Q344.7 -82.6 352.2 -82.6Q360.6 -82.6 365.3 -80.2Q370 -77.8 372.1 -73.5Q374.3 -69.2 374.8 -63.6H376Q376 -68.7 378 -73Q380 -77.3 384.7 -79.9Q389.4 -82.6 397.1 -82.6ZM481.7 20H433.8L447.1 -12.2L422.7 -80.5H464.8L468.3 -36.2H470.5L470.6 -80.5H512.7ZM595.6 0H562.3Q561.8 -2.5 561.5 -5.1Q561.2 -7.8 561.2 -11.6H560Q560 -8.8 558.1 -5.6Q556.2 -2.5 552.1 -0.2Q547.9 2.1 540.9 2.1Q531.3 2.1 525.7 -1.2Q520.1 -4.4 517.8 -9.5Q515.5 -14.7 515.5 -20.6V-26.9Q515.5 -39.4 523.2 -45.1Q531 -50.8 549.6 -50.8Q552.2 -50.8 554.9 -50.6Q557.5 -50.5 560.5 -50.3Q560.8 -52.5 559.8 -53.5Q558.8 -54.5 557.4 -54.7Q554.9 -54.9 552.7 -55.1Q550.4 -55.3 548.2 -55.3Q537.8 -55.3 530.7 -52.9Q523.6 -50.4 519.6 -48.1L517.3 -76.1Q528.7 -79.5 538.6 -81Q548.6 -82.6 556.9 -82.6Q574.8 -82.6 584.6 -75.4Q594.4 -68.2 594.4 -54.4V-15.1Q594.8 -7.4 595.6 0ZM557.9 -24.4V-32.6Q557.9 -33.1 557.5 -34.6Q557 -36.1 554.4 -36.1Q551.8 -36.1 551.4 -34.6Q550.9 -33.1 550.9 -32.6V-24.4Q550.9 -24 551.4 -22.5Q551.8 -20.9 554.4 -20.9Q557 -20.9 557.5 -22.5Q557.9 -24 557.9 -24.4ZM657.5 -82.6Q659.1 -82.6 661.4 -82.4Q663.6 -82.2 666.1 -81.6L662.2 -39.5L661.9 -39.4Q660 -40.1 657.3 -40.8Q654.5 -41.6 650.6 -41.6Q647.8 -41.6 644.5 -40.8Q641.3 -40 639 -38.1Q636.8 -36.1 636.8 -32.5V0.1L600 0V-60.3Q600 -64.8 599.9 -70.1Q599.7 -75.3 599.1 -80.5H629.4Q631.9 -75.7 632.8 -69.6Q633.6 -63.5 633.8 -58.2H634.8Q634.8 -60 635.8 -64Q636.8 -67.9 639.3 -72.2Q641.8 -76.5 646.2 -79.5Q650.6 -82.6 657.5 -82.6ZM754.5 -24.3Q754.5 -19 754.7 -12.7Q754.9 -6.5 755.6 0H719.4Q718.8 -4.3 718.8 -8.5Q718.8 -12.7 719 -17H717.8Q717.7 -12.6 715.5 -8.2Q713.4 -3.8 709 -0.8Q704.7 2.1 697.9 2.1Q687.7 2.1 681.8 -1.7Q676 -5.5 673.2 -11.8Q670.5 -18.1 669.8 -25.6Q669.1 -33.1 669.1 -40.6Q669.1 -49 670.1 -56.6Q671 -64.2 673.9 -70.1Q676.8 -76 682.3 -79.4Q687.9 -82.7 697.1 -82.6Q704.7 -82.6 709.3 -80.3Q713.9 -78.1 716.6 -74.8V-104.4H754.5ZM714.3 -31.7V-49.2Q714.3 -49.6 713.8 -51.2Q713.4 -52.7 710.8 -52.7Q708.2 -52.7 707.7 -51.2Q707.3 -49.6 707.3 -49.2V-31.7Q707.3 -31.2 707.7 -29.7Q708.2 -28.2 710.8 -28.2Q713.4 -28.2 713.8 -29.7Q714.3 -31.2 714.3 -31.7Z"/><path fill="#fff" d="M286.4 -99A14.5 14.5 0 1 1 257.4 -99A14.5 14.5 0 1 1 286.4 -99Z"/></svg></span>
-  <span id="boot-bar"><i></i></span>
-  <p id="boot-msg">Loading the simulator</p>
+<span id="boot-bot"><svg xmlns="http://www.w3.org/2000/svg" class="sy-mark" width="190" height="190" viewBox="-74.48 -80.56 161.12 161.12" aria-hidden="true"><path fill="#FFFFFF" d="M86.63 -21.65A20 20 0 1 1 46.63 -21.65A20 20 0 1 1 86.63 -21.65Z"/><path fill="#1A1206" d="M-58.22 -17.39A3.5 3.5 0 0 0 -62.63 -19.64L-62.85 -19.56A3.58 3.58 0 0 1 -67.37 -21.87L-71.7 -35.2A9 9 0 0 1 -65.92 -46.54L-48.01 -52.36A7.17 7.17 0 0 1 -38.98 -47.75L-37.76 -43.99A3.5 3.5 0 0 0 -33.34 -41.74L2.44 -53.37A3.5 3.5 0 0 0 4.69 -57.78L3.47 -61.54A7.17 7.17 0 0 1 8.07 -70.58L25.98 -76.4A9 9 0 0 1 37.32 -70.62L41.7 -57.15A3.44 3.44 0 0 1 39.49 -52.82L37.04 -52.02A1 1 0 0 0 36.4 -50.76L40.37 -38.53A3 3 0 0 1 40 -35.91L22.15 -9.69A3 3 0 0 0 23.62 -5.18L53.47 5.54A3 3 0 0 1 55.31 7.44L59.28 19.67A1 1 0 0 0 60.54 20.32L62.99 19.52A3.44 3.44 0 0 1 67.32 21.73L71.7 35.2A9 9 0 0 1 65.92 46.54L48.01 52.36A7.17 7.17 0 0 1 38.98 47.75L37.76 43.99A3.5 3.5 0 0 0 33.34 41.74L-2.44 53.37A3.5 3.5 0 0 0 -4.69 57.78L-3.47 61.54A7.17 7.17 0 0 1 -8.07 70.58L-25.98 76.4A9 9 0 0 1 -37.32 70.62L-41.65 57.29A3.58 3.58 0 0 1 -39.35 52.77L-39.13 52.7A3.5 3.5 0 0 0 -36.88 48.29ZM-8.7 -20.31A12 12 -18 0 0 -31.53 -12.89A12 12 -18 0 0 -8.7 -20.31ZM-57.42 -26.92L-54.42 -27.9L-68.01 -40.26L-71.01 -39.29ZM-48.43 -29.84L-45.44 -30.82L-59.02 -43.18L-62.02 -42.21ZM-39.45 -32.76L-36.45 -33.74L-50.04 -46.1L-53.03 -45.13ZM-34.35 73.52L-31.36 72.55L-27.63 54.56L-30.63 55.53ZM-25.36 70.6L-22.37 69.63L-18.65 51.64L-21.64 52.61ZM-16.38 67.68L-13.38 66.71L-9.66 48.72L-12.65 49.69ZM9.66 -48.72L12.65 -49.69L16.38 -67.68L13.38 -66.71ZM18.65 -51.64L21.64 -52.61L25.36 -70.6L22.37 -69.63ZM27.63 -54.56L30.63 -55.53L34.35 -73.52L31.36 -72.55ZM50.04 46.1L53.03 45.13L39.45 32.76L36.45 33.74ZM59.02 43.18L62.02 42.21L48.43 29.84L45.44 30.82ZM68.01 40.26L71.01 39.29L57.42 26.92L54.42 27.9Z"/></svg></span>
+<span id="boot-word"><svg xmlns="http://www.w3.org/2000/svg" class="sy-word" height="44" width="248.48" viewBox="1.7 -113.5 753.9 133.5" role="img" aria-label="Scrimyard"><path fill="#1A1206" d="M86.6 -55.6Q79.7 -59.7 71.9 -61.8Q64.2 -63.8 53.2 -64.5Q52.3 -64.7 51.5 -64.7Q50.6 -64.8 49.9 -64.8Q47.1 -64.8 47.1 -62.6Q47.1 -61.3 48.6 -60.8Q50.1 -60.4 52.7 -60.1Q57.8 -59.5 63.4 -58.6Q69 -57.8 74.3 -56.1Q79.6 -54.4 84 -51.2Q88.3 -47.9 90.8 -42.6Q93.4 -37.3 93.4 -29.2Q93.4 -20.3 89.2 -14.2Q85.1 -8.2 78 -4.6Q70.9 -1 61.9 0.5Q52.9 2.1 43.2 2.1Q32.1 2.2 21.1 0.8Q10.1 -0.5 1.7 -2.6L5.3 -48.3Q8.3 -46.1 12.5 -43.6Q16.6 -41 23.8 -39Q30.9 -36.9 42.6 -35.7Q43.2 -35.6 43.8 -35.6Q44.4 -35.6 44.9 -35.6Q46.4 -35.6 47.1 -36Q47.8 -36.4 47.8 -37.7Q47.8 -39.1 46.6 -39.5Q45.3 -39.9 42.7 -40.3Q35.7 -41 28.8 -42.5Q21.8 -43.9 16.1 -46.9Q10.4 -49.9 6.9 -55.2Q3.5 -60.5 3.5 -69.1Q3.5 -81.3 9.3 -88.5Q15.1 -95.7 24.9 -98.9Q34.8 -102.1 47 -102.1Q57.3 -102.1 68.4 -100.2Q79.6 -98.3 90.5 -95.1ZM111.8 -82.6H168.7A9 9 0 0 1 177.7 -73.6V-66.6L133.8 -41.3L177.7 -16V-9A9 9 0 0 1 168.7 0H111.8A15 15 0 0 1 96.8 -15V-67.6A15 15 0 0 1 111.8 -82.6ZM240.5 -82.6Q242.1 -82.6 244.4 -82.4Q246.6 -82.2 249.1 -81.6L245.2 -39.5L244.9 -39.4Q243 -40.1 240.3 -40.8Q237.5 -41.6 233.6 -41.6Q230.8 -41.6 227.5 -40.8Q224.3 -40 222 -38.1Q219.7 -36.1 219.7 -32.5V0.1L183 0V-60.3Q183 -64.8 182.9 -70.1Q182.7 -75.3 182.1 -80.5H212.3Q214.9 -75.7 215.8 -69.6Q216.6 -63.5 216.8 -58.2H217.8Q217.8 -60 218.8 -64Q219.7 -67.9 222.3 -72.2Q224.8 -76.5 229.2 -79.5Q233.6 -82.6 240.5 -82.6ZM290.6 0H253.2V-80.5H290.6ZM397.1 -82.6Q404.9 -82.6 409.5 -80.1Q414 -77.7 416.2 -73.3Q418.4 -69 419.2 -63.2Q419.9 -57.5 420 -51V0L383.8 0.1V-48.1Q383.8 -48.4 383.3 -50Q382.9 -51.6 380.3 -51.6Q377.7 -51.6 377.2 -50Q376.8 -48.4 376.8 -48.1V0L342.2 0.1V-48.1Q342.2 -48.4 341.8 -50Q341.3 -51.6 338.7 -51.6Q336.1 -51.6 335.6 -50Q335.2 -48.4 335.2 -48.1V0H296.8V-52.2Q296.8 -56.4 296.8 -64.3Q296.9 -72.2 295.8 -80.5H328.8Q330.4 -72.3 330.4 -63.6H331.6Q331.6 -68.7 333.6 -73Q335.6 -77.3 340.1 -79.9Q344.7 -82.6 352.2 -82.6Q360.6 -82.6 365.3 -80.2Q370 -77.8 372.1 -73.5Q374.3 -69.2 374.8 -63.6H376Q376 -68.7 378 -73Q380 -77.3 384.7 -79.9Q389.4 -82.6 397.1 -82.6ZM481.7 20H433.8L447.1 -12.2L422.7 -80.5H464.8L468.3 -36.2H470.5L470.6 -80.5H512.7ZM595.6 0H562.3Q561.8 -2.5 561.5 -5.1Q561.2 -7.8 561.2 -11.6H560Q560 -8.8 558.1 -5.6Q556.2 -2.5 552.1 -0.2Q547.9 2.1 540.9 2.1Q531.3 2.1 525.7 -1.2Q520.1 -4.4 517.8 -9.5Q515.5 -14.7 515.5 -20.6V-26.9Q515.5 -39.4 523.2 -45.1Q531 -50.8 549.6 -50.8Q552.2 -50.8 554.9 -50.6Q557.5 -50.5 560.5 -50.3Q560.8 -52.5 559.8 -53.5Q558.8 -54.5 557.4 -54.7Q554.9 -54.9 552.7 -55.1Q550.4 -55.3 548.2 -55.3Q537.8 -55.3 530.7 -52.9Q523.6 -50.4 519.6 -48.1L517.3 -76.1Q528.7 -79.5 538.6 -81Q548.6 -82.6 556.9 -82.6Q574.8 -82.6 584.6 -75.4Q594.4 -68.2 594.4 -54.4V-15.1Q594.8 -7.4 595.6 0ZM557.9 -24.4V-32.6Q557.9 -33.1 557.5 -34.6Q557 -36.1 554.4 -36.1Q551.8 -36.1 551.4 -34.6Q550.9 -33.1 550.9 -32.6V-24.4Q550.9 -24 551.4 -22.5Q551.8 -20.9 554.4 -20.9Q557 -20.9 557.5 -22.5Q557.9 -24 557.9 -24.4ZM657.5 -82.6Q659.1 -82.6 661.4 -82.4Q663.6 -82.2 666.1 -81.6L662.2 -39.5L661.9 -39.4Q660 -40.1 657.3 -40.8Q654.5 -41.6 650.6 -41.6Q647.8 -41.6 644.5 -40.8Q641.3 -40 639 -38.1Q636.8 -36.1 636.8 -32.5V0.1L600 0V-60.3Q600 -64.8 599.9 -70.1Q599.7 -75.3 599.1 -80.5H629.4Q631.9 -75.7 632.8 -69.6Q633.6 -63.5 633.8 -58.2H634.8Q634.8 -60 635.8 -64Q636.8 -67.9 639.3 -72.2Q641.8 -76.5 646.2 -79.5Q650.6 -82.6 657.5 -82.6ZM754.5 -24.3Q754.5 -19 754.7 -12.7Q754.9 -6.5 755.6 0H719.4Q718.8 -4.3 718.8 -8.5Q718.8 -12.7 719 -17H717.8Q717.7 -12.6 715.5 -8.2Q713.4 -3.8 709 -0.8Q704.7 2.1 697.9 2.1Q687.7 2.1 681.8 -1.7Q676 -5.5 673.2 -11.8Q670.5 -18.1 669.8 -25.6Q669.1 -33.1 669.1 -40.6Q669.1 -49 670.1 -56.6Q671 -64.2 673.9 -70.1Q676.8 -76 682.3 -79.4Q687.9 -82.7 697.1 -82.6Q704.7 -82.6 709.3 -80.3Q713.9 -78.1 716.6 -74.8V-104.4H754.5ZM714.3 -31.7V-49.2Q714.3 -49.6 713.8 -51.2Q713.4 -52.7 710.8 -52.7Q708.2 -52.7 707.7 -51.2Q707.3 -49.6 707.3 -49.2V-31.7Q707.3 -31.2 707.7 -29.7Q708.2 -28.2 710.8 -28.2Q713.4 -28.2 713.8 -29.7Q714.3 -31.2 714.3 -31.7Z"/><path fill="#fff" d="M286.4 -99A14.5 14.5 0 1 1 257.4 -99A14.5 14.5 0 1 1 286.4 -99Z"/></svg></span>
+<span id="boot-bar"><i></i></span>
+<p id="boot-msg">Loading the simulator</p>
 </div>
 <noscript>Scrimyard needs JavaScript to run.</noscript>
-<script id="old">
-// Written for old browsers on purpose: without import maps nothing below would load and the page would stay on "Loading". Safari 16.4, Firefox 108, Chrome 98 and later are fine.
-(function () {
-  var S = window.HTMLScriptElement; if (S && S.supports && S.supports('importmap') && window.WebAssembly && window.structuredClone) return;
-  window.__old = true; document.getElementById('boot-bar').style.display = 'none';
-  document.getElementById('boot-msg').innerHTML = 'This browser is too old for the game. Update it, or use a current Safari (16.4 or later), Firefox, Chrome or Edge. On an older Mac, Firefox often still gets updates when Safari does not.';
-})();
-</script>
-<script id="robots">window.__robots = "live/cfae57bc56/robots/"; window.__files = {"assets/field/field.glb": "live/models/field.95eff62b.glb", "assets/field/field.json": "live/models/field.fa53c7ee.json"};</script>
-<script type="module" src="./live/cfae57bc56/src/main.js"></script>
+<script id="old">(function(){var e=window.HTMLScriptElement;e&&e.supports&&e.supports("importmap")&&window.WebAssembly&&window.structuredClone||(window.__old=!0,document.getElementById("boot-bar").style.display="none",document.getElementById("boot-msg").innerHTML="This browser is too old for the game. Update it, or use a current Safari (16.4 or later), Firefox, Chrome or Edge. On an older Mac, Firefox often still gets updates when Safari does not.")})();</script>
+<link rel="stylesheet" href="./live/e01b90aa95/style.css">
+<script id="robots">window.__robots="live/e01b90aa95/robots/",window.__files={"assets/field/field.glb":"live/models/field.95eff62b.glb","assets/field/field.json":"live/models/field.fa53c7ee.json"};</script>
+<script type="application/json" id="files">{"v":"e01b90aa95","n":2,"need":{"live/e01b90aa95/analysis.css":"52d9bda1e20e8a36","live/e01b90aa95/analysis.js":"6b4a1e2511d1c1bf","live/e01b90aa95/boot.js":"53ad904415e76cb1","live/e01b90aa95/core.js":"40422280ee6b5b67","live/e01b90aa95/legal.css":"e58bc7a6b152f144","live/e01b90aa95/legal.js":"9b3ac08f8119ddac","live/e01b90aa95/modes.css":"a8792419d80dbca3","live/e01b90aa95/modes.js":"22ab50bbeeb50618","live/e01b90aa95/music.js":"53c5ef36d572eaf0","live/e01b90aa95/pads.js":"5d4eeadfbaf1414d","live/e01b90aa95/placeholderSpec.js":"40585e4b960ec312","live/e01b90aa95/progress.css":"9f6726a4f7dd5889","live/e01b90aa95/ranked-worker.js":"3f2e129f065726bf","live/e01b90aa95/ranked.css":"84c1ebb881527a27","live/e01b90aa95/ranked.js":"ade66506ee552fd4","live/e01b90aa95/robots/index.json":"afa97221b5dab31b","live/e01b90aa95/robots/lambdabot.json":"1df0a8f6f73be391","live/e01b90aa95/robots/vespa.json":"16826352cd9fb5f8","live/e01b90aa95/robots/wxyz-ri3d.json":"4c66c41e7a331901","live/e01b90aa95/style.css":"6fdea101e6089b39","live/lib-e7551136/three.js":"78db4fea8ddca917","live/lib-e7551136/rapier.mjs":"492bc5eb9ddb95e0","live/lib-e7551136/rapier-ff7c98c9.wasm":"c393f32138fd5daa","live/models/field.95eff62b.glb":"21045d2326ee8309","live/models/field.fa53c7ee.json":"c055df1e9cf01a61"},"more":{"live/models/lambdabot.488d46a3.glb":"80508903f11b758d","live/models/lambdabot.lo.30538b7c.glb":"f2c2e8c74a375d11","live/models/vespa.b7a05e44.glb":"fd3d93d332f987bc","live/models/vespa.lo.61cde23a.glb":"5000da4136120b1b","live/models/wxyz-ri3d.f64c95cb.glb":"36c2b4d363524a61","live/models/wxyz-ri3d.lo.de2b740a.glb":"4255e2595887e8b8","assets/robots/lambdabot.jpg":"c6877bb6ea8787fd","assets/robots/vespa.jpg":"48d7a4b15c886527","assets/robots/wxyz-ri3d.jpg":"a84950d2db85d5cf","assets/ui/lambdabot.jpg":"5b072751bc5ea6e0","assets/ui/soon-1.jpg":"12b2b0acd60b1697","assets/ui/soon-2.jpg":"68919db900e1ec28","assets/ui/soon-3.jpg":"5b751c909b47f85d","assets/ui/soon-4.jpg":"350659d1bca4dfa4","assets/ui/soon-5.jpg":"55052469f99d0dd9","assets/ui/soon-6.jpg":"2b39c195c2b92ab1","assets/ui/soon-7.jpg":"ef72522027de33e2","assets/ui/soon-8.jpg":"34ee54e1af0d126f","assets/ui/vespa.jpg":"0bfc422c0e8e4487","assets/ui/wxyz-ri3d.jpg":"d290e1a059f7d274","assets/sounds/index.json":"883b84ddfd9f90d3"},"kind":{"live/models/lambdabot.488d46a3.glb":"lambdabot","live/models/lambdabot.lo.30538b7c.glb":"lambdabot.lo","live/models/vespa.b7a05e44.glb":"vespa","live/models/vespa.lo.61cde23a.glb":"vespa.lo","live/models/wxyz-ri3d.f64c95cb.glb":"wxyz-ri3d","live/models/wxyz-ri3d.lo.de2b740a.glb":"wxyz-ri3d.lo"}}</script>
+<script type="module" src="./live/e01b90aa95/boot.js" onerror="__heal({message:'module'},1)"></script>
+<script id="keep">(()=>{const e=navigator.serviceWorker,i=!document.querySelector("#files[data-keep]"),c="e01b90aa95";if(!e||!i){e&&__forget();return}if(/test-/.test(location.hash)||document.querySelector("meta[name=scrimyard-server]"))return;let o=0,s=0;const a=async()=>{if(!s&&window.__game?.ready)return s=1,e.controller?.postMessage({started:1}),o=0,setTimeout(a,3e3);if(!s||__game.app.busy)return++o<3e3&&setTimeout(a,s?500:100);try{if(sessionStorage.healed)return delete sessionStorage.healed}catch{return}try{const r=await e.register("./sw.js",{updateViaCache:"none"}),d=r.active||await e.ready.then(t=>t.active),n=()=>d.postMessage({up:c,used:performance.getEntriesByType("resource").map(t=>t.name.slice(new URL("./",location.href).href.length)).filter(t=>/^live\/models\//.test(t))});e.addEventListener("message",t=>{window.__kept=t.data}),e.startMessages(),n(),setTimeout(n,9e4),document.addEventListener("visibilitychange",()=>document.hidden&&n())}catch(r){console.info("no copy kept:",r.message)}};a()})();</script>
 </body>
 </html>

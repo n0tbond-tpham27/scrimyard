@@ -2,6 +2,7 @@
 import { h, btn, sheet, prefs, getSpec, signed, pct } from './kit.js';
 import { withVariant } from '../../render/assets.js';
 import { redCard } from '../stats.js';
+import { verdict } from '../../shared/verdict.js';
 import * as Rec from '../../modes/records.js';
 import * as Store from '../../ranked/store.js';
 import * as Book from '../../ranked/book.js';
@@ -37,11 +38,12 @@ function attach(app, p, R) {
   p.step = dt => { const t = performance.now(), d = (t - last) / 1000, live = p.sim.match.phase === 'teleop'; last = t; step(dt); if (live && d < 1) { R.real += d; R.sim += p.sim.time - simAt; } simAt = p.sim.time; };
 }
 export const pace = R => R.real > 20 ? Math.min(1, R.sim / R.real) : 1;
-/** The match is over. Returns {id, S (before), T (after), line, m, voided, replay (promise of the text)} */
+/** The match is over. Returns {id, S (before), T (after), line, m, verdict, voided, replay (promise of the text)}.
+ *  voided: why it does not count: 'slow', 'gone' (the logbook was deleted during the match) or 'twice' (the same match has ended in another tab); then there is no line. */
 function finish(app, p, R) {
-  R.ended = true; R.stop(); const s = p.sim.match.score, a = p.me.alliance, { you, opp } = R.now(), card = redCard(p.sim, p.me), score = card || you < opp ? 0 : you > opp ? 1 : .5, k = pace(R), slow = k < SLOW, at = Date.now(), out = { id: R.id, S: R.S, m: R.m, score, you, opp, card, pace: k, R };
+  R.ended = true; R.stop(); const s = p.sim.match.score, a = p.me.alliance, { you, opp } = R.now(), card = redCard(p.sim, p.me), v = verdict({ you, opp, card }), score = v.score, k = pace(R), slow = k < SLOW, at = Date.now(), out = { id: R.id, S: R.S, m: R.m, verdict: v, score, you, opp, card, pace: k, R, voided: null };
   Rec.addMatch(Rec.entryFrom(p.sim, p.me, { kind: 'ranked', label: 'Ranked', stats: p.stats }));
-  Store.change(d => { if (slow) Book.drop(d, R.id, 'slow', at); else Book.finish(d, R.id, { score, how: 'played', you, opp, pace: k < MARKED ? +k.toFixed(2) : 0 }, at); }); out.T = Store.standing(); out.voided = slow; out.line = out.T.log.find(l => l.id === R.id) || null; out.kept = Store.kept();
+  Store.change(d => { if (!d.open[R.id]) out.voided = [...d.matches, ...d.voids].some(m => m.id === R.id) ? 'twice' : 'gone'; else if (slow) { out.voided = 'slow'; Book.drop(d, R.id, 'slow', at); } else Book.finish(d, R.id, { score, how: 'played', you, opp, card, pace: k < MARKED ? +k.toFixed(2) : 0 }, at); }); out.T = Store.standing(); out.line = out.voided ? null : out.T.log.find(l => l.id === R.id) || null; out.kept = Store.kept(); if (!out.line) { out.voided ||= 'gone'; out.replay = Promise.resolve(null); return out; }
   const rep = R.rec.replay({ id: R.id, at, build: BUILD, data: dataPrint(app.fieldData, p.sim.robots.map(r => r.spec)) }); out.replay = rep ? encode(rep).then(t => { Store.addTape(R.id, t); return t; }).catch(e => { console.warn('replay', e); return null; }) : Promise.resolve(null); return out;
 }
 /** Leaving is a loss, and that is said before, with the number. */

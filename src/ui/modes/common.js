@@ -33,14 +33,14 @@ export function sheet(title, body, foot, close) {
   addEventListener('keydown', key, true); v.addEventListener('pointerdown', e => { if (e.target === v) done(); }); document.getElementById('ui').append(v); s.querySelector('button').focus({ preventScroll: true }); return done;
 }
 
-/** Score breakdown of a stored or simulated match. names: {red:[..], blue:[..]}; yours: 'red' | 'blue' | null */
-export function scoreCard(res, names, yours) {
+/** Score breakdown of a stored or simulated match. names: {red:[..], blue:[..]}; yours: 'red' | 'blue' | null; title: how it ended for you, when that is more than the score (RED CARD). */
+export function scoreCard(res, names, yours, title = null) {
   const { red: R, blue: B } = res, win = R.total === B.total ? null : R.total > B.total ? 'red' : 'blue';
   const head = a => h('div', { class: a[0] }, h('b', {}, String(res[a].total)), h('span', {}, colour(a), yours === a && !names[a].includes('You') && ' (you)', h('small', {}, names[a].map(n => h('i', {}, n)))));
   const row = (label, k, x = 1) => R[k] || B[k] ? h('tr', {}, h('th', { scope: 'row' }, label), h('td', {}, String(R[k] * x)), h('td', {}, String(B[k] * x))) : null;
   const rp = (label, k) => h('tr', {}, h('th', { scope: 'row' }, label), ['red', 'blue'].map(a => h('td', {}, h('span', { class: `rp ${a}${res[a][k] ? ' on' : ''}` }, String(res[a][k])))));
   const tele = s => s.tips - s.tipsAuto, sec = t => h('tr', { class: 'sec' }, h('th', { scope: 'col' }, t), h('td', {}, 'Red'), h('td', {}, 'Blue'));
-  return h('div', { class: 'mcard' }, h('div', { class: 'final' }, head('red'), h('div', { class: 'v' }, !win ? 'Tie' : yours ? win === yours ? 'You win' : 'You lose' : `${colour(win)} wins`), head('blue')),
+  return h('div', { class: 'mcard' }, h('div', { class: 'final' }, head('red'), h('div', { class: 'v' }, title ? title : !win ? 'Tie' : yours ? win === yours ? 'You win' : 'You lose' : `${colour(win)} wins`), head('blue')),
     h('table', { class: 'tbl' }, h('tbody', {}, sec('AUTO'), row('LEAVE', 'leave'), row('PARK', 'autoPark'), row('HIVE TIPS', 'tipsAuto', 20), sec('TELEOP'),
       tele(R) || tele(B) ? h('tr', {}, h('th', { scope: 'row' }, 'HIVE TIPS'), h('td', {}, String(tele(R) * 20)), h('td', {}, String(tele(B) * 20))) : null, row('Left in the CELL', 'cell'), row('FLOWERS', 'flower'), row('GARDEN', 'garden'), row('PARK', 'park'), row('From fouls', 'fouls'),
       sec('Ranking points'), rp('SWARM', 'swarm'), rp('POLLINATOR 1', 'p1'), rp('POLLINATOR 2', 'p2'), rp('Win or tie', 'win'))));

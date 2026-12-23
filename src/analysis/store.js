@@ -11,9 +11,10 @@ function write(d) { mem = d; for (let n = d.logs.length; n >= 0; n--) try { loca
 /** Keep a finished match. names: what the robots were called on screen. */
 export function keep(log, { names, at = Date.now(), you, opp }) { const d = load(); d.logs = [{ at, you, opp, names, text: pack(log) }, ...d.logs].slice(0, LOGS); write(d); return at; }
 /** The numbers of a match, for the comparison with later ones. */
-export function keepLine(at, o) { const d = load(); if (d.lines.some(l => l.at === at)) return; d.lines = [{ at, bot: o.bot, you: o.result.you, opp: o.result.opp, best: o.advice[0]?.id || null, sum: o.sum }, ...d.lines].slice(0, LINES); write(d); }
+export function keepLine(at, o) { const d = load(); if (d.lines.some(l => l.at === at)) return; d.lines = [{ at, bot: o.bot, you: o.result.you, opp: o.result.opp, best: o.advice[0]?.id || null, sum: o.sum }, ...d.lines].sort((a, b) => b.at - a.at).slice(0, LINES); write(d); }
 export const kept = () => load().logs.map(({ text, ...l }) => l);
-export const linesOf = (bot, but = null) => load().lines.filter(l => l.bot === bot && l.at !== but);
+/** Newest first. before: only matches played before this one, so an old match is compared with what came before it, not with later ones. */
+export const linesOf = (bot, before = null) => load().lines.filter(l => l.bot === bot && (before == null || l.at < before)).sort((a, b) => b.at - a.at);
 /** The stored log that belongs to an entry of the records (same score, stored within a minute of it), or null. */
 export function find(e) { const l = load().logs.find(l => Math.abs(l.at - e.at) < 60000 && l.you === e.you && l.opp === e.opp); return l ? { at: l.at, names: l.names, get log() { return unpack(l.text); } } : null; }
 export function open(at) { const l = load().logs.find(l => l.at === at); return l ? unpack(l.text) : null; }

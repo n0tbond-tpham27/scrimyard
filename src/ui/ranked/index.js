@@ -1,5 +1,5 @@
 // Ranked: where you stand, the next match, the graph, the robots, the logbook and the rules. One tap plays.
-import { h, btn, segmented, select, page, sheet, show, styles, standCard, versus, chanceBar, graph, badge, signed, pct, day, record, outcome, station, tierText, TIERS, robotName, prefs, savePrefs, allSpecs, scoreCard } from './kit.js';
+import { h, btn, segmented, select, page, sheet, show, styles, standCard, versus, chanceBar, graph, badge, signed, pct, day, record, outcome, how, station, tierText, TIERS, robotName, prefs, savePrefs, allSpecs, scoreCard } from './kit.js';
 import * as Store from '../../ranked/store.js';
 import { seasonEnd } from '../../ranked/book.js';
 import { tier } from '../../ranked/rating.js';
@@ -27,7 +27,7 @@ export async function open(app, left = null) {
 const note = t => h('p', { class: 'rk-note', role: 'status' }, t);
 const leftText = (S, id) => { const l = S.log.find(x => x.id === id); return l ? `You left, so the match counts as a loss: ${l.games < 5 ? 'one placement match' : signed(l.d) + ' points'}.` : 'You left the match.'; };
 /** the log with its matches and a few words for the graph */
-const lines = S => { const by = new Map(Store.get().matches.map(m => [m.id, m])); return S.log.map(l => { const m = by.get(l.id); return { ...l, m, at: m.at, what: `${outcome(m).toLowerCase()} ${m.you}-${m.opp}, ${day(m.at)}` }; }); };
+const lines = S => { const by = new Map(Store.get().matches.map(m => [m.id, m])); return S.log.map(l => { const m = by.get(l.id); return { ...l, m, at: m.at, what: `${outcome(m).toLowerCase()} ${m.you}-${m.opp}, ${how(m) ? how(m) + ', ' : ''}${day(m.at)}` }; }); };
 const tbl = (cls, head, rows) => h('table', { class: 'tbl grid ' + cls }, h('thead', {}, h('tr', {}, head.map(t => h('th', { scope: 'col' }, t)))), h('tbody', {}, rows.map(r => h('tr', {}, r.map((c, i) => h(i ? 'td' : 'th', i ? {} : { scope: 'row' }, c))))));
 const sub = t => h('h3', { class: 'rk-h' }, t);
 
@@ -44,7 +44,7 @@ const TABS = {
   },
   log(app, S, log) {
     if (!log.length) return [h('p', { class: 'hint' }, 'Your ranked matches are listed here.')];
-    return [h('div', { class: 'recs' }, log.slice().reverse().slice(0, 100).map(l => h('button', { type: 'button', class: 'rec', onclick: () => detail(app, l, S) }, h('span', { class: 'no' }, outcome(l.m)), h('span', { class: 'team' }, h('b', {}, `Against ${l.m.opps.map(o => robotName(o.robot)).join(' and ')}`), h('small', {}, [`with ${robotName(l.m.robot)}`, day(l.at), l.m.how === 'left' && 'you left', l.m.how === 'closed' && 'page closed', l.m.pace && `${pct(l.m.pace)} speed`].filter(Boolean).join(', '))), h('span', { class: 'n' }, h('b', {}, `${l.m.you}-${l.m.opp}`), h('small', {}, `expected ${pct(l.p)}`)), h('span', { class: 'n' }, h('b', {}, signed(l.d)), h('small', {}, 'points'))))), S.total.n > log.length && h('p', { class: 'hint' }, `${S.total.n - log.length} older matches are counted, but not listed.`)].filter(Boolean);
+    return [h('div', { class: 'recs' }, log.slice().reverse().slice(0, 100).map(l => h('button', { type: 'button', class: 'rec', onclick: () => detail(app, l, S) }, h('span', { class: 'no' }, outcome(l.m)), h('span', { class: 'team' }, h('b', {}, `Against ${l.m.opps.map(o => robotName(o.robot)).join(' and ')}`), h('small', {}, [`with ${robotName(l.m.robot)}`, day(l.at), how(l.m), l.m.pace && `${pct(l.m.pace)} speed`].filter(Boolean).join(', '))), h('span', { class: 'n' }, h('b', {}, `${l.m.you}-${l.m.opp}`), h('small', {}, `expected ${pct(l.p)}`)), h('span', { class: 'n' }, h('b', {}, signed(l.d)), h('small', {}, 'points'))))), S.total.n > log.length && h('p', { class: 'hint' }, `${S.total.n - log.length} older matches are counted, but not listed.`)].filter(Boolean);
   },
   rules(app) {
     const li = (b, t) => h('li', {}, h('b', {}, b + ' '), t);
@@ -64,7 +64,7 @@ function wipe(app) { const done = sheet('Delete your ranked logbook?', [h('p', {
 function detail(app, l, S) {
   const m = l.m, code = Store.tape(m.id), T = { ...S, tier: S.tier }, before = { ...l.before }, res = h('div', { class: 'rk-check', role: 'status' });
   const names = { [m.side.slice(0, -1)]: `${robotName(m.robot)} (you) and ${robotName(m.partner.robot)} ${m.partner.rating}`, [m.side.startsWith('red') ? 'blue' : 'red']: m.opps.map(o => `${robotName(o.robot)} ${o.rating}`).join(' and ') };
-  sheet(`${outcome(m)} ${m.you}-${m.opp}, ${day(m.at)}`, [h('p', {}, h('b', {}, 'Red: '), names.red, h('br'), h('b', {}, 'Blue: '), names.blue), h('p', { class: 'rk-num' }, h('strong', {}, signed(l.d)), h('span', {}, `from ${Math.round(l.before.r)} to ${Math.round(l.after.r)}`)), h('ul', { class: 'rk-why' }, reasons({ before, after: l.after, score: m.score, p: l.p, games: l.games, how: m.how, m }).map(t => h('li', {}, t))), code ? h('p', { class: 'hint' }, `The replay is ${Math.round(code.length / 1000)} kB of text: seed, robots and your inputs.`) : h('p', { class: 'hint' }, m.how === 'played' ? 'The replays of the last five matches are kept.' : 'There is no replay of a match that did not end.'), res],
+  sheet(`${outcome(m)} ${m.you}-${m.opp}, ${how(m) ? how(m) + ', ' : ''}${day(m.at)}`, [h('p', {}, h('b', {}, 'Red: '), names.red, h('br'), h('b', {}, 'Blue: '), names.blue), h('p', { class: 'rk-num' }, h('strong', {}, signed(l.d)), h('span', {}, `from ${Math.round(l.before.r)} to ${Math.round(l.after.r)}`)), h('ul', { class: 'rk-why' }, reasons({ before, after: l.after, score: m.score, p: l.p, games: l.games, how: m.how, card: how(m) === 'RED CARD', m }).map(t => h('li', {}, t))), code ? h('p', { class: 'hint' }, `The replay is ${Math.round(code.length / 1000)} kB of text: seed, robots and your inputs.`) : h('p', { class: 'hint' }, m.how === 'played' ? 'The replays of the last five matches are kept.' : 'There is no replay of a match that did not end.'), res],
     [code && btn('Save replay', () => saveFile(`scrimyard-ranked-${m.id}.txt`, code), { cls: 'flat' }), code && btn('Check it', () => check(app, code, res), { cls: 'flat' }), btn('Share', () => share({ m, line: l, T: { ...T, tier: tierAt(l) } }), { cls: 'go' })].filter(Boolean));
 }
 const tierAt = l => tier(l.after.r, l.games + 1);

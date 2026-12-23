@@ -4,6 +4,7 @@ import { Recorder } from '../../analysis/recorder.js';
 import { h, btn, icon } from '../dom.js';
 import { prefs } from '../store.js';
 import * as Store from '../../analysis/store.js';
+import { keysOf } from './keys.js';
 
 const quiet = f => (...a) => { try { return f(...a); } catch (e) { console.warn('analysis', e); } };
 /** Watches one session. Practice and drills have no analysis. */
@@ -20,7 +21,7 @@ function card(app, play, el) {
   const d = done(play); if (!d || el.querySelector('.anteaser')) return; const text = h('b', {}, 'Looking at your match'), b = h('button', { type: 'button', class: 'anteaser', onclick: open }, icon('chart', 26), h('span', {}, h('small', {}, 'Analysis'), text), icon('next', 22));
   async function open() { const { openAnalysis } = await import('./screen.js'); openAnalysis(app, { ...d, back: () => { page.replaceWith(was); app.el = was; document.body.classList.add('dark'); app.layout(); }, mount: x => { page = x; was = app.el; was.replaceWith(x); app.el = x; document.body.classList.remove('dark'); } }); } let page = null, was = null;
   const mid = el.querySelector('.pgmid'), res = el.querySelector('.res'); if (mid) mid.insertBefore(b, mid.querySelector('.pgnews,.pgwatch,.pgbreak')); else if (res) { const at = res.querySelector('.final'); at ? at.after(h('div', { class: 'anteabox' }, b)) : res.prepend(b); } else return;
-  setTimeout(quiet(async () => { const [{ analyseSoftly, canShow }, S] = await Promise.all([import('../../analysis/analyse.js'), import('./screen.js')]); if (!canShow(d.log)) return b.remove(); const o = await analyseSoftly(d.log, {}, { ms: 4, alive: () => b.isConnected || app.el !== el }); if (o) { text.textContent = o.headline; if (d.at && d.log.me >= 0) Store.keepLine(d.at, o); } }), 60);
+  setTimeout(quiet(async () => { const [{ analyseSoftly, canShow }, S] = await Promise.all([import('../../analysis/analyse.js'), import('./screen.js')]); if (!canShow(d.log)) return b.remove(); const o = await analyseSoftly(d.log, { keys: keysOf(app) }, { ms: 4, alive: () => b.isConnected || app.el !== el }); if (o) { text.textContent = o.headline; if (d.at && d.log.me >= 0) Store.keepLine(d.at, o); } }), 60);
 }
 /** For the sheet of a stored match in Records: a button, or null when its log is not kept any more. */
 export function recordButton(app, entry, back) { const f = Store.find(entry); if (!f) return null; return btn('Analysis', async () => { const { openAnalysis } = await import('./screen.js'); document.querySelector('.veil')?.remove(); const log = f.log; if (!log) return app.notice('This match cannot be read any more.'); openAnalysis(app, { log, at: f.at, names: f.names, back }); }, { ic: 'chart', cls: 'go' }); }

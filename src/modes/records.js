@@ -2,6 +2,7 @@
 import { compactMatch, cycles, other } from './summary.js';
 import { whole } from './event.js';
 import { isObj } from '../shared/merge3.js';
+import { verdict } from '../shared/verdict.js';
 const KEY = 'biobuzz-drive.records.v1', EVENT = 'biobuzz-drive.event.v1', KEEP = 50, TOP = 20;
 let mem = {}; const stuck = new Set(); // fallback when localStorage is not available; stuck: what did not fit into it any more
 const read = k => { if (stuck.has(k)) return mem[k]; try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : mem[k] ?? null; } catch { return mem[k] ?? null; } };
@@ -27,16 +28,18 @@ export const dropEvent = () => write(EVENT, null);
 
 // ---- matches --------------------------------------------------------------------------------------------------------
 /** Build an entry from a finished sim. stats = DriverStats (optional). kind: 'match' | 'event' | 'draft'. */
-export function entryFrom(sim, me, { kind = 'match', label = '', stats = null, legal = true } = {}) {
+export function entryFrom(sim, me, { kind = 'match', label = '', stats = null, legal = true, skipped = false } = {}) {
   const m = compactMatch(sim), a = me.alliance, bot = r => r && ({ robot: r.spec.id, level: r.bot?.level || 'idle', slot: r.slot });
   const st = stats?.r?.[me.index], gaps = st ? cycles(st) : [];
-  return { at: Date.now(), kind, label, robot: me.spec.id, alliance: a, slot: me.slot, legal, red: m.red, blue: m.blue, cards: m.cards[me.index] || 0,
+  return { at: Date.now(), kind, label, robot: me.spec.id, alliance: a, slot: me.slot, legal, ...(skipped ? { skipped: true } : null), red: m.red, blue: m.blue, cards: m.cards[me.index] || 0,
     you: m[a].total, opp: m[other(a)].total, margin: m[a].total - m[other(a)].total,
     partner: bot(sim.robots.find(r => r !== me && r.alliance === a)) || null, opps: sim.robots.filter(r => r.alliance !== a).map(bot),
     stats: st ? { shots: st.shots, makes: Math.min(st.makes, st.shots), balls: st.got, dist: Math.round(st.dist), top: +st.top.toFixed(1), cycle: gaps.length ? +(gaps.reduce((a, x) => a + x, 0) / gaps.length).toFixed(1) : null } : null };
 }
-/** Matches count for the boards when somebody played against you and AUTO was legal. */
-export const ranked = e => e.legal && e.opps.length > 0;
+/** What the match was for you: won, lost, tied or RED CARD (2 in `cards`). */
+export const told = e => verdict({ you: e.you, opp: e.opp, card: e.cards > 1 });
+/** Matches count for the boards when somebody played against you, AUTO was legal and your team was not DISQUALIFIED. */
+export const ranked = e => e.legal && e.opps.length > 0, onBoard = e => ranked(e) && !told(e).card;
 export const formatOf = e => e.partner ? 'duo' : 'solo';
 const by = { margin: (a, b) => b.margin - a.margin || b.you - a.you || a.at - b.at, score: (a, b) => b.you - a.you || b.margin - a.margin || a.at - b.at };
 
@@ -44,17 +47,19 @@ const by = { margin: (a, b) => b.margin - a.margin || b.you - a.you || a.at - b.
 export function addMatch(entry) {
   const d = load(true), e = { id: d.next++, ...entry }, best = [];
   if (ranked(e)) {
-    const same = d.top.filter(x => formatOf(x) === formatOf(e));
+    const r = d.robots[e.robot] ||= { n: 0, wins: 0, margin: null, score: null, tips: null }; r.n++; r.wins += told(e).id === 'won';
+    if (onBoard(e)) {
+      const same = d.top.filter(x => formatOf(x) === formatOf(e));
     for (const [k, f] of [['margin', 'margin'], ['score', 'you']]) if (same.length && e[f] > Math.max(...same.map(x => x[f]))) best.push(k);
     const keep = new Set(), all = [...d.top, e]; for (const f of ['solo', 'duo']) for (const k in by) all.filter(x => formatOf(x) === f).sort(by[k]).slice(0, TOP).forEach(x => keep.add(x)); d.top = all.filter(x => keep.has(x));
-    const r = d.robots[e.robot] ||= { n: 0, wins: 0, margin: null, score: null, tips: null }; r.n++; r.wins += e.margin > 0 && !(e.cards > 1); /* a RED CARD is no win */
     for (const [k, v] of [['margin', e.margin], ['score', e.you], ['tips', e[e.alliance].tips]]) if (r[k] == null || v > r[k]) r[k] = v;
+    }
   }
   d.matches.unshift(e); d.matches.length = Math.min(d.matches.length, KEEP); write(KEY, d); return { entry: e, best };
 }
 export const history = () => load().matches;
-export const board = (format, sort, robot = null) => load().top.filter(e => formatOf(e) === format && (!robot || e.robot === robot)).sort(by[sort]).slice(0, TOP);
-export const robotBests = () => Object.entries(load().robots).map(([robot, r]) => ({ robot, ...r })).sort((a, b) => b.margin - a.margin);
+export const board = (format, sort, robot = null) => load().top.filter(e => onBoard(e) && formatOf(e) === format && (!robot || e.robot === robot)).sort(by[sort]).slice(0, TOP);
+export const robotBests = () => Object.entries(load().robots).map(([robot, r]) => ({ robot, ...r })).sort((a, b) => (b.margin ?? -1e9) - (a.margin ?? -1e9));
 
 // ---- drills ---------------------------------------------------------------------------------------------------------
 /** result = {value, time}. better(a,b) < 0 when a beats b. Returns true for a new personal best. */

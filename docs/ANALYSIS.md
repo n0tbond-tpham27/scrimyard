@@ -8,15 +8,26 @@ Records every match, tells the player what to practise next. Trained and checked
 | cycles.js | a robot's TELEOP cut into loads: collect, drive, aim, wait, shoot |
 | models.js, model.js | evaluators, and the trained tables (written by `src/analysis/train.py`, never by hand) |
 | analyse.js | log -> report, as a generator that works in slices (`analyseSoftly`) |
-| advice.js | the rules behind "points left on the table", headline, praise |
+| story.js | what the match was for one robot, as facts: won, lost, tied, RED CARD, by fouls; stopped early, never moved, no shot, no hit, few loads. Whom a text is about, and the names of the player's keys |
+| advice.js | the rules behind "points left on the table", what comes first, headline, praise |
+| words.js | the sentences of the screen that depend on the match |
 | store.js | last 8 logs, numbers of the last 60 matches (`biobuzz-drive.analysis.v1`) |
 | src/ui/analysis/index.js | `install(app)`: wraps `Play.create` and the results screen; `recordButton()` for Records |
 | screen.js, charts.js, live.js, analysis.css | the five tabs, hand-drawn SVG, the bar for spectators (`prefs.view.odds`, off) |
+
+`src/shared/verdict.js` decides won, lost, tied or RED CARD for ranked, records and analysis.
+
+## Texts
+A sentence may appear only when it is true for that match. Texts are written once, with `{You}`, `{your}`, `{robot}`; `voice()` fills in the player or "Blue 1". Orders ("hold Space") and drills are shown for the player's own robot only.
+`test/analysis-words.test.mjs` makes hundreds of strange matches (`test/paper.mjs`: no shots, all missed, never moved, only FLOWERS, only defence, RED CARD, tie, won by fouls, AUTO skipped, stopped early, another robot), looks at every sentence and works its numbers out again from the log. **A sentence without a check there fails the test.**
+"Balls in the CELL" and "Hit rate" count AUTO and TELEOP on every page; where only TELEOP is meant, the text says so.
 
 Hooks in other files: one line each in main.js (install; no 3D drawing behind the analysis), store.js (`odds`), screens.js (the switch), ui/modes/records.js (button), legal.js (what is stored). Order matters: `install` after the progress layer.
 
 ## Log
 `F`: 5 frames a second, per robot x mm, z mm, yaw 1/100 rad, balls on board, flags (`FLAG`). `S`: once a second, `HEAD` + `SIDE` for red and blue (`stateOf(row)` names them). `shots`: place, speed, distance and angle to the opening, load of the CELL, result `RES`. `gets`: pickups with source `SRC`. `tips`: weight in the CELL by robot. `calls`: fouls, warnings, cards. `phases`: [s, number in `PHASE`].
+Frame k is second k / 5, at every picture rate (until 23 December 2026 a screen with 50 pictures a second shifted the poses by up to half a minute; the training data were not touched by that).
+A load is at most 4 balls. Who collects while shooting fires more in a row: that is cut at the longest pause with a pickup (`on: 1` marks the later parts, which count as loads but not in the middle values of the cycle). The bot numbers in model.js were made before that cut; in three bot matches it touched 1 of about 70 loads.
 A shot is a hit when the ball is seen in the own upward CELL, as in the statistics. A miss is explained by where the ball crossed the plane of the opening, or by what it hit first.
 
 ## Data (dev folder `src/analysis`, not in the public copy)
@@ -76,6 +87,7 @@ Matches 10440 to 10559, not used to set the factors of the rules: 480 Medium bot
 
 Bots without a weakness are told "slow collecting" in 8 %, "small loads" 9 %, "a long way" 5 %, "misses" 3 % of matches. The 18 told "slow collecting" really had 24 points less than the others, so there it was mostly a bad match, not a false alarm. The 22 told "small loads" had only 4 less, and were told 9.
 Second check, mixed matches with a load limit by lot (`check_advice.py`): limit 1 cost 11 (weak) and 23 (strong), told 13 and 21; limit 2 cost 3 and 7, told 3 and 7; limit 3 cost 3 and 3, told 0 and 1.
+A robot counts as defending (`guard`) when it was next to opponents for 32 s, drove more metres towards them than they towards it, and brought fewer than 6 loads. Tried on 3 bot matches only: defenders 1.1 to 2.2 times as many metres, others at the same time in contact 0.5 to 0.9.
 Defence: each opposing defender cost a robot 3.5 +- 1.1 points. Not tested by lot: waiting for a TIP, bad places, stopping early, leftovers.
 The first version of the small-load rule claimed several times too much. Never add a rule without such a check.
 

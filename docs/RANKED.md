@@ -19,6 +19,8 @@ Even 2v2 matches with a rating and a division. Everything runs in the page and i
 - **One match is offered and stays** until it is played, so nobody can turn matches down for a better one. Going back before AUTO starts costs nothing.
 - **Leaving** is a loss, after a question that names the number. **Pausing** is free: nobody waits.
 - **A closed page or a crash** cannot be told from running away. So: once in ten ranked matches it does not count, after that it is a loss. A match that still runs in another tab is recognised by a Web Lock (or a sign of life every 5 s, 90 s of patience, where there are no locks).
+- **No open match any more** (logbook deleted during the match, or the same match ended in another tab): the result is shown, with the reason why it does not count.
+- A RED CARD is stored with the match (`card: 1`); older entries are recognised by a loss with more points.
 - **No pressure:** no daily goals, no streak that breaks by staying away, no loss of rating for a pause (it only becomes less certain, so that it adapts faster afterwards). The note after an hour of driving also appears here.
 
 ## Rating
@@ -102,7 +104,7 @@ Replays need the same version of the game: any change to `src/sim`, `src/game`, 
 |---|---|
 | `node --import ./test/loader.mjs --test test/ranked.test.mjs` | rating, matchmaking, seasons, logbook, storage, two tabs, replays |
 | `node --test server/test/solo.test.mjs` | the server checks a real match, refuses made-up ones, leaderboard |
-| `SIZES=land,port PART=look,pad,play,rules node src/front/shot.mjs src/front/ranked.mjs` | screens, controller, five placement matches, leaving, closed pages, two tabs. `desk` in a run of its own |
+| `SIZES=land,port PART=look,pad,play,rules,odd node src/front/shot.mjs src/front/ranked.mjs` | screens, controller, five placement matches, leaving, closed pages, two tabs. `desk` in a run of its own |
 | `node src/front/engines.mjs tapes.txt` | the same replays in Chrome, Firefox and WebKit. Make tapes with `test/ranked/tape.mjs` |
 
 ## Not done, limits

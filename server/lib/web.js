@@ -16,7 +16,7 @@ function robotForm(q, s, send, requests, ipOf) {
 }
 export function webHandler({ build, urls, status, requests, solo = null, ipOf = q => q.socket.remoteAddress || '?' }) {
   const cache = new Map(), page = () => { // the page learns that it comes from a server, and gets local fonts
-    let t = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').replace(/<link[^>]+fonts\.(googleapis|gstatic)\.com[^>]*>\s*/g, ''); const extra = `<meta name="scrimyard-server" content="${build}">\n${fs.existsSync(path.join(HERE, 'fonts/fonts.css')) ? '<link rel="stylesheet" href="./server/fonts/fonts.css">\n' : ''}`; return t.replace(/<meta charset="utf-8">\s*/i, m => m + extra); };
+    const own = path.join(ROOT, 'src/page.html'); /* the public copy: its index.html is packed for the web page and knows no server */ let t = fs.readFileSync(fs.existsSync(own) ? own : path.join(ROOT, 'index.html'), 'utf8').replace(/<link[^>]+fonts\.(googleapis|gstatic)\.com[^>]*>\s*/g, ''); const extra = `<meta name="scrimyard-server" content="${build}">\n${fs.existsSync(path.join(HERE, 'fonts/fonts.css')) ? '<link rel="stylesheet" href="./server/fonts/fonts.css">\n' : ''}`; return t.replace(/<meta charset="utf-8">\s*/i, m => m + extra); };
   const send = (q, s, code, type, body, extra = {}) => { s.writeHead(code, { ...HEAD, 'content-type': type, 'content-length': Buffer.byteLength(body), ...extra }); s.end(q.method === 'HEAD' ? undefined : body); };
   const file = (rel) => { let base = ROOT; if (rel.startsWith('server/fonts/')) base = path.dirname(path.resolve(HERE)); else if (!/^(src|vendor|assets)\//.test(rel)) return null; const f = path.join(base, rel); return f.startsWith(base) && !/(^|\/)\./.test(rel) ? f : null; };
   return (q, s) => {

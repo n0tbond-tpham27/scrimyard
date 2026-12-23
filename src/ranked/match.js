@@ -27,11 +27,12 @@ export const rate = (p, m, score) => rateMatch([{ id: 'me', rating: p }, asBot(m
 export const cfgOf = (m, me) => ({ v: 1, seed: m.seed, auto: me.auto, robots: [{ robot: me.robot, ...(me.variant ? { variant: me.variant } : null), side: m.side }, ...[m.partner, ...m.opps].map(b => ({ robot: b.robot, side: b.side, strength: b.strength, style: b.style }))] });
 
 /** Why the rating moved as it did: short facts, most important first. before/after = {r, rd}; p = chance before the match */
-export function reasons({ before, after, score, p, games, how = 'played', m }) {
+export function reasons({ before, after, score, p, games, how = 'played', card = false, m }) {
   const out = [], pc = Math.round(p * 100), d = Math.round(after.r) - Math.round(before.r), own = Math.round((before.r + m.partner.rating) / 2), foe = Math.round((m.opps[0].rating + m.opps[1].rating) / 2);
   if (how === 'left') out.push('You left the match, which counts as a loss.'); if (how === 'closed') out.push('The page closed during the match, for the second time in ten matches. That counts as a loss.');
-  out.push(score === 1 ? pc >= 55 ? `You won a match you were expected to win (${pc} %), so it brings a little less.` : pc <= 45 ? `You won with a ${pc} % chance. Beating stronger robots brings more.` : `You won an even match (${pc} %).`
-    : score === 0 ? pc <= 45 ? `You lost with a ${pc} % chance. A loss against stronger robots costs less.` : pc >= 55 ? `You lost a match you were expected to win (${pc} %), so it costs a little more.` : `You lost an even match (${pc} %).` : `A tie counts as half a win. You were expected to win ${pc} % of these.`);
+  if (card) out.push('A RED CARD counts as a loss, whatever the score.');
+  out.push(how !== 'played' || card ? `Before the match your chance to win was ${pc} %.` : score === 1 ? pc >= 55 ? `You won a match you were expected to win (${pc} %), so it brings a little less than winning an even match.` : pc <= 45 ? `You won with a ${pc} % chance. Beating stronger robots brings more.` : `You won an even match (${pc} %).`
+    : score === 0 ? pc <= 45 ? `You lost with a ${pc} % chance. A loss against stronger robots costs less.` : pc >= 55 ? `You lost a match you were expected to win (${pc} %), so it costs a little more than losing an even match.` : `You lost an even match (${pc} %).` : `A tie counts as half a win. You were expected to win ${pc} % of these.`);
   out.push(`Your side was rated ${own} on average, the others ${foe}.`);
   if (before.rd > 130) out.push(games < PLACEMENT ? 'We know little about your driving yet, so the first matches move your rating a lot.' : 'Your rating is still settling, so it moves in big steps.'); else if (Math.abs(d) <= 12) out.push('Your rating is well known by now, so one match moves it little.');
   return out;
