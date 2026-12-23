@@ -22,7 +22,7 @@ export function paintPlate(canvas, { text, alliance = 'red', style = 'plain' }) 
   const room = { champion: 160, stencil: 206, comb: 152 }[style] || 224; let s = { hazard: 66, frame: 70, blueprint: 70, night: 72 }[style] || 78; g.textAlign = 'center'; g.textBaseline = 'middle'; do { g.font = `700 ${s}px ${FACE}`; s -= 4; } while (g.measureText(text).width > room && s > 20);
   g.fillStyle = '#fff'; g.fillText(text, W / 2, H / 2 + 4 - (style === 'blueprint' ? 7 : 0)); if (style === 'stencil') { g.fillStyle = c; g.fillRect(0, H / 2 - 1, W, 4); } return canvas;
 }
-/** Restyle the plates RobotView has put on. Returns 1, or 0 for robots whose CAD carries its own number sign. */
+/** Restyle the plates RobotView has put on. Returns how many. */
 export function dressPlates(view, { text, alliance, style }) {
   let n = 0, tex = null; for (const m of view.group.children) if (m.userData.plate) { if (!tex) { const old = m.material.map; tex = new THREE.CanvasTexture(paintPlate(document.createElement('canvas'), { text, alliance, style })); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; m.material.map = tex; old.dispose(); } n++; } return n;
 }

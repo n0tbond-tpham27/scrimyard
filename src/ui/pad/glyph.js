@@ -23,6 +23,11 @@ export const stick = side => h('span', { class: 'gk stk', role: 'img', 'aria-lab
 export function forAction(a, input) { const b = input.gp[a]; if (!b) return null; if (b[0] === 'a') { const right = (+b.slice(1) > 1) !== (prefs.pad.swap && !input.pads.cur?.one); return stick(right ? 'R' : 'L'); } return h('span', { class: 'gks' }, b.split('+').map(x => glyph(+x.slice(1), input))); }
 /** 'Hold {shoot}. It aims for you.' with pictures on a pad and key names on a keyboard. */
 export function say(text, input) { return text.split(/(\{\w+\})/).filter(Boolean).map(t => { const a = /^\{(\w+)\}$/.exec(t)?.[1]; if (!a) return t; return input.device === 'gamepad' ? forAction(a, input) || h('b', {}, 'a button of your choice') : h('b', {}, keyName(prefs.kb[a]?.[0])); }); }
+/** The control for an action in one word: 'Space' on a keyboard, 'RT' on a pad, 'Shoot' (what the button says) on a touch screen. touch: the page is driven by touch. */
+export const TOUCH = { shoot: 'Shoot', reverse: 'Reverse', flower: 'Flower', nectar: 'Nectar', intake: 'Intake', aim: 'Aim' };
+export const named = (a, input, touch) => input.device === 'gamepad' ? input.gp[a] ? input.name(input.gp[a]) : 'a button of your choice' : touch ? TOUCH[a] || a : keyName(prefs.kb[a]?.[0]);
+/** say() that also knows the touch buttons. */
+export const tell = (text, input, touch) => touch && input.device !== 'gamepad' ? text.split(/(\{\w+\})/).filter(Boolean).map(t => { const a = /^\{(\w+)\}$/.exec(t)?.[1]; return a ? h('b', {}, TOUCH[a] || a) : t; }) : say(text, input);
 /** [yes, back] in the menus. A pad without those two buttons uses the first ones it has. */
 export function menuButtons(input) { const [brand, o] = who(input), y = yesButton(brand, o), have = input.pads.cur?.have, l = [y, 1 - y, 2, 3, 4, 5, 6, 7, 8, 10, 11, 9, 16].filter(i => !have || have[i]); return [l[0] ?? 0, l[1] ?? -1]; }
 export { who as padStyle };

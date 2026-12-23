@@ -34,10 +34,10 @@ export function plan(root, movers = [], { skip = () => false, small = true, late
   const at = new Map(movers.map((m, i) => [m.o, i + 1])), up = o => { while (o && o !== root) { if (at.has(o)) return at.get(o); o = o.parent; } return 0; };
   const parts = movers.map(m => { M.multiplyMatrices(I, m.o.matrixWorld); const s = m.o.matrixWorld.getMaxScaleOnAxis(); return { up: up(m.o.parent), at: new THREE.Vector3().setFromMatrixPosition(M).toArray(), axis: m.axis.clone().transformDirection(M).toArray(), s }; });
   const list = [], gone = []; root.traverse(o => { if (o.isMesh && !skip(o) && paintable(o)) list.push(o); });
-  const paints = [], known = new Map(), sets = new Map(), box = new THREE.Box3(), done = [];
+  let sign = -1; /* the paint of the number sign (sign.js) */ const paints = [], known = new Map(), sets = new Map(), box = new THREE.Box3(), done = [];
   for (const o of list) {
     const m = o.material, e = m.emissive.r + m.emissive.g + m.emissive.b > 0 && m.color.r ? m.emissive.r * m.emissiveIntensity / m.color.r : 0, c = [m.color.r, m.color.g, m.color.b, m.roughness, m.metalness, e, 0, 0], k = c.map(x => x.toFixed(5)).join();
-    let p = known.get(k); if (p === undefined) { if (paints.length >= PAINTS) continue; /* one paint too many: this part stays a mesh of its own */ known.set(k, p = paints.length); paints.push(c); }
+    let p = known.get(k); if (p === undefined) { if (paints.length >= PAINTS) continue; /* one paint too many: this part stays a mesh of its own */ known.set(k, p = paints.length); paints.push(c); if (m.name === 'sign') sign = p; }
     const g = o.geometry, pos = g.attributes.position, nor = g.attributes.normal, n = pos.count, P = new Float32Array(n * 3), Q = new Int8Array(n * 4); M.multiplyMatrices(I, o.matrixWorld); N.getNormalMatrix(M);
     const m4 = M.elements, m3 = N.elements, p0 = raw(pos), n0 = nor && raw(nor); let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
     for (let i = 0, j = p0.at; i < n; i++, j += p0.step) {
@@ -68,14 +68,15 @@ export function plan(root, movers = [], { skip = () => false, small = true, late
     const r = full.map(f => { const src = f.geo.index.array, early = less(src, f.early), all = f.early === src.length ? early : less(src, src.length); return { both: f.both, geo: geo(Idx.from(all)), early: early.length }; }); rough.set(cell, r); return r;
   };
   const table = new Float32Array(PAINTS * 8); paints.forEach((c, i) => table.set(c, i * 8));
-  return { parts, gone: new Set(gone), seen: seenBy, shadows, table, box: new THREE.Vector4(small ? mid.x : 0, small ? mid.y : 0, small ? mid.z : 0, half), free() { for (const s of [...seenBy, ...full, ...[...rough.values()].flat()]) s.geo.dispose(); } };
+  return { parts, gone: new Set(gone), seen: seenBy, shadows, table, sign, box: new THREE.Vector4(small ? mid.x : 0, small ? mid.y : 0, small ? mid.z : 0, half), free() { for (const s of [...seenBy, ...full, ...[...rough.values()].flat()]) s.geo.dispose(); } };
 }
 
 /** One model on the field, drawn after a plan. Add `group` to the scene, turn parts with turn(i, angle). */
 export class Painted {
-  constructor(plan, { receive = true, cast = true, cell = 0, order = 0, look = {} } = {}) {
+  constructor(plan, { receive = true, cast = true, cell = 0, order = 0, look = {}, tint = null } = {}) { // tint: THREE.Color of the number sign, for this one only
     this.plan = plan; const t = this.table = new Float32Array(PARTS * 12); for (let i = 0; i < PARTS; i++) t[i * 12] = t[i * 12 + 5] = t[i * 12 + 10] = 1; this.angle = new Float32Array(plan.parts.length); this.dirty = false;
-    const tables = { uPart: { value: t }, uPaint: { value: plan.table }, uBox: { value: plan.box } }; this.group = new THREE.Group(); this.group.name = 'painted'; this.mats = []; this.seen = []; this.shadows = [];
+    const table = tint && plan.sign >= 0 ? plan.table.slice() : plan.table; if (table !== plan.table) table.set([tint.r, tint.g, tint.b], plan.sign * 8);
+    const tables = { uPart: { value: t }, uPaint: { value: table }, uBox: { value: plan.box } }; this.group = new THREE.Group(); this.group.name = 'painted'; this.mats = []; this.seen = []; this.shadows = [];
     const add = (M, s, hook, key, more) => { const m = new M({ side: s.both ? THREE.DoubleSide : THREE.FrontSide, ...more }); m.userData.tables = tables; m.onBeforeCompile = hook; m.customProgramCacheKey = key; this.mats.push(m); return m; };
     for (const s of plan.seen) { const mesh = new THREE.Mesh(s.geo, add(THREE.MeshStandardMaterial, s, seen, seenKey, look)); mesh.receiveShadow = receive; mesh.renderOrder = order; this.seen.push(mesh); this.group.add(mesh); }
     this.casts = cast ? plan.shadows(cell) : []; for (const s of this.casts) { const mesh = new THREE.Mesh(s.geo, this.seen.find((_, i) => plan.seen[i].both === s.both).material); /* only its side counts here */ mesh.customDepthMaterial = add(THREE.MeshDepthMaterial, s, shade, shadeKey); mesh.castShadow = true; mesh.layers.set(SHADOW_LAYER); this.shadows.push(mesh); this.group.add(mesh); }

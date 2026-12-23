@@ -17,10 +17,9 @@ import { lineUp } from './startSpots.js';
 import { plateNumber } from './specs.js';
 import { prefs, save, isTouch } from './store.js';
 import { sfx, drone, hush } from './audio.js';
-import { forAction, say as rich } from './pad/glyph.js';
+import { forAction, named, tell } from './pad/glyph.js';
 import { FlowerAssist, canEmpty, dropsNectar, flowerPrompt, flowerWhy } from './flower.js';
 
-const SIGNED = new Set(['lambdabot', 'vespa']); // their CAD already carries a red number sign
 let arena = null, fieldView = null, building = null; // built once, kept between matches
 const TQ = new THREE.Quaternion(), other = a => a === 'red' ? 'blue' : 'red', lerp = (a, b, t) => a + (b - a) * t;
 export async function buildVenue(renderer, fieldData, mobile, onProgress) {
@@ -44,7 +43,7 @@ export class Play {
   constructor(app, cfg = null) { this.app = app; this.cfg = cfg; /* set by a mode (docs/MODES.md), null for an ordinary match */ this.acc = 0; this.paused = true; this.manual = null; this.fps = 60; this.simMs = 0; this.slowFor = 0; this.fN = this.saidT = this.hintT = 0; }
   async build(onProgress) {
     const { app } = this, wait = app.gate?.wait || (p => p) /* ends with an error when the player cancels */, game = this.online = this.cfg?.online || null; if (game) this.cfg = { mode: game.mode, robots: game.robots, watch: game.role === 'spectator', noReset: !game.host, online: game };
-    const { cfg } = this, S = cfg ? { ...prefs.setup, mode: cfg.mode, alliance: cfg.robots[0].alliance, slot: cfg.robots[0].slot, driveAuto: false } : app.coaching ? { ...prefs.setup, mode: 'practice', practiceBots: false, slot: 1, start: null, turn: 0, calibration: 'official' } : prefs.setup, me = cfg ? cfg.robots[0].spec : withVariant(getSpec(prefs.robot), prefs.variant[prefs.robot]), all = allSpecs(), bag = [], any = () => { if (!bag.length) bag.push(...(all.length > 1 ? all.filter(s => s.id !== me.id) : all)); return bag.splice(Math.random() * bag.length | 0, 1)[0]; }, /* each other robot once before any comes twice */ pick = v => v === 'none' ? null : v === 'auto' ? any() : getSpec(v) || any();
+    const { cfg } = this, S = cfg ? { ...prefs.setup, mode: cfg.mode, alliance: cfg.robots[0].alliance, slot: cfg.robots[0].slot, driveAuto: false } : app.coaching ? { ...prefs.setup, mode: 'practice', practiceBots: false, slot: 1, start: null, turn: 0, calibration: 'official' } : app.trying ? { ...prefs.setup, mode: 'practice' } : prefs.setup, me = cfg ? cfg.robots[0].spec : withVariant(getSpec(prefs.robot), prefs.variant[prefs.robot]), all = allSpecs(), bag = [], any = () => { if (!bag.length) bag.push(...(all.length > 1 ? all.filter(s => s.id !== me.id) : all)); return bag.splice(Math.random() * bag.length | 0, 1)[0]; }, /* each other robot once before any comes twice */ pick = v => v === 'none' ? null : v === 'auto' ? any() : getSpec(v) || any();
     const robots = [{ spec: me, alliance: S.alliance, slot: S.slot, controller: 'player' }], add = (v, a, n, level, style) => { const spec = pick(v); if (spec) robots.push({ spec, alliance: a, slot: n, controller: 'bot', bot: { level, style } }); };
     if (cfg) robots.splice(0, 1, ...cfg.robots.map(r => ({ ...r, plate: r.plate || (game && r.name) || undefined }))); else if (S.mode === 'match' || S.practiceBots) {
     add(S.partner, S.alliance, 3 - S.slot, S.partnerLevel, 'offense');
@@ -55,7 +54,7 @@ export class Play {
     this.me = this.sim.robots[0]; this.flower = cfg?.watch ? null : new FlowerAssist(this.sim, this.me); this.tank = me.drive?.type === 'tank'; this.stats = new DriverStats(this.sim, this.me);
     this.scene = arena.scene; this.rig = new CameraRig(); this.rig.set(cfg?.watch ? 'broadcast' : prefs.view.camera); arena.stand[S.alliance].visible = false; arena.stand[other(S.alliance)].visible = true;
     const lo = app.mobile || app.quality === 'low', part = robots.map(() => 0), prog = (i, v) => { part[i] = v; onProgress?.(part.reduce((a, b) => a + b, 0) / part.length); };
-    this.views = robots.map((r, i) => { const v = new RobotView(r.spec, { alliance: r.alliance, lo: i > 0 || lo, simple: i > 0, cell: cellOf(app.mobile), plate: r.plate ? r.plate : SIGNED.has(r.spec.id) && r.alliance === 'red' && !(i === 0 && prefs.number) ? null : i === 0 && prefs.number || plateNumber(r.spec, (r.alliance === 'red' ? 'R' : 'B') + r.slot) }); this.scene.add(v.group); return v; });
+    this.views = robots.map((r, i) => { const v = new RobotView(r.spec, { alliance: r.alliance, lo: i > 0 || lo, simple: i > 0, cell: cellOf(app.mobile), plate: r.plate || i === 0 && prefs.number || plateNumber(r.spec, (r.alliance === 'red' ? 'R' : 'B') + r.slot) }); this.scene.add(v.group); return v; });
     await wait(Promise.all(this.views.map((v, i) => v.load(p => prog(i, p)).finally(() => prog(i, 1)))));
     this.extras(); fieldView.reset?.(this.sim);
     this.touch = isTouch() || app.forceTouch ? buildTouch(app.input, me && { spec: me }) : null;
@@ -115,7 +114,7 @@ export class Play {
   /** 'Hold B: empty FLOWER', with the button of the device in use */
   flowerTip() {
     const A = this.flower, I = this.app.input, say = this.saidT > 0 && !this.bare && this.said; if (!A) return; const t = say || (prefs.flowerAssist && this.app.screen === 'play' && !this.bare && ['teleop', 'practice'].includes(this.sim.match.phase) ? flowerPrompt(A) : dropsNectar(this.me.spec) && A.nectar ? 'Hold {flower}: drop NECTAR' : ''), k = t + I.device + (I.device === 'gamepad' ? this.app.pad.sig() : prefs.kb.flower + prefs.kb.intake + prefs.kb.shoot); if (k === this.tipK) return; this.tipK = k;
-    this.tipBox ||= this.hud.root.appendChild(h('div', { class: 'fprompt', role: 'status' })); this.tipBox.hidden = !t; this.tipBox.classList.toggle('why', !!say); if (t) this.tipBox.replaceChildren(...(this.touch && I.device !== 'gamepad' ? [t.replace(/\{(\w)(\w+)\}/g, (_, a, b) => a.toUpperCase() + b)] : rich(t, I)));
+    this.tipBox ||= this.hud.root.appendChild(h('div', { class: 'fprompt', role: 'status' })); this.tipBox.hidden = !t; this.tipBox.classList.toggle('why', !!say); if (t) this.tipBox.replaceChildren(...tell(t, I, !!this.touch));
   }
   /** What the touch controls need to point the robot. */
   aimInfo() { const { me } = this, o = this.sim.field.hives[me.alliance].opening().center, D = Math.PI / 180; return { rate: me.angvel?.y || 0, held: me.held.length, launch: ((me.spec.shooter?.azimuthDeg || 0) + (me.telemetry?.turretDeg || 0)) * D, goal: Math.atan2(me.pos.z - (o.z ?? o[2]), (o.x ?? o[0]) - me.pos.x) }; }
@@ -142,6 +141,7 @@ export class Play {
       if (e.phase === 'settle') { sfx.end(); hud.say('Time', 'Waiting for everything to come to rest', 4000); }
     } else if (e.type === 'hiveTip') { sfx.tip(mine); this.app.input.rumble(mine ? .8 : .3, 260); hud.toast(`${name} HIVE tipped, +20`, e.alliance); if (mine) hud.say('+20', null, 900); }
     else if (e.type === 'foul') { sfx.foul(); const by = this.sim.robots[e.robot]; let near = null; if (by && /^G4(02|21)/.test(e.rule)) for (const r of this.sim.robots) { const d = Math.hypot(r.pos.x - by.pos.x, r.pos.z - by.pos.z); if (r.alliance !== by.alliance && d < .75 && (!near || d < near.d)) near = { d, r }; } hud.foul(by ? stationName(by) : name, near && stationName(near.r), e.alliance, e.rule, e.text || '', e.points); }
+    else if (e.type === 'score') { if (mine) this.scoreFell(e); }
     else if (e.type === 'card') hud.toast(`${name} ${e.color || e.level || ''} card${e.rule ? ', ' + e.rule : ''}: ${e.text || ''}`, 'foul ' + e.alliance, 5200);
     else if (e.type === 'info') hud.toast(`${name}: ${e.text || ''}`, e.alliance, 3000);
     else if (e.type === 'warning') hud.toast(`${name} warning${e.rule ? ', ' + e.rule : ''}: ${e.text || ''}`, e.alliance, 4200);
@@ -149,11 +149,17 @@ export class Play {
     else if (e.type === 'shot') { const own = (e.robot ?? e.index) === me.index; sfx.shot(own ? 1 : .4, this.sim.robots[e.robot ?? e.index]?.spec.shooter?.type === 'catapult'); if (own) this.app.input.rumble(.35, 70, true); }
     else if (e.type === 'intake') { if ((e.robot ?? e.index) === me.index) sfx.intake(); }
     else if (e.type === 'righted') { if (e.robot === me.index) hud.toast('Back on its wheels', me.alliance, 1600); }
-    else if (e.type === 'jam') { if ((e.robot ?? e.index) === me.index) hud.toast(this.app.input.device === 'gamepad' ? `Jam. Hold ${this.app.input.name(this.app.input.gp.reverse)} to clear it.` : 'Jam. Hold reverse to clear it.', '', 2600); }
+    else if (e.type === 'jam') { if ((e.robot ?? e.index) === me.index) hud.toast(`Jam. Hold ${named('reverse', this.app.input, !!this.touch)} to clear it.`, '', 2600); }
     else if (e.type === 'collision' || e.type === 'bump') { const v = e.speed || e.dv || 1; sfx.bump(v); this.app.input.rumble(Math.min(1, v / 3), 110); }
     else if (e.type === 'ballHit' || e.type === 'hit') sfx.hit(e.speed || e.v || 2);
     else if (e.type === 'pin' && e.pinned === me.index) hud.toast(`You are being pinned, ${e.count} s`, other(me.alliance), 1100);
     else if (e.type === 'matchEnd') { this.aborted = e.aborted; if (e.aborted) sfx.abort(); hud.say(e.aborted ? 'Match stopped' : 'Final', null, 1500); setTimeout(() => this.app.session === this && this.app.finish(), this.app.testMode ? 0 : 1600); }
+  }
+  /** The score shows what would count if the match ended now, so it also goes down. Said once per reason, or it looks like a fault. */
+  scoreFell(e) {
+    const t = this.sim.match.score[this.me.alliance].tele, was = this.tele || t; this.tele = { ...t }; if (e.delta >= 0 || this.coach && !this.coach.over || this.sim.match.phase === 'settle' || this.cfg?.watch || this.drill) return;
+    const told = this.fell ||= new Set(), once = (k, s) => { if (t[k] < was[k] && !told.has(k)) { told.add(k); this.hud.toast(`Score −${was[k] - t[k]}: ${s}`, this.me.alliance, 6000); } };
+    once('garden', 'a ball left your GARDEN. Balls there count 1 point each at the end.'); once('park', 'you left the LOADING ZONE. PARK counts at the end.');
   }
   /** Tell the driver early when this robot has no shot at all (some variants really cannot reach the CELL). */
   checkReach() { if (this.reachDone || this.sim.time < 1.5 || this.sim.field.hives[this.me.alliance].state !== 'stable') return; this.reachDone = true; try { if (this.me.shooter && shotEnvelope(this.sim, this.me) === null) this.hud.toast('This robot cannot reach the CELL from anywhere. Play it for collecting and defence.', '', 7000); } catch {} }

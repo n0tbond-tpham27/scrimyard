@@ -135,7 +135,7 @@ export class FlowerAssist {
 export function flowerPrompt(A) {
   const me = A.me; if (me.enabled === false || A.job || A.done) return ''; const nectar = A.nectar > 0;
   if (A.find()) return A.place ? `Hold {flower}: put ${nectar ? 'NECTAR' : 'POLLEN'} in the FLOWER` : 'Hold {flower}: empty FLOWER';
-  if (dropsNectar(me.spec) && nectar) return 'Hold {flower}: drop NECTAR'; return canEmpty(me.spec) && A.held >= LIMIT && A.close(0.8, f => { const b = f.bottomBall(); return b && !isNectar(b); }) ? 'Full: shoot first, then hold {flower} here' : '';
+  if (dropsNectar(me.spec) && nectar) return 'Hold {flower}: drop NECTAR'; return canEmpty(me.spec) && A.held >= LIMIT && A.close(0.8, f => { const b = f.bottomBall(); return b && !isNectar(b); }) ? 'Full: shoot first. Then {flower} here takes the POLLEN out' : '';
 }
 /** The button was pressed and there is nothing to do: say why. */
 export function flowerWhy(A) {

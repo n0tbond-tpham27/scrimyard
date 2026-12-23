@@ -3,6 +3,7 @@ import { h, icon } from './dom.js';
 import { prefs } from './store.js';
 import { view } from './view.js';
 import { fmtClock, showClock } from './clock.js';
+import { named } from './pad/glyph.js';
 export { fmtClock };
 
 const HEX = 'M0-8L7-4V4L0 8L-7 4V-4Z';
@@ -14,7 +15,7 @@ const comb = () => { // 10 cells, two staggered rows
 const tilt = () => h('span', { html: '<svg class="tilt" viewBox="-21 -15 42 34" aria-hidden="true"><path d="M-7 18L0 0L7 18" fill="none" stroke="currentColor" stroke-width="2.2" opacity=".55"/><g><path d="M-17 0H17" stroke="currentColor" stroke-width="2.6"/><path d="M-19-9V2H-9V-9M9-9V2H19V-9" fill="none" stroke="currentColor" stroke-width="2.6"/></g></svg>' }).firstChild;
 
 /** What the lamp says for each state of Play.shotState(). */
-const LAMP = { ready: 'Shoot', wait: 'Aiming', spin: 'Spinning up', empty: 'Empty', nectar: 'NECTAR only: drop it', wrong: 'Wrong side', far: 'Too far: go closer', close: 'Too close: back up', blocked: 'Other HIVE in the way', angle: 'Bad angle', moving: 'Drive slower', turning: 'Turn slower', tipping: 'HIVE tipping', jam: 'Jammed, reverse' };
+const LAMP = { ready: 'Shoot', wait: 'Aiming', spin: 'Spinning up', empty: 'Empty', nectar: 'NECTAR only: drop it', wrong: 'Wrong side: go round the HIVE', far: 'Too far: go closer', close: 'Too close: back up', blocked: 'Other HIVE in the way', angle: 'Bad angle', moving: 'Drive slower', turning: 'Turn slower', tipping: 'HIVE tipping' };
 export class Hud {
   constructor({ alliance, practice, tank, actions, touch }) {
     this.alliance = alliance; this.touch = touch; this.practice = practice; this.n = 0; this.hist = [];
@@ -52,7 +53,7 @@ export class Hud {
     this.foulCard?.remove(); this.root.classList.add('busy'); clearTimeout(this.ft); this.ft = setTimeout(() => { this.root.classList.remove('busy'); const l = this.late || []; this.late = null; for (const t of l) this.toast(...t); }, 4200); const e = this.foulCard = h('div', { class: 'foulcard ' + alliance, role: 'alert' }, h('b', {}, whom ? `${who} fouled ${whom}` : `Foul on ${who}`), h('span', {}, `${text.charAt(0).toUpperCase()}${text.slice(1)} (${rule})`), points ? h('strong', {}, `+${points} ${alliance === 'red' ? 'Blue' : 'Red'}`) : ''); this.root.append(e); setTimeout(() => e.remove(), 4200);
   }
   /** Touch: the strip under the HIVE counters says what to do next. */
-  state(why) { if (!this.touch || why === this.why) return; this.why = why; this.own.classList.toggle('quiet', why === 'ready' || why === 'wait'); const a = this.alliance; this.lamp.textContent = { ready: 'Hold Shoot', wait: 'Aiming', empty: 'Collect POLLEN', nectar: 'NECTAR only: drop it', close: 'Too close, back up', blocked: 'Other HIVE in the way, move', moving: 'Drive slower', turning: 'Turn slower', wrong: `Go to the open side of the ${a} HIVE`, far: 'Too far, move closer', angle: 'No clear shot, move a little', tipping: 'HIVE tipping, wait', jam: 'Jammed, hold Out', over: this.drop ? 'Over 4 balls, drop NECTAR' : 'Over 4 balls, hold Out' }[why]; }
+  state(why) { if (!this.touch || why === this.why) return; this.why = why; this.own.classList.toggle('quiet', why === 'ready' || why === 'wait'); const a = this.alliance; this.lamp.textContent = { ready: 'Hold Shoot', wait: 'Aiming', empty: 'Collect POLLEN', nectar: 'NECTAR only: drop it', close: 'Too close, back up', blocked: 'Other HIVE in the way, move', moving: 'Drive slower', turning: 'Turn slower', wrong: `Go to the open side of the ${a} HIVE`, far: 'Too far, move closer', angle: 'No clear shot, move a little', tipping: 'HIVE tipping, wait', jam: 'Jammed, hold Reverse', over: this.drop ? 'Over 4 balls, drop NECTAR' : 'Over 4 balls, hold Reverse' }[why]; }
   hide(on) { this.root.classList.toggle('bare', on); }
   say(big, small, ms = 1600) { clearTimeout(this.bt); this.banner.hidden = !big; if (!big) return; this.banner.replaceChildren(big, small ? h('small', {}, small) : ''); if (ms) this.bt = setTimeout(() => { this.banner.hidden = true; }, ms); }
 
@@ -70,7 +71,7 @@ export class Hud {
       set(this.rpm, cat ? 'Catapult' : `${Math.round((t.flywheelRPM || 0) / 10) * 10} rpm`); set(this.tgt, cat ? '' : t.targetRPM ? Math.round(t.targetRPM / 10) * 10 : '');
       const frac = cat ? (t.ready ? 1 : .3) : Math.min(1, (t.flywheelRPM || 0) / full); this.fill.style.transform = `scaleX(${frac.toFixed(3)})`; this.mark.style.left = `${Math.min(100, (t.targetRPM || 0) / full * 100)}%`; this.mark.hidden = cat || !t.targetRPM;
       const held = me.held || [], why = extra.why, ready = why === 'ready'; this.own.classList.toggle('ready', ready); this.own.classList.toggle('jam', !!t.jam); this.own.classList.toggle('over', !!t.over);
-      if (!this.touch) set(this.lamp, why === 'over' ? this.drop ? 'Over 4, drop NECTAR' : 'Over 4, reverse' : LAMP[why] || (extra.input?.device === 'gamepad' && extra.input.gp.shoot ? 'Hold ' + extra.input.name(extra.input.gp.shoot) : 'Hold shoot'));
+      if (!this.touch) { const key = a => named(a, extra.input); set(this.lamp, why === 'over' ? this.drop ? 'Over 4, drop NECTAR' : `Over 4, hold ${key('reverse')}` : why === 'jam' ? `Jammed, hold ${key('reverse')}` : LAMP[why] || `Hold ${key('shoot')}`); }
       this.slots.forEach((s, i) => { const c = 'slot ' + (held[i]?.kind || ''); if (s.className !== c) s.className = c; }); if (this.tag) { const n = held.length; this.pips.forEach((s, i) => { const c = held[i]?.kind || ''; if (s.className !== c) s.className = c; }); if (n !== this.tagN) { if (n < this.tagN) { this.tag.classList.remove('kick'); void this.tag.offsetWidth; this.tag.classList.add('kick'); } this.tagN = n; } this.tag.classList.toggle('ready', ready); this.tag.classList.toggle('empty', !n); this.tag.classList.toggle('over', !!t.over); }
       set(this.batt, `${(t.battery ?? 12.6).toFixed(1)} V`);
       const chips = [...(extra.intake ? [{ on: ['Intake ON', 'on'], off: ['Intake OFF', 'off'], full: ['FULL: shoot first', 'full'], rev: ['Reversing', 'on'] }[extra.intake]] : []), [extra.camera, 0], [extra.centric, 0], [extra.autoAim ? 'Auto-aim' : 'Manual aim', extra.autoAim], ...(extra.spin ? [['Pre-spin', 1]] : []), ...(extra.trim ? [[extra.trim, 'full']] : []), ...(extra.slow ? [['Slow', 1]] : [])], key = JSON.stringify(chips);

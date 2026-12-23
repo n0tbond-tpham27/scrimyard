@@ -1,7 +1,7 @@
 // Who designed each robot, with links to them, and the form for sending in your own robot.
 import { h, btn, icon } from './dom.js';
 import { allSpecs } from '../render/assets.js';
-import { isOurs, teamLine } from './specs.js';
+import { teamLine } from './specs.js';
 import { prefs, save } from './store.js';
 import { CONTACT, SERVED, STATIC, ISSUES } from './contact.js';
 
@@ -15,7 +15,7 @@ export const CREDITS = {
 export const creditOf = s => CREDITS[s.id] || { who: s.builder || teamLine(s) || 'the maker', links: /^https:\/\//.test(s.source?.url || '') ? [['Source', s.source.url]] : [] };
 const ext = (label, href, cls = 'tlink', who = '') => h('a', { class: cls, href, target: '_blank', rel: 'noopener noreferrer', 'aria-label': who ? `${label}, ${who} (opens a new tab)` : null }, h('span', {}, label), icon('link', 18));
 /** The credit card shown with a robot in the garage. */
-export const creditCard = s => { const c = creditOf(s); return h('div', { class: 'credit' }, h('p', {}, isOurs(s) ? 'Our own robot, by ' : 'Original design by ', h('b', {}, c.who)), h('div', { class: 'tlinks' }, c.links.map(([l, u]) => ext(l, u, 'tlink', c.who)))); };
+export const creditCard = s => { const c = creditOf(s); return h('div', { class: 'credit' }, h('p', {}, 'Original design by ', h('b', {}, c.who)), h('div', { class: 'tlinks' }, c.links.map(([l, u]) => ext(l, u, 'tlink', c.who)))); };
 
 // ---- teams ----------------------------------------------------------------------------------------------------------
 const page = (app, title, body, back = () => app.go('you')) => h('main', { class: 'screen opaque teams' }, h('header', { class: 'topbar' }, h('button', { type: 'button', class: 'round', 'aria-label': 'Back', onclick: back }, icon('back')), h('h2', { tabindex: '-1' }, title)), body);

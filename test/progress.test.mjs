@@ -66,3 +66,4 @@ test('replay: clip, slow motion and a camera that moves from the first frame to 
 test('break note: only after an hour without a real pause', () => {
   fresh(); let now = 1e12; for (let i = 0; i < 19; i++) { now += 18e4; Breaks.played(180, now); } assert.equal(Breaks.due(now), false); now += 18e4; Breaks.played(180, now); assert.equal(Breaks.due(now), true); Breaks.dismiss(); assert.equal(Breaks.due(now), false); Breaks.played(3500, now); now += 21 * 6e4; Breaks.played(180, now); assert.equal(Breaks.due(now), false);
 });
+test('a feat that needs a kind of robot is shown when there is one, or when it is earned', () => { fresh(); const has = l => Feats.openFeats(l).some(f => f.id === 'starter'); assert.equal(has([{ category: 'team' }]), false); assert.equal(has([{ category: 'starter' }]), true); assert.equal(Feats.openFeats([]).length, Feats.FEATS.length - 1); Store.get().feats.starter = 1; assert.equal(has([]), true); fresh(); });

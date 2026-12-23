@@ -1,7 +1,8 @@
 // Plain-language facts about a robot, computed from its spec.
 import { MOTORS } from '../shared/constants.js';
 export const OUR_TEAM = '36789';
-export const isOurs = s => s.id === 'lambdabot' || String(s.team) === OUR_TEAM;
+/** The robot of the team behind this game. On screen it is named after the team, as every other robot is. */
+export const OUR_NAME = 'Lambda Robotics', isOurs = s => s.id === 'lambdabot' || String(s.team) === OUR_TEAM;
 export const teamLine = s => { const t = s.team ? /^\d+$/.test(String(s.team)) ? 'Team ' + s.team : String(s.team) : '', b = s.builder || ''; return !t || b.includes(String(s.team)) ? b || t : b ? `${b}, ${t.toLowerCase()}` : t; };
 export const plateNumber = (s, fallback) => { const d = String(s.team ?? '').match(/\d{2,5}/); return d ? d[0] : fallback; };
 const clamp = v => Math.min(1, Math.max(.05, v));
@@ -12,7 +13,7 @@ export function ratings(s) {
   const M = s.measured, v = M?.speed || topSpeed(s), sh = s.shooter || {}, cat = sh.type === 'catapult', cap = s.path?.capacity || 4, volley = M?.volley ?? (cat ? (sh.catapult?.resetS || .8) * cap / (sh.catapult?.balls || 1) : Math.max(.3, (sh.feedInterval || .3) * (cap - 1))), mouth = (s.intake?.mouth?.h?.[2] || .1) * 2, d = s.dims || { l: .45, w: .45, h: .4 }, n = M?.shots || cap;
   return [['Speed', clamp((v || 1) / 2.8), v ? `${M ? '' : 'about '}${v.toFixed(1)} m/s` : 'unknown'], M && ['Acceleration', clamp(M.accel / 4.3), `${M.accel.toFixed(1)} m/s²`], M && ['Turning', clamp(M.turn / 540), `${M.turn}° a second`],
     ['Shooting', clamp(1.05 - volley / 4 + (sh.turret ? 0 : -.18)), volley < .05 ? `${n} balls at once` : `${n} balls in ${volley.toFixed(1)} s`], M?.spinup && ['Spin-up', less(M.spinup, .2, 1.7), secs(M.spinup)], M?.range && ['Range', clamp((M.range[1] - M.range[0] + .1) / 1.3), M.range[1] - M.range[0] < .15 ? `at ${M.range[1].toFixed(1)} m` : `${M.range[0].toFixed(1)} to ${M.range[1].toFixed(1)} m`],
-    ['Intake', clamp(mouth / .42), `${Math.round(mouth * 100)} cm${M?.load ? `, 4 in ${M.load.toFixed(1)} s` : ' wide'}`], M && ['Pushing', clamp(M.push / 100), `${M.push} N`], ['Size', clamp(d.l * d.w * d.h / .0955), `${[d.l, d.w, d.h].map(x => Math.round(x * 100)).join(' × ')} cm`]].filter(Boolean);
+    ['Intake', clamp(mouth / .42), `${Math.round(mouth * 100)} cm${M?.load ? `, 4 balls in ${M.load.toFixed(1)} s` : ' wide'}`], M && ['Pushing', clamp(M.push / 100), `${M.push} N`], ['Size', clamp(d.l * d.w * d.h / .0955), `${[d.l, d.w, d.h].map(x => Math.round(x * 100)).join(' × ')} cm`]].filter(Boolean);
 }
 /** Smaller numbers under the bars, each [label, value]. */
 export const numbers = s => { const M = s.measured; return M ? [M.strafe && ['Sideways', `${M.strafe.toFixed(1)} m/s`], ['1.5 m from standstill', secs(M.sprint)], ['Stops from full speed in', `${Math.round(M.brake * 100)} cm`], ['Half turn', secs(M.half)]].filter(Boolean) : []; };

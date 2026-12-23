@@ -36,6 +36,7 @@
 .pgchip{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 13px;background:rgba(27,16,7,.82);color:var(--wax);font-weight:700;font-size:15px}.pgchip.hot{background:var(--honey);color:var(--ink)}
 .pgrec{flex:none;width:13px;height:13px;border-radius:50%;background:#ff6a70}.pgrec.on{border-radius:2px;background:#fff}
 .hud:has(.tele:not([hidden])) .pgtools{left:calc(276px + var(--sal))}@media (min-width:721px) and (min-height:521px){.hud:has(.tele:not([hidden])) .pgtools{top:calc(142px + var(--sat))}}/* beside the telemetry, under the HIVE gauges */
+.hud:has(.coach) .pgtools{visibility:hidden}/* the lesson says one thing at a time */
 
 /* ---- today, cup, ghosts ---- */
 .pgp .pgtoday{align-content:start;gap:12px;padding:0 4px 8px;grid-auto-rows:max-content}

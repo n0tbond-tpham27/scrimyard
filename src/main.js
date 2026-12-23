@@ -39,6 +39,8 @@ const app = {
   /** Play button: whatever the settings say. The lesson only starts when asked for. */
   launch() { return this.play(); },
   lesson() { if (this.busy) return; this.coaching = true; return this.play(); },
+  /** Practice with the chosen robot, whatever the Play tab is set to. */
+  drive() { if (this.busy) return; this.trying = true; return this.play().finally(() => { this.trying = false; }); },
   async toRoom() { (await import('./ui/online.js')).open(this); },
   async legal(page) { try { const { mountLegal } = await import('./ui/legal.js'); const el = h('main', { class: 'screen opaque' }); this.leave(); this.screen = 'mode'; mountLegal(el, this, page); this.mount(el); } catch (e) { console.error(e); this.notice('That page did not load. Try again in a moment.'); } },
   mySpec() { return this.assets.withVariant(this.getSpec(prefs.robot), prefs.variant[prefs.robot]); },
@@ -155,7 +157,7 @@ async function start() {
   addEventListener('online', () => { if (!app.session && !app.busy && app.stage.view?.isBox) app.robotChanged(); });
   try { (await import('./ui/progress/index.js')).install(app); } catch (e) { console.warn('progress', e); } // the game works without it
   try { (await import('./ui/analysis/index.js')).install(app); } catch (e) { console.warn('analysis', e); } // after progress: it adds to that results screen
-  app.go('menu'); app.up = true; hideBoot(); if (!flags.includes('test-noloop')) venue.then(() => setTimeout(() => (globalThis.requestIdleCallback || setTimeout)(() => app.warm()), 1500), () => {}); if (view.turned && prefs.turnHint && !app.testMode) { prefs.turnHint = false; save(); app.notice('Turn your phone sideways. Rather hold it upright? You, Settings, Touch.'); } if (document.querySelector('meta[name=scrimyard-server]')) import('./ui/online.js').then(m => m.boot(app)).catch(e => { console.error(e); app.notice('Online play did not load. Reload the page to try again.'); });
+  app.go('menu'); app.up = true; hideBoot(); if (!flags.includes('test-noloop')) venue.then(() => setTimeout(() => (globalThis.requestIdleCallback || setTimeout)(() => app.warm()), 1500), () => {}); if (view.turned && prefs.turnHint && !app.testMode) { prefs.turnHint = false; save(); app.notice('Turn your phone sideways. To play upright: You > Settings > Touch > Follow the phone.'); } if (document.querySelector('meta[name=scrimyard-server]')) import('./ui/online.js').then(m => m.boot(app)).catch(e => { console.error(e); app.notice('Online play did not load. Reload the page to try again.'); });
   const clock = app.clock = new FrameClock(); let ms = 0;
   const pace = app.pace = new Pace(); // first the sharpness, then the picture: the other way round the changed canvas would stay empty for one frame, and flicker
   const loop = now => { if (!app.stopped) requestAnimationFrame(loop); const t = clock.tick(now); ms += t; if (clock.n === 60 && clock.blurred) app.guarded(); if (!pace.due(t, app.fpsLimit())) return; if (ms < 250) app.adapt(ms); try { app.frame(Math.min(.1, Math.max(0, ms / 1000))); } catch (e) { console.error(e); if ((app.errs = (app.errs || 0) + 1) > 5) { app.stopped = true; fail(e); } } ms = 0; };

@@ -32,7 +32,7 @@ export class Run {
   }
   draw(dt) { const { play, me } = this, o = play.pose[0]; this.effects?.update(play.paused ? 0 : dt, o.p, me.yaw, Math.hypot(me.vel.x, me.vel.z)); }
   /** Practice has no end, so feats and robot goals are checked while you drive. */
-  live() { if (!this.obs.shots.length) return; const before = Looks.openIds(), f = this.facts(), l = [...Feats.checkFeats(f).map(x => `Feat: ${x.name}`), ...Mastery.checkGoals(this.me.spec, f).map(g => `Robot goal: ${g.text}`)]; if (!l.length) return; l.push(...Looks.newLooks(before).map(x => `Unlocked: ${x.name}`)); Store.commit('live'); for (const t of l.slice(0, 3)) this.play.hud.toast(t, '', 4200); }
+  live() { if (!this.obs.shots.length || this.play.coach && !this.play.coach.over) return; /* nothing pops up during the lesson */ const before = Looks.openIds(), f = this.facts(), l = [...Feats.checkFeats(f).map(x => `Feat: ${x.name}`), ...Mastery.checkGoals(this.me.spec, f).map(g => `Robot goal: ${g.text}`)]; if (!l.length) return; l.push(...Looks.newLooks(before).map(x => `Unlocked: ${x.name}`)); Store.commit('live'); for (const t of l.slice(0, 3)) this.play.hud.toast(t, '', 4200); }
   facts(extra) { return this.obs.facts({ legal: this.legal, balance: this.cfg ? 'official' : prefs.setup.calibration, ...extra }); }
   // ---- practice: record a run and race it, watch the last TIP ---------------------------------------------------------
   practiceTools() {

@@ -16,7 +16,7 @@ export const SKILLS = [
     drillText: ['Cycle time under 90 s', 'Cycle time under 60 s', 'Cycle time under 36 s', 'Cycle time under 24 s', 'Cycle time under 20 s'], drillGrade: r => step(r.value, [90, 60, 36, 24, 20], false),
     matchText: ['3 volleys in a match', '4 volleys, 30 s apart on average', '4 volleys, 22 s apart', '5 volleys, 16 s apart', '6 volleys, 12 s apart'],
     matchGrade: f => { const c = f.avgCycle ?? 999; let g = 0; for (const [n, t] of [[3, 998], [4, 30], [4, 22], [5, 16], [6, 12]]) { if (f.volleys < n || c > t) break; g++; } return g; }, matchLast: f => f.avgCycle ? `${f.avgCycle.toFixed(1)} s per cycle` : null },
-  { id: 'flowers', name: 'FLOWERS', why: 'A FLOWER holds 4 POLLEN nobody else is fighting for.', drill: 'flower', needs: s => !!s?.flower?.extract, needText: 'Your robot cannot empty FLOWERS. Pick one that can in the garage.',
+  { id: 'flowers', name: 'FLOWERS', why: 'A FLOWER holds 4 POLLEN nobody else is fighting for.', drill: 'flower', needs: s => !!s?.flower?.extract, needText: 'Your robot cannot empty FLOWERS. Pick one that can in the Garage.',
     drillText: ['Empty a FLOWER twice in 80 s', 'Empty a FLOWER twice in 35 s', 'Empty a FLOWER twice in 18 s', 'Empty a FLOWER twice in 10 s', 'Empty a FLOWER twice in 8 s'], drillGrade: r => r.splits && !r.splits.some(s => s.ok) ? 0 : step(r.value, [79.9, 35, 18, 10, 8], false),
     matchText: ['pull 1 POLLEN out of a FLOWER in a match', 'pull 2', 'pull 4', 'pull 6', 'pull 8, two whole FLOWERS'], matchGrade: f => step(f.pulls, [1, 2, 4, 6, 8], true), matchLast: f => f.pulls ? `${f.pulls} pulled in a match` : null },
   { id: 'escape', name: 'Beating defence', why: 'Good teams get defended. Scoring anyway wins playoffs.', drill: 'escape',

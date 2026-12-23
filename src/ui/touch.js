@@ -35,7 +35,7 @@ export function buildTouch(input, me = null) {
   const spec = me?.spec, all = prefs.allButtons, does = !me ? 'FLOWER' : buttonName(spec), flower = does ? hold('e4', 'flower', 'Flower', 'flower') : null, nectar = tap('e5', 'nectar', 'Nectar', 'nectar'), badge = h('em', { 'aria-hidden': 'true' }); nectar.append(badge);
   const drive = (x, y) => { T.lx = x; T.ly = y; }, turn = (x, y) => { T.fx = x; T.fy = y; };
   const root = h('div', { class: 'touch' + (prefs.swapSticks ? ' swap' : ''), style: { '--k': prefs.stickSize } }, zone('L', 'Move: drag here', drive), zone('R', 'Turn: drag here', turn),
-    all && tap('e1', 'intake', 'Intake', 'intake'), all && tap('e3', 'aim', 'Aim', 'aim'), hold('e2', 'reverse', 'Out', 'reverse'), flower, nectar, shoot);
+    all && tap('e1', 'intake', 'Intake', 'intake'), all && tap('e3', 'aim', 'Aim', 'aim'), hold('e2', 'reverse', 'Reverse', 'reverse'), flower, nectar, shoot);
   flower?.setAttribute('aria-label', does); root.addEventListener('contextmenu', e => e.preventDefault()); for (const t of ['touchstart', 'touchmove']) root.addEventListener(t, e => { if (e.cancelable && !e.target.closest('.padbar')) e.preventDefault(); }, { passive: false });
   const q = a => root.querySelector(`[data-act=${a}]`), I = q('intake'), A = q('aim'), flag = (b, c, v) => { if (b && b.classList.contains(c) !== !!v) b.classList.toggle(c, !!v); };
 

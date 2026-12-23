@@ -17,7 +17,7 @@ export const FEATS = [
   { id: 'autofull', g: 'auto', name: 'Full AUTO', how: 'LEAVE, AUTO PARK and a TIP in one AUTO.', learn: 'That is 28 points before anybody touches a controller.', test: f => M(f) && f.legal && autoTip(f) && f.autoLeft && f.autoParked },
   { id: 'swarm', g: 'auto', name: 'Swarm', how: 'Collect 16 LEAVE and PARK points in a match.', learn: 'Both robots LEAVE and PARK in AUTO, or PARK again at the end. It is a ranking point.', test: f => M(f) && !!f.score.swarm },
 
-  { id: 'pull4', g: 'flower', name: 'Emptied', how: 'Pull 4 POLLEN out of FLOWERS in one match.', learn: 'Hold the FLOWER button close to a FLOWER. The robot lines up and does the work.', test: f => M(f) && f.pulls >= 4 },
+  { id: 'pull4', g: 'flower', name: 'Emptied', how: 'Pull 4 POLLEN out of FLOWERS in one match.', learn: 'Hold {flower} close to a FLOWER. The robot lines up and does the work.', test: f => M(f) && f.pulls >= 4 },
   { id: 'cap', g: 'flower', name: 'On top', how: 'End a match with your NECTAR on top of a FLOWER.', learn: 'The highest NECTAR owns the FLOWER, and every ball in it then scores 2 for that ALLIANCE.', test: f => M(f) && f.caps > 0 },
   { id: 'root', g: 'flower', name: 'Root and crown', how: 'End a match with your NECTAR lowest and highest in the same FLOWER.', learn: 'The lowest NECTAR is a separate 5 points, whoever owns the FLOWER. One NECTAR can be both.', test: f => M(f) && f.flowers.some(x => x.bottom === f.alliance && x.owner === f.alliance) },
   { id: 'garden', g: 'flower', name: 'Gardener', how: 'End a match with 6 balls in your GARDEN.', learn: 'Every ball that touches the GARDEN at the end is a point. Push loose ones in when you have nothing better.', test: f => M(f) && f.score.garden >= 6 },
@@ -42,8 +42,10 @@ export const FEATS = [
   { id: 'six', g: 'win', name: 'Full comb', how: 'Take all 6 ranking points in one match.', learn: 'Win 3, SWARM 1, POLLINATOR 1 and 2. Ranking counts points per match, not wins alone.', test: f => W(f) && f.score.rp >= 6 },
   { id: 'solo', g: 'win', name: 'No partner, no problem', how: 'Win alone against two robots.', learn: 'Partners break down at events. Know what you can do on your own.', test: f => W(f) && !f.duo && f.foes.length === 2 && !f.foes.includes('idle') },
   { id: 'worlds', g: 'win', name: 'Giant killer', how: 'Beat two opponents on Hard.', learn: 'They drive the same robots. They just never wait.', test: f => W(f) && f.foes.length === 2 && f.foes.every(x => x === 'worlds') },
-  { id: 'starter', g: 'win', name: 'Kit of parts', how: 'Win with a starter bot against two team robots.', learn: 'Cycles and clean driving beat a better launcher.', test: f => W(f) && f.starter && f.foeTeams === 2 },
+  { id: 'starter', g: 'win', needs: s => s.category === 'starter', name: 'Kit of parts', how: 'Win with a starter bot against two team robots.', learn: 'Cycles and clean driving beat a better launcher.', test: f => W(f) && f.starter && f.foeTeams === 2 },
 ];
+/** The feats that can be done with these robots, and those already earned. */
+export const openFeats = (specs, doc = Store.get()) => FEATS.filter(f => !f.needs || doc.feats[f.id] || specs.some(f.needs));
 export const featById = id => FEATS.find(f => f.id === id);
 export const hasFeat = (id, doc = Store.get()) => !!doc.feats[id];
 const award = list => { const d = Store.get(), out = []; for (const x of list) if (!d.feats[x.id]) { d.feats[x.id] = Date.now(); out.push(x); } return out; };

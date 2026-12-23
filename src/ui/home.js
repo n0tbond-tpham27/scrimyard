@@ -1,7 +1,7 @@
 // The four tabs (Play, Garage, Compete, You) and the match settings sheet.
 import { h, btn, icon, segmented, select, toggle } from './dom.js';
 import { prefs, save } from './store.js';
-import { teamLine, isOurs } from './specs.js';
+import { teamLine, isOurs, OUR_NAME } from './specs.js';
 import { creditOf } from './teams.js';
 import { startMap } from './startMap.js';
 import { NAME, TAGLINE, wordmarkSVG, symbolSVG } from './brand.js';
@@ -33,8 +33,8 @@ export function home(app) {
   const S = prefs.setup, s = app.mySpec(), line = h('span', {}), name = h('b', {}), team = h('span', {}), play = btn('Play', () => app.launch(), { ic: 'play', cls: 'go big' }), full = fullButton(app);
   const mode = segmented('Mode', [['match', 'Match'], ['practice', 'Practice']], S.mode, v => { S.mode = v; save(); draw(); });
   const draw = () => { mode.set(S.mode); line.textContent = summary(S); play.lastChild.textContent = S.mode === 'match' ? 'Play' : 'Practice'; lesson.classList.toggle('done', prefs.coached); };
-  const lesson = h('button', { type: 'button', class: 'lesson', onclick: () => app.lesson() }, icon('wheel', 18), h('b', {}, 'Learn to drive'), h('span', {}, '40 seconds'));
-  const setRobot = sp => { name.textContent = sp.name; const c = creditOf(sp), l = c.links[0]; team.replaceChildren(isOurs(sp) || !l ? isOurs(sp) ? 'Our robot' : teamLine(sp) : h('a', { href: l[1], target: '_blank', rel: 'noopener noreferrer', 'aria-label': `${c.who}: ${l[0]} (opens a new tab)` }, c.who, icon('link', 16))); };
+  const lesson = h('button', { type: 'button', class: 'lesson', onclick: () => app.lesson() }, icon('wheel', 18), h('b', {}, 'Driving lesson'), h('span', {}, '40 seconds'));
+  const setRobot = sp => { name.textContent = sp.name; const c = creditOf(sp), l = c.links[0]; team.replaceChildren(!l ? teamLine(sp) : h('a', { href: l[1], target: '_blank', rel: 'noopener noreferrer', 'aria-label': `${c.who}: ${l[0]} (opens a new tab)` }, c.who, icon('link', 16))); };
   const chev = (d, label) => h('button', { type: 'button', class: 'chev', 'aria-label': label, onclick: () => app.stepRobot(d) }, icon(d < 0 ? 'back' : 'next', 26));
   const root = h('main', { class: 'screen pass home' },
     h('header', { class: 'brand' }, h('span', { class: 'mark', html: symbolSVG({ size: 120, variant: 'yard' }) }), h('h1', { html: wordmarkSVG({ height: 40, ball: '#fff', title: NAME }) }), h('p', {}, TAGLINE), full),
@@ -50,13 +50,13 @@ const rowBtn = (ic, name, line, onclick, status) => { const st = h('em', {}); if
 const list = (app, tab) => MODULES.filter(m => m.tab === tab && m.load).map(m => { const b = rowBtn(m.ic, m.name, m.line, () => app.openModule(m)); if (['ranked', 'event', 'drills', 'today', 'licence'].includes(m.id)) m.load().then(x => b.status(x.status?.())).catch(() => {}); return b; });
 export const compete = app => h('main', { class: 'screen opaque tabbed' }, h('header', { class: 'topbar' }, h('h2', {}, 'Compete')), h('div', { class: 'rows scroll' }, list(app, 'compete')), tabs(app, 'compete'));
 export const you = app => h('main', { class: 'screen opaque tabbed' }, h('header', { class: 'topbar' }, h('h2', {}, 'You')),
-  h('div', { class: 'rows scroll' }, list(app, 'you'), rowBtn('wheel', 'Driving lesson', 'Forty seconds: move, shoot, collect, tip', () => app.lesson()), rowBtn('gear', 'Settings', 'Controls, graphics, sound', () => app.settings()),
+  h('div', { class: 'rows scroll' }, list(app, 'you'), rowBtn('wheel', 'Driving lesson', '40 seconds: move, shoot, collect, tip', () => app.lesson()), rowBtn('gear', 'Settings', 'Controls, graphics, sound', () => app.settings()),
     h('div', { class: 'legal2' }, h('p', {}, NOTE), h('p', { class: 'links' }, [['terms', 'Terms'], ['privacy', 'Privacy'], ['credits', 'Credits'], ['owners', 'Robot owners']].map(([id, t]) => h('button', { type: 'button', onclick: () => app.legal(id) }, t))))), tabs(app, 'you'));
 
 /** Match settings as a sheet: robot, side and opponents first; the rest folded away. */
 export function setupSheet(app, close) {
   const S = prefs.setup, body = h('div', { class: 'setupbody' }); let more = false;
-  const upd = (k, v) => { S[k] = v; save(); draw(); }, specs = allSpecs(), robots = specs.map(s => [s.id, isOurs(s) ? `${s.name} (ours)` : s.name]);
+  const upd = (k, v) => { S[k] = v; save(); draw(); }, specs = allSpecs(), robots = specs.map(s => [s.id, isOurs(s) ? `${s.name} (${OUR_NAME})` : s.name]);
   const draw = () => {
     const match = S.mode === 'match', autos = app.autos, scroller = body.parentElement, keep = scroller?.scrollTop || 0, foe = S.alliance === 'red' ? 'blue' : 'red', bots = match || S.practiceBots;
     const others = !bots ? [] : [[S.partner, S.alliance, 3 - S.slot], [S.opp1, foe, 1], [S.opp2, foe, 2]].filter(o => o[0] !== 'none').map(([id, alliance, slot]) => ({ spec: getSpec(id) || { dims: { l: .45, w: .45 } }, alliance, slot }));
@@ -72,7 +72,8 @@ export function setupSheet(app, close) {
         match ? segmented('Opponents', [['none', 'None'], ...Object.entries(LEVEL)], foes(S) ? S.oppLevel : 'none', v => { if (v === 'none') S.opp1 = S.opp2 = 'none'; else { S.oppLevel = v; if (!foes(S)) S.opp1 = S.opp2 = 'auto'; } save(); draw(); })
           : toggle('Other robots on the field', S.practiceBots, v => upd('practiceBots', v)), det),
       h('div', { class: 'mapbox' }, map, h('div', { class: 'maptools' }, h('p', { class: 'hint' }, 'Drag your robot along the shaded wall.'), btn('Turn', () => upd('turn', (S.turn + 1) % 4), { ic: 'turn', cls: 'flat', 'aria-label': 'Turn the robot a quarter' }), btn('Reset', () => { S.start = null; S.turn = 0; save(); draw(); }, { cls: 'flat', 'aria-label': 'Put the robot back at its usual spot' }))));
+    title.textContent = match ? 'Match settings' : 'Practice settings'; title.closest('.sheet').setAttribute('aria-label', title.textContent); go.lastChild.textContent = match ? 'Play' : 'Practice'; /* the same words as on the Play tab */
     if (scroller) scroller.scrollTop = keep; app.el?.refresh?.();
   };
-  draw(); return sheet('Match settings', body, [btn('Done', close), btn('Play', () => { close(); app.launch(); }, { cls: 'go', ic: 'play' })], null, 'low wide');
+  const go = btn('Play', () => { close(); app.launch(); }, { cls: 'go', ic: 'play' }), root = sheet('Match settings', body, [btn('Done', close), go], null, 'low wide'), title = root.querySelector('h2'); draw(); return root;
 }

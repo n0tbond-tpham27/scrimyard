@@ -84,7 +84,7 @@ const USE = {
   vespa: 'Shown with permission from FTC Team 19705 WXYZ, whose published CAD is the original source.', 'wxyz-ri3d': 'Shown with permission from FTC Team 19705 WXYZ, whose published CAD is the original source.',
 };
 const robotRow = s => h('li', {}, h('b', {}, s.name), h('span', {}, creditOf(s).who),
-  h('span', {}, isOurs(s) ? 'Our own robot. Its CAD is not published.' : USE[s.id] || s.source?.licence || 'Published by its maker. We have not recorded a licence for it.'),
+  h('span', {}, isOurs(s) ? 'Robot of Lambda Robotics. Its CAD is not published.' : USE[s.id] || s.source?.licence || 'Published by its maker. We have not recorded a licence for it.'),
   h('span', { class: 'lg-links' }, creditOf(s).links.map(([l, u]) => h('a', { class: 'lg-src', href: u, target: '_blank', rel: 'noopener noreferrer', 'aria-label': `${l} for ${s.name}` }, icon('link', 20), l))));
 const licence = (name, text) => h('details', {}, h('summary', {}, name), h('div', { class: 'lg-lic' }, text.trim().split(/\n\s*\n/).map(t => h('p', {}, t.replace(/\s+/g, ' ').trim()))));
 

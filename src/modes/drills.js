@@ -42,7 +42,7 @@ class Blocker extends BotDriver {
 // mode 'count': more is better, time breaks ties. mode 'time': total seconds, a missed round costs its limit.
 // round(run, k) sets the field up; tick(run, dt) returns true when the round is finished and may update run.count / run.note.
 export const DRILLS = [
-  { id: 'accuracy', name: 'Shot accuracy', mode: 'count', of: 20, rounds: 5, limit: 12, medals: { gold: 18, silver: 14, bronze: 9 },
+  { id: 'accuracy', name: 'Shot accuracy', mode: 'count', of: 20, each: 4, rounds: 5, limit: 12, medals: { gold: 18, silver: 14, bronze: 9 },
     goal: 'Put 20 POLLEN in the CELL from 5 random spots.', how: 'You start each round loaded but out of range. Drive to a place your launcher reaches, settle, then shoot. 12 seconds per spot, speed breaks ties.',
     round(run) { clearBalls(run); run.me.reset(awayFromRange(run)); loadUp(run); run.base = run.count; run.quiet = 0; },
     tick(run, dt) {
@@ -58,7 +58,7 @@ export const DRILLS = [
     },
     tick(run, dt) { const n = scored(run, dt); run.note = `${n} of 4 in`; return n >= 4; } },
   { id: 'flower', name: 'Empty a FLOWER', mode: 'time', rounds: 2, limit: 40, medals: { gold: 10, silver: 18, bronze: 35 }, needs: spec => !!spec.flower?.extract, needText: 'This robot cannot empty FLOWERS.',
-    goal: 'Pull all 4 POLLEN out of a FLOWER, twice.', how: 'Drive up to the FLOWER and hold the FLOWER button: the robot lines up and takes the POLLEN one after another. Leaving a ball on the TILES is fine, it only has to be out.',
+    goal: 'Pull all 4 POLLEN out of a FLOWER, twice.', how: 'Drive up to the FLOWER and hold {flower}: the robot lines up and takes the POLLEN one after another. Leaving a ball on the TILES is fine, it only has to be out.',
     round(run, k) {
       const { me, sim } = run, s = sideOf(me.alliance); clearBalls(run); if (k === 0) me.reset(startPoseFor(sim.field.data, me.alliance, 2, me.spec));
       const near = sim.field.flowers.filter(f => f.pos.x * s > 0).sort((a, b) => Math.abs(b.pos.x) - Math.abs(a.pos.x)); run.flower = near[k % near.length]; for (let i = 0; i < 4; i++) drop(run, run.flower.pos.x, run.flower.pos.z, R + 0.0001 + i * 0.0716);
@@ -74,8 +74,8 @@ export const DRILLS = [
     },
     tick(run) { const n = run.me.held.length; const need = run.me.spec.intake.mouth.h[2] < 0.09 ? 2 : 3;  // half width in m; narrow mouths cannot reach balls close to a side wall
       run.note = `${n} of ${need} on board`; return n >= need; } },
-  { id: 'park', name: 'Park under pressure', mode: 'count', of: 5, rounds: 5, limit: 8, blocker: true, medals: { gold: 5, silver: 4, bronze: 3 },
-    goal: 'Reach your LOADING ZONE in 8 seconds, five times.', how: 'A defender stands in your way. Any part of your robot over the tape counts. Speed breaks ties.',
+  { id: 'park', name: 'Park under pressure', mode: 'count', of: 5, rounds: 5, limit: 8, blocker: true, mark: 'loading', medals: { gold: 5, silver: 4, bronze: 3 },
+    goal: 'Reach your LOADING ZONE in 8 seconds, five times.', how: 'Your LOADING ZONE has a green frame. A defender stands in your way. Any part of your robot over the tape counts. Speed breaks ties.',
     round(run, k) {
       const { me, sim, rng } = run, s = sideOf(me.alliance), z = sim.field.zones.loading[me.alliance], opp = sim.robots[1]; clearBalls(run);
       let p; for (let i = 0; i < 60; i++) { p = { x: -s * (0.9 + rng() * 0.45), z: (rng() - 0.5) * 2.4, yaw: rng() * 6.28 }; if (run.pilot.fits(p, 0.05)) break; }
@@ -116,7 +116,7 @@ export class DrillRun {
     if (this.state === 'done') return this.hold();
     if (this.state === 'lead') { this.hold(); if (this.frozen || (this.lead -= dt) > 0) return; this.state = 'go'; this.t = 0; for (const r of this.sim.robots) r.enabled = true; return; }
     this.t += dt; const ok = this.d.tick(this, dt), late = this.t >= this.d.limit; if (!ok && !late) return;
-    this.time += Math.min(this.t, this.d.limit); this.splits.push({ t: Math.min(this.t, this.d.limit), ok: !!ok }); this.k++;
+    this.time += Math.min(this.t, this.d.limit); this.splits.push({ t: Math.min(this.t, this.d.limit), ok: !!ok, ...(this.d.each ? { n: this.count - this.base } : null) }); this.k++; // n: balls in this round
     this.onRound?.(this.k, !!ok); if (this.k >= this.d.rounds) { this.state = 'done'; this.hold(); this.onDone?.(this.result()); return; }
     this.d.round(this, this.k); this.state = 'lead'; this.lead = LEAD; this.t = 0; this.hold();
   }

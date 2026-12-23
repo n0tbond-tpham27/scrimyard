@@ -6,9 +6,9 @@ import { other, winnerOf } from './summary.js';
 export const ROUNDS = 5;                                  // 13.6.1: 5 or 6 qualification matches per team
 export const SIZES = [12, 16];
 export const DIFFICULTY = {
-  local:    { name: 'Local meet', mix: { rookie: .6, regional: .4, worlds: 0 } },
-  regional: { name: 'Regional', mix: { rookie: .25, regional: .55, worlds: .2 } },
-  worlds:   { name: 'Worlds', mix: { rookie: 0, regional: .4, worlds: .6 } },
+  local:    { name: 'Easy', mix: { rookie: .6, regional: .4, worlds: 0 } },
+  regional: { name: 'Medium', mix: { rookie: .25, regional: .55, worlds: .2 } },
+  worlds:   { name: 'Hard', mix: { rookie: 0, regional: .4, worlds: .6 } },
 };
 // Invented team names. Numbers start at 90000, far above any number FIRST has given out.
 const NAMES = ['Gear Herons', 'Torque Tides', 'Lantern Logic', 'Copper Comets', 'Static Otters', 'Northbound Bolts', 'Paper Rockets', 'Velvet Voltage', 'Second Stage', 'Quiet Thunder', 'Mango Mechanics', 'Rust Belt Robins', 'Hexa Harbor', 'Loose Screws Club', 'Tidal Drive', 'Pixel Foxes', 'Granite Gears', 'Moonshot Mules', 'Cedar Circuits', 'Blue Kettle', 'Overdrive Owls', 'Sixth Bearing', 'Snap Ring Society', 'Kite and Key', 'Cardinal Clamp', 'Dune Runners', 'Magnet Magpies', 'Half Hitch', 'Solder Swans', 'Tin Can Alley', 'Riverside Ratchets', 'Zero Backlash'];
