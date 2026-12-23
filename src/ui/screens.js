@@ -10,18 +10,20 @@ import { refuse, bound } from './saved.js';
 import { padTab } from './pad/panel.js';
 import { ratings, numbers, plainKey, plainNotes, facts, teamLine, provenance, isOurs, OUR_NAME } from './specs.js';
 import { tabs } from './home.js';
+import { MODULES } from './modules.js';
 import { mountMark, line, VOICE } from './brand.js';
 import { allSpecs, getSpec, withVariant } from '../render/assets.js';
 
 const bar = (title, back, ...extra) => h('header', { class: 'topbar' }, back && btn('Back', back, { ic: 'back', cls: 'flat' }), h('h2', {}, title), h('span', { class: 'sp' }), ...extra);
 
+const LAB = MODULES.find(m => m.id === 'lab');
 const comb = v => h('span', { class: 'ten', 'aria-hidden': 'true' }, [...Array(10)].map((_, i) => h('i', { class: i < Math.round(v * 10) ? 'on' : '' })));
 export function garage(app) {
   const wall = h('div', { class: 'wall scroll', role: 'group', 'aria-label': 'Robots' }), panel = h('section', { class: 'spec scroll', 'aria-live': 'polite' }), meter = h('div', { class: 'meter' }, h('i'));
   const show = base => {
     const s = withVariant(base, prefs.variant[base.id]); prefs.robot = s.id; save(); for (const c of wall.children) c.setAttribute('aria-pressed', c.dataset.id === s.id);
     const prov = provenance(s), est = prov.get('Estimated') || [], items = [...prov].filter(([k]) => k !== 'Estimated'), plain = s.variants?.find(v => !v.patch || !Object.keys(v.patch).length);
-    panel.replaceChildren(...[h('div', {}, h('h3', {}, s.name)), creditCard(s), h('button', { type: 'button', class: 'lesson boardlink', onclick: () => app.openModule({ name: 'The leaderboard', load: () => import('./board/index.js') }) }, icon('podium', 20), h('b', {}, 'Leaderboard'), h('span', {}, 'of this robot')), meter,
+    panel.replaceChildren(...[h('div', {}, h('h3', {}, s.name)), creditCard(s), h('button', { type: 'button', class: 'lesson boardlink', onclick: () => app.openModule({ name: 'The leaderboard', load: () => import('./board/index.js') }) }, icon('podium', 20), h('b', {}, 'Leaderboard'), h('span', {}, 'of this robot')), meter, h('button', { type: 'button', class: 'labgo', onclick: () => app.openModule(LAB) }, icon(LAB.ic, 26), h('span', {}, h('b', {}, LAB.name), h('span', {}, LAB.line)), icon('next', 20)),
       (s.simplifiedBody || s.placeholderBody) && h('p', { class: 'note' }, 'Simplified body. Drive, ball path and launcher are the real numbers.'), s.reconstructed && h('p', { class: 'note' }, 'Rebuilt from the published build guide.'),
       h('dl', { class: 'bars' }, ratings(s).map(([k, v, t]) => h('div', {}, h('dt', {}, k), h('dd', {}, comb(v), t)))),
       s.measured && h('dl', { class: 'nums' }, numbers(s).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))), s.measured && h('p', { class: 'hint' }, 'Measured in this simulator with a full battery. Range is from the middle of the HIVE.'),

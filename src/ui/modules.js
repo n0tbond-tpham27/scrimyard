@@ -8,6 +8,7 @@ export const MODULES = [
   { id: 'online', tab: '' /* reached through Play together */, name: 'Online', ic: 'link2', line: 'Drive with and against people in a room', load: () => import('./online.js') },
   { id: 'event', tab: 'compete', name: 'Event', ic: 'cup', line: 'Qualification matches, alliance selection, playoffs', load: () => import('./modes/event.js') },
   { id: 'draft', tab: 'compete', name: 'Draft', ic: 'draft', line: 'Pick the robots, then play the match', load: () => import('./modes/draft.js') },
+  { id: 'lab', tab: 'garage', name: 'Robot lab', ic: 'chart', line: 'Find the best upgrade', load: () => import('./lab/index.js') },
   { id: 'today', tab: 'you', name: 'Today', ic: 'day', line: 'One drill and one match a day, the weekly cup and ghosts', load: () => import('./progress/today.js') },
   { id: 'licence', tab: 'you', name: 'Licence', ic: 'cup', line: 'Your driver class, feats, robot goals and looks', load: () => import('./progress/licence.js') },
   { id: 'drills', tab: 'you', name: 'Drills', ic: 'watch', line: 'Short tests for one skill at a time', load: () => import('./modes/drills.js') },

@@ -170,6 +170,8 @@ async function start() {
   const clock = app.clock = new FrameClock(); let ms = 0;
   const pace = app.pace = new Pace(); // first the sharpness, then the picture: the other way round the changed canvas would stay empty for one frame, and flicker
   const loop = now => { if (!app.stopped) requestAnimationFrame(loop); const t = clock.tick(now); ms += t; if (clock.n === 60 && clock.blurred) app.guarded(); if (!pace.due(t, app.fpsLimit())) return app.between(ms / 1000); if (ms < 250) app.adapt(ms); try { app.frame(Math.min(.1, Math.max(0, ms / 1000))); } catch (e) { console.error(e); if ((app.errs = (app.errs || 0) + 1) > 5) { app.stopped = true; fail(e); } } ms = 0; };
+  const shared = () => { const c = /^#lab=([^&]+)/.exec(location.hash)?.[1]; if (!c) return; history.replaceState(null, '', location.pathname + location.search); if (!app.session) import('./ui/modules.js').then(m => m.MODULES.find(x => x.id === 'lab').load()).then(m => m.open(app, { code: c })).catch(e => { console.error(e); app.notice('That robot did not load. Open the link again.'); }); }; // a link to a robot of the Robot lab
+  addEventListener('hashchange', shared); shared();
   if (!flags.includes('test-noloop')) requestAnimationFrame(loop);
 }
 window.__game = { app, get sim() { return app.session?.sim; }, setCmd(c) { if (app.session) app.session.manual = c; }, frame: dt => app.frame(dt), step(n = 1) { const s = app.session; for (let i = 0; i < n; i++) { if (s.manual) Object.assign(s.me.cmd, s.manual); s.sim.step(); for (const e of s.sim.drainEvents()) s.event(e); if (i % 12 === 11) s.stats.sample(.05); } s.snap(); s.acc = 0; }, prefs };

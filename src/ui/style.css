@@ -77,6 +77,7 @@ details.prov .in{max-height:220px;padding-bottom:14px;font-size:15px}
 .maptools{display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap;width:100%}.maptools .hint{flex:1 1 180px}
 .grp{display:grid;gap:12px;align-content:start}.grp>h3{font-size:20px;font-weight:700;border-bottom:3px solid var(--ink);padding-bottom:5px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+.labgo{width:100%;display:grid;grid-template-columns:26px minmax(0,1fr) 20px;gap:12px;align-items:center;text-align:left;min-height:52px;padding:5px 12px;background:var(--wax)}.labgo:hover{background:#fff}.labgo>span{display:grid;line-height:1.2}.labgo b{font-size:18px}.labgo span span{font-size:15px;font-weight:500}
 .field{display:grid;gap:5px;min-width:0}
 .lab{font-size:15px;font-weight:600;display:flex;justify-content:space-between}
 .seg{display:flex;gap:3px;background:rgba(35,22,11,.14);padding:3px}

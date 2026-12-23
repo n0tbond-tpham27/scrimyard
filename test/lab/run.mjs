@@ -1,0 +1,6 @@
+// Plays jobs in Node: node --import ./test/loader.mjs test/lab/run.mjs <plan> <from> <to> [out.jsonl]     plans: test/lab/plan.js
+import fs from 'node:fs'; import RAPIER from 'rapier'; import { createSim } from '../../src/sim/engine.js'; import { startPoseFor } from '../../src/sim/field.js'; import { playLab, SIDE, PER } from './core.js'; import * as PLAN from './plan.js';
+const J = p => JSON.parse(fs.readFileSync(new URL('../../' + p, import.meta.url))), cache = {}; export const env = { RAPIER, createSim, startPoseFor, fieldData: J('assets/field/field.json'), spec: id => cache[id] ??= J(`assets/robots/${id}.json`) };
+if (process.argv[1]?.endsWith('lab/run.mjs')) { const [plan, a, b, out] = process.argv.slice(2);
+  for (let k = +a; k < +b; k++) { const t = process.cpuUsage().user, j = PLAN[plan](k), m = await playLab(j, env), cpu = (process.cpuUsage().user - t) / 1e6; if (out) fs.appendFileSync(out, JSON.stringify(m) + '\n');
+    console.log(k, cpu.toFixed(0) + ' s', 'red', m.red.join(' '), '| blue', m.blue.join(' '), m.h); if (process.argv.includes('--loud')) m.p.forEach((p, i) => console.log('  ', JSON.stringify(j.r[i]), '\n    ', PER.map((n, q) => n + ' ' + p[q]).join(', '), 'miss', m.miss[i].join('/'))); } }
