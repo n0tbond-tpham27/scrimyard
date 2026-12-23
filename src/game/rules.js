@@ -2,10 +2,13 @@
 // Rules it cannot judge fairly (G405 intent, G411 hoarding, G412-G416, human conduct) are left alone; see docs/GAME.md.
 import { POINTS } from '../shared/constants.js';
 import { HELD } from '../sim/robot/intake.js';
-import { ballR, isNectar, nectarAlliance, other, sideOf, parts, partsGap, polyGap, contactNormal, toLocal, extents, rectPoly, dist2, fieldHalf } from './geom.js';
+import { ballR, isNectar, nectarAlliance, other, sideOf, parts, partsGap, polyGap, contactNormal, toLocal, extents, rectPoly, dist2, within, fieldHalf } from './geom.js';
 
+const NOBODY = new Map();         // stays empty
 const FT2 = 0.6096;             // 2 ft
+const FAR = { d: 9 };
 const TOUCH = 0.003;            // gap between robot parts that still counts as contact (solver slop)
+const SIDES = ['red', 'blue'];
 const PERIOD = 6;               // referee looks every 6 steps (40 Hz)
 
 export class PinCounter {
@@ -80,22 +83,23 @@ export class Rules {
 
   /** Remember what a tipping HIVE pours out until each ball has met the TILE (G409). */
   watchSpill() {
-    for (const a of ['red', 'blue']) {
+    for (const a of SIDES) {
       const hive = this.sim.field.hives[a], s = this.spill[a];
       if (hive.state === 'tipping' && !this.wasTipping[a]) for (const b of hive.contents()) s.set(b, true);
       this.wasTipping[a] = hive.state === 'tipping';
-      for (const b of s.keys()) if (b.state === 'free' && this.metSomething(b)) s.delete(b);
+      if (s.size) for (const b of s.keys()) if (b.state === 'free' && this.metSomething(b)) s.delete(b);
     }
   }
   /** Has a spilled ball touched the TILE, a wall, or (once outside the CELL) another ball? */
   metSomething(b) {
     const R = ballR(b), H = this.half - R - 0.003; if (b.pos.y - R < 0.008 || (b.pos.y < 0.33 && Math.max(Math.abs(b.pos.x), Math.abs(b.pos.z)) > H)) return true;
     const { hives } = this.sim.field; if (hives.red.inCell?.(b.pos, 1) || hives.red.inCell?.(b.pos, -1) || hives.blue.inCell?.(b.pos, 1) || hives.blue.inCell?.(b.pos, -1)) return false;
-    return this.sim.balls.list.some(o => o !== b && o.state === 'free' && Math.hypot(o.pos.x - b.pos.x, o.pos.y - b.pos.y, o.pos.z - b.pos.z) < R + ballR(o) + 0.003);
+    return this.sim.balls.list.some(o => o !== b && o.state === 'free' && Math.abs(o.pos.x - b.pos.x) < 0.1 && Math.hypot(o.pos.x - b.pos.x, o.pos.y - b.pos.y, o.pos.z - b.pos.z) < R + ballR(o) + 0.003);
   }
   watchCaptures() {
     for (const r of this.sim.robots) {
-      const prev = this.heldPrev.get(r) || new Set(), now = new Set(r.held);
+      const was = this.heldPrev.get(r); if (was && was.size === r.held.length) { let same = true; for (let i = 0; same && i < r.held.length; i++) same = was.has(r.held[i]); if (same) continue; }
+      const prev = was || new Set(), now = new Set(r.held);
       for (const b of now) if (!prev.has(b)) this.captured(r, b);
       this.heldPrev.set(r, now);
     }
@@ -117,22 +121,22 @@ export class Rules {
   }
   /** Elements in CONTROL: carried inside, gripped by the running intake, plus lying still on top for a second (a bouncing ball is not CONTROL, nor is one that is only pushed along). */
   controlled(r, h) {
-    const e = extents(r.spec), top = (r.spec.dims?.h ?? 0.4) + 0.06, on = this.onTop.get(r) || new Map(), now = new Map();
-    let n = r.held.length; for (const t of r.path?.gripped?.values() || []) if (t > HELD) n++;
+    const e = extents(r.spec), top = (r.spec.dims?.h ?? 0.4) + 0.06, on = this.onTop.get(r) || NOBODY, G = r.path?.gripped; let now = NOBODY; // a new list only when a ball lies up there
+    let n = r.held.length; if (G?.size) for (const t of G.values()) if (t > HELD) n++;
     for (const b of this.sim.balls.list) {
-      if (b.state !== 'free' || b.pos.y - ballR(b) < 0.05 || dist2(b.pos.x, b.pos.z, r.pos.x, r.pos.z) > e.radius) continue;
+      if (b.state !== 'free' || b.pos.y - ballR(b) < 0.05) continue; const x = b.pos.x - r.pos.x, z = b.pos.z - r.pos.z; if (x > 1 || x < -1 || z > 1 || z < -1 || dist2(b.pos.x, b.pos.z, r.pos.x, r.pos.z) > e.radius) continue;
       const l = toLocal(r, b.pos); if (l.y > top || l.x < e.x0 || l.x > e.x1 || l.z < e.z0 || l.z > e.z1) continue;
       const v = b.body?.linvel?.() || { x: 0, y: 0, z: 0 };
       if (Math.hypot(v.x - r.vel.x, v.y, v.z - r.vel.z) > 0.3) continue;
-      const t = (on.get(b) || 0) + h; now.set(b, t); if (t > 1) n++;
+      const t = (on.get(b) || 0) + h; if (now === NOBODY) now = new Map(); now.set(b, t); if (t > 1) n++;
     }
     this.onTop.set(r, now); return n;
   }
   watchControl(h) {
     for (const r of this.sim.robots) {
-      for (const [b, t] of r.path?.gripped || []) if (t > 0.5 && !this.gripTold.has(b)) { const w = nectarAlliance(b); if (w && w !== r.alliance) { this.gripTold.add(b); this.escalate('G408', r, "controlled the opponents' NECTAR", this.bump('G408' + r.index) > 1, { points: false }); } }
-      for (const b of this.gripTold) if (b.state === 'free' && !this.sim.robots.some(q => q.path?.gripped?.has(b))) this.gripTold.delete(b);
-      const n = r.control = this.controlled(r, h), o = this.over.get(r) || { t: 0, max: 0, told: false, long: false };
+      if (r.path?.gripped?.size) for (const [b, t] of r.path.gripped) if (t > 0.5 && !this.gripTold.has(b)) { const w = nectarAlliance(b); if (w && w !== r.alliance) { this.gripTold.add(b); this.escalate('G408', r, "controlled the opponents' NECTAR", this.bump('G408' + r.index) > 1, { points: false }); } }
+      if (this.gripTold.size) for (const b of this.gripTold) if (b.state === 'free' && !this.sim.robots.some(q => q.path?.gripped?.has(b))) this.gripTold.delete(b);
+      const n = r.control = this.controlled(r, h), o = this.over.get(r) || (n > 4 ? { t: 0, max: 0, told: false, long: false } : null);
       if (n > 4) {
         o.t += h; o.max = Math.max(o.max, n);
         if (o.t > 0.5 && !o.told) {                                  // REPEATED instances are STRATEGIC, however short (G407 box, 10.6)
@@ -140,13 +144,14 @@ export class Rules {
         }
         if (o.t > 3 && !o.long) { o.long = true; if (o.max >= 6) this.escalate('G407', r, `kept ${o.max} SCORING ELEMENTS (limit 4)`, 'now'); }
         this.over.set(r, o);
-      } else if (o.t) this.over.set(r, { t: 0, max: 0, told: false, long: false });
+      } else if (o?.t) this.over.set(r, { t: 0, max: 0, told: false, long: false });
     }
   }
   watchFlowers() {
     const { match } = this;
     for (const f of this.sim.field.flowers) {
-      const now = new Set(f.scoringBalls().filter(isNectar)), prev = this.flowerPrev.get(f) || new Set();
+      const up = f.scoringBalls(), was = this.flowerPrev.get(f); if (!was?.size && !up.some(isNectar)) { if (!was) this.flowerPrev.set(f, new Set()); continue; }
+      const now = new Set(up.filter(isNectar)), prev = was || new Set();
       if (match.phase !== 'practice' && !match.flowersOpen) for (const b of now) if (!prev.has(b) && !this.charged.has(b)) {          // per NECTAR, not per bounce
         this.charged.add(b); const by = this.sim.robots[b.launchedBy ?? b.lastTouched ?? -1];
         this.call('G410', { robot: by, alliance: by?.alliance || nectarAlliance(b), level: 'MAJOR', text: 'NECTAR in a FLOWER with more than 60 s left' });
@@ -178,8 +183,8 @@ export class Rules {
     const speed = r => Math.hypot(r.vel.x, r.vel.z), pinnedBy = [];
     for (let i = 0; i < robots.length; i++) for (let j = i + 1; j < robots.length; j++) {
       const A = robots[i], B = robots[j]; if (A.alliance === B.alliance) continue;
-      const near = dist2(A.pos.x, A.pos.z, B.pos.x, B.pos.z) < extents(A.spec).radius + extents(B.spec).radius + 0.7;
-      const g = near ? partsGap(poly(i), poly(j)) : { d: 9 }, touch = g.d < TOUCH, key = i + '-' + j;
+      const near = within(A.pos.x, A.pos.z, B.pos.x, B.pos.z, extents(A.spec).radius + extents(B.spec).radius + 0.7);
+      const g = near ? partsGap(poly(i), poly(j)) : FAR, touch = g.d < TOUCH, key = i * 16 + j;
       if (touch) {
         this.lastHit.set(A, { by: B, t: this.sim.time }); this.lastHit.set(B, { by: A, t: this.sim.time });
         if (!this.contactPrev.get(key)) this.impact(A, B);
@@ -195,11 +200,12 @@ export class Rules {
       for (const pin of this.pins) if ((pin.pinner === A && pin.pinned === B) || (pin.pinner === B && pin.pinned === A)) pin.gap = g.d;
     }
     this.countPins(h, pinnedBy); this.watchTipping(h);
-    robots.forEach(r => this.speedPrev.set(r, { x: r.vel.x, z: r.vel.z }));
+    for (const r of robots) { const v = this.speedPrev.get(r); if (v) { v.x = r.vel.x; v.z = r.vel.z; } else this.speedPrev.set(r, { x: r.vel.x, z: r.vel.z }); }
   }
   countPins(h, pinnedBy) {
     // How long each robot has been squeezed by each opponent; a gap under 0.1 s (bouncing contact) does not restart it.
     for (const [p, q] of pinnedBy) { const k = p.index + '>' + q.index, s = this.squeeze.get(k) || { p, q, t: 0 }; s.t += h; s.miss = 0; s.seen = true; this.squeeze.set(k, s); }
+    if (!this.squeeze.size && !this.pins.length) return;
     for (const [k, s] of this.squeeze) { if (!s.seen && (s.miss = (s.miss || 0) + h) > 0.1) this.squeeze.delete(k); s.seen = false; }
     const held = (p, q) => (this.squeeze.get(p.index + '>' + q.index)?.t || 0) > 0.3;
     for (const s of this.squeeze.values()) {
@@ -248,7 +254,7 @@ export class Rules {
   watchFrame() {
     for (const r of this.sim.robots) {
       let hit = null; const rad = extents(r.spec).radius;
-      for (const rail of this.match.frameRails) if (!hit && rectDist(r.pos, rail) < rad) { const R = rectPoly(rail); for (const P of parts(r)) if (polyGap(P, R).d < 0.012) { hit = contactNormal(P, R); break; } }
+      for (const rail of this.match.frameRails) if (!hit && rectDist(r.pos, rail) < rad) { const R = rectPoly(rail); for (const P of parts(r)) if (clear(P, rail) || polyGap(P, R).d >= 0.012) continue; else { hit = contactNormal(P, R); break; } }
       if (hit && !this.framePrev.get(r)) {
         const v = this.speedPrev.get(r) || r.vel;
         if (v.x * hit[0] + v.z * hit[1] > 1.3) this.escalate('G417', r, 'rammed the HIVE frame', this.warned.has('G417' + r.index));    // REPEATED after a warning
@@ -271,5 +277,7 @@ export class Rules {
     if (target < 0.3) this.escalate('G417', r, opp.state === 'tipping' ? "launched at the opponents' HIVE while it was tipping" : "launched at the outside of the opponents' HIVE", this.bump('G417s' + r.index) >= 3);
   }
 }
+/** The part's circle is more than 2 cm from the rail: no need to measure */
+const clear = (P, z) => { const m = P.r + 0.02; return P.cx - m > z.maxX || P.cx + m < z.minX || P.cz - m > z.maxZ || P.cz + m < z.minZ; };
 const rectDist = (p, z) => Math.hypot(Math.max(z.minX - p.x, 0, p.x - z.maxX), Math.max(z.minZ - p.z, 0, p.z - z.maxZ));
 const unit = (x, z) => { const l = Math.hypot(x, z) || 1; return [x / l, z / l]; };

@@ -1,6 +1,6 @@
 // BIOBUZZ scoring, manual TU14 Table 10-2 / 10-3 and Section 10.5. Pure functions over sim state plus a small accumulator.
 import { POINTS, RP } from '../shared/constants.js';
-import { ballR, ballInZone, parts, rectPoly, overlaps, wallGap, nectarAlliance, dist2, other, fieldHalf, HALF } from './geom.js';
+import { ballR, ballInZone, parts, rectPoly, overlaps, wallGap, nectarAlliance, dist2, other, fieldHalf, extents, HALF } from './geom.js';
 
 const LEAVE_CLEAR = 0.004;   // m of daylight needed to call "no longer contacting the wall" (estimate)
 const LEAVE_MOVED = 0.01;    // and it must have moved (guards against a start pose that is a few mm off the wall)
@@ -15,8 +15,11 @@ export function flowerScore(balls) {
   out[out.owner].owned = balls.length * POINTS.FLOWER;
   return out;
 }
-export const gardenCount = (balls, zone) => balls.filter(b => b.state !== 'out' && b.state !== 'staged' && ballInZone(b.pos, ballR(b), zone)).length;
-export const isParked = (robot, zone) => parts(robot).some(P => overlaps(P, rectPoly(zone)));
+export function gardenCount(balls, zone) { let n = 0; for (let i = 0; i < balls.length; i++) { const b = balls[i]; if (b.state !== 'out' && b.state !== 'staged' && ballInZone(b.pos, ballR(b), zone)) n++; } return n; }
+export function isParked(robot, zone) {
+  const { x, z } = robot.pos, m = extents(robot.spec).radius + 0.001; if (x - m > zone.maxX || x + m < zone.minX || z - m > zone.maxZ || z + m < zone.minZ) return false;   // not even its corners get there
+  const Z = rectPoly(zone); return parts(robot).some(P => overlaps(P, Z));
+}
 export function hasLeft(robot, half = HALF) {
   const s = robot.startPose;
   if (s && dist2(s.x, s.z, robot.pos.x, robot.pos.z) < LEAVE_MOVED) return false;

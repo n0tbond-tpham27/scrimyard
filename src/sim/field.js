@@ -1,6 +1,7 @@
 // FIELD: static colliders, two hinged HIVES, four FLOWERS, zones, staging. Headless-safe. Geometry comes from assets/field/field.json.
 import { DT, GROUP } from '../shared/constants.js';
 import { extents } from '../game/geom.js';
+import { twist } from './lib.js';
 
 const RAD = Math.PI / 180;
 const ALLIANCES = ['red', 'blue'];
@@ -123,6 +124,7 @@ class Hive {
     this.sim = sim; this.alliance = alliance; this.H = H; this.calibration = calibration;
     const R = sim.RAPIER, W = sim.world, P = H.pivot[alliance]; this.pivot = { x: P[0], y: P[1], z: P[2] };
     this.stop = H.stopDeg * RAD; this.contactAngle = H.damper.contactDeg * RAD;
+    this._calm = 0; this._q = { x: 0, y: 0, z: 0, w: 1 }; this._w = { x: 0, y: 0, z: 0 }; this._at = NaN; this._cosBy = null; this._c = 1; this._s = 0;
     this._initState();
     // balance: the CELL starts to move when the ball moment (kg*m about the pivot) exceeds `balance`; M*comY*sin(stop) = balance
     this.balance = balance;
@@ -180,11 +182,11 @@ class Hive {
     if (Math.abs(this.angle) > this.contactAngle && w * side > 0) c += D.cNmsPerRad;
     let L = this.inertia * w * (1 - 1 / (1 + c * dt / this.inertia));
     L += Math.sign(w) * Math.min(Math.abs(this.inertia * w - L), B.coulombNm * dt);
-    if (L) this.body.applyTorqueImpulse({ x: L, y: 0, z: 0 }, false);     // body turns about x with -omega, so +L opposes
+    if (L) twist(this.body, L, 0, 0, false);     // body turns about x with -omega, so +L opposes
   }
   postStep(dt = DT) {
-    const q = this.body.rotation();
-    this.angle = -2 * Math.atan2(q.x, q.w); this.omega = -this.body.angvel().x;
+    const q = this.body.rotation(this._q ||= { x: 0, y: 0, z: 0, w: 1 });
+    this.angle = -2 * Math.atan2(q.x, q.w); this.omega = -this.body.angvel(this._w ||= { x: 0, y: 0, z: 0 }).x;
     const a = this.angle, s = Math.sign(a) || this.upSide;
     if (Math.abs(a) > 2 * RAD) this.upSide = s;                            // the CELL that currently points up
     // 'tipping' = really on its way: past the damper, or leaving the stop. Creeping back onto a stop after a knock counts as stable.
@@ -220,11 +222,13 @@ class Hive {
       polygon: [W(-C.xHalf, C.yFloor), W(C.xHalf, C.yFloor), W(C.xHalf, C.yWallTop), W(0, C.yRidge), W(-C.xHalf, C.yWallTop)], depth: C.zOpen - C.zBack };
   }
   inCell(pos, side = this.upSide) {
-    const C = this.H.cell, l = this.toLocal(pos), z = l.z * side, ax = Math.abs(l.x);
-    return z > C.zBack - 0.01 && z < C.zOpen && ax < C.xHalf + 0.005 && l.y > C.yFloor - 0.005 && l.y < C.yRidge - Math.max(0, ax) * (C.yRidge - C.yWallTop) / C.xHalf + 0.005;
+    const C = this.H.cell, ax = Math.abs(pos.x - this.pivot.x); if (!(ax < C.xHalf + 0.005)) return false;
+    if (this._at !== this.angle || this._cosBy !== Math.cos) { this._at = this.angle; this._cosBy = Math.cos; this._c = Math.cos(this.angle); this._s = Math.sin(this.angle); } // asked for every ball: the same angle all the time
+    const c = this._c, s = this._s, y = pos.y - this.pivot.y, w = pos.z - this.pivot.z, z = (w * c + y * s) * side, h = y * c - w * s;
+    return z > C.zBack - 0.01 && z < C.zOpen && h > C.yFloor - 0.005 && h < C.yRidge - Math.max(0, ax) * (C.yRidge - C.yWallTop) / C.xHalf + 0.005;
   }
   /** Balls whose centre is inside the CELL (upward one by default). */
-  contents(side = this.upSide) { return (this.sim.balls?.list || []).filter(b => b.state === 'free' && this.inCell(b.pos, side)); }
+  contents(side = this.upSide) { const out = [], L = this.sim.balls?.list; if (L) for (let i = 0; i < L.length; i++) if (L[i].state === 'free' && this.inCell(L[i].pos, side)) out.push(L[i]); return out; }
   /** Ball moment about the pivot (kg*m) as a fraction of what tips the HIVE from rest: UI/bot helper. */
   load() { let m = 0; for (const b of this.contents()) m += b.m * Math.abs(b.pos.z - this.pivot.z); return m / this.balance; }
 }
@@ -270,9 +274,9 @@ class Flower {
       field._box([x, (y0 + y1) / 2, z], [half, (y1 - y0) / 2, side], S, ONLY_ROBOT, q);
     }
   }
-  _in(b, y0, y1, r) { return b.pos.y + b.r > y0 && b.pos.y - b.r < y1 && Math.hypot(b.pos.x - this.pos.x, b.pos.z - this.pos.z) < r; }
+  _in(b, y0, y1, r) { const x = b.pos.x - this.pos.x, z = b.pos.z - this.pos.z; if (x > 0.06 || x < -0.06 || z > 0.06 || z < -0.06) return false; /* r is never more than 0.052 */ return b.pos.y + b.r > y0 && b.pos.y - b.r < y1 && Math.hypot(b.pos.x - this.pos.x, b.pos.z - this.pos.z) < r; }
   /** Every ball standing in the FLOWER, bottom -> top (includes the one in the bottom ring, which does not score). */
-  column() { return this.field.sim.balls.list.filter(b => b.state === 'free' && this._in(b, 0, this.F.backstop.y[1], 0.052)).sort((a, b) => a.pos.y - b.pos.y); }
+  column() { const out = [], L = this.field.sim.balls.list, top = this.F.backstop.y[1]; for (let i = 0; i < L.length; i++) if (L[i].state === 'free' && this._in(L[i], 0, top, 0.052)) out.push(L[i]); return out.length > 1 ? out.sort((a, b) => a.pos.y - b.pos.y) : out; }
   /** Balls at least partially between the top and middle rings (manual 10.5.2), bottom -> top. */
   scoringBalls() { const [a, c] = this.F.scoring.y; return this.column().filter(b => this._in(b, a, c, 0.052)); }
   /** Ball in the bottom ring (the one a robot can pull out), or null. */

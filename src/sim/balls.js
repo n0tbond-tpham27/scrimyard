@@ -1,5 +1,6 @@
 // POLLEN and NECTAR: rigid bodies with drag, Magnus lift and rolling resistance. Headless-safe.
 import { BALL, GROUP, G, RHO_AIR, DT } from '../shared/constants.js';
+import { setVel, setSpin, pushAt } from './lib.js';
 
 export const BALL_PHYS = {
   Cd: 0.47,             // smooth sphere, subcritical (Re 1e4..5e4 here); estimate for the dimpled ResisDent shell
@@ -39,7 +40,7 @@ export function ballAccel(kind, v, w, out = {}) {
 
 export class Balls {
   constructor(sim) {
-    this.sim = sim; this.list = []; this._id = 0; this._a = {};
+    this.sim = sim; this.list = []; this._id = 0; this._a = { x: 0, y: 0, z: 0 }; this._v = { x: 0, y: 0, z: 0 }; this._w = { x: 0, y: 0, z: 0 }; this._seen = []; this._kind = []; this._near = { point: { x: 0, y: 0, z: 0 }, isInside: false };
     this._bounds = sim.fieldBounds || { half: 1.7938, outer: 1.8202, top: 0.2964 };
     this._solids = { k: 45000, c: 300, max: 2000 };             // N/m, N s/m, N: stiffness of a squeezed PE shell, estimate
     this.returnDelay = sim.options?.pollenReturnDelay ?? 5;    // s, estimate: "earliest safe opportunity" (manual 10.8.2)
@@ -60,7 +61,8 @@ export class Balls {
       .setCollisionGroups(GROUP.BALL), body);
     body.setAdditionalSolverIterations(4);
     const ball = { id: this._id++, kind, r: k.r, m: k.m, body, collider, state: 'free', holder: null,
-      pos: { x: pos.x, y: pos.y, z: pos.z }, quat: { ...QID }, lastTouched: null, launchedBy: null, launchTime: -1, touchedSinceTip: false, outTime: 0, outPos: null };
+      pos: { x: pos.x, y: pos.y, z: pos.z }, quat: { ...QID }, lastTouched: null, launchedBy: null, launchTime: -1, touchedSinceTip: false, outTime: 0, outPos: null,
+      good: null, vx: 0, vz: 0, _ignore: 0, _trap: 0, _sq: -1 };   // every field from the start, in one order: engines are quick with objects that all look alike
     if (vel) body.setLinvel(vel, true);
     this.list.push(ball);
     if (opts.staged) this.park(ball, pos, 'staged');
@@ -100,12 +102,12 @@ export class Balls {
     const i = this.list.indexOf(ball); if (i < 0) return;
     this.list.splice(i, 1); this.sim.world.removeRigidBody(ball.body); ball.body = ball.collider = null; ball.state = 'out';
   }
-  /** Free balls whose centre is within `radius` of `pos`. */
-  near(pos, radius) {
-    const r2 = radius * radius, out = [];
-    for (const b of this.list) if (b.state === 'free') {
-      const dx = b.pos.x - pos.x, dy = b.pos.y - pos.y, dz = b.pos.z - pos.z;
-      if (dx * dx + dy * dy + dz * dz <= r2) out.push(b);
+  /** Free balls whose centre is within `radius` of `pos`. out: a list to use again. Whoever wants the balls near a robot has to ask here: online, the page of a guest answers "none", because its balls come from the host. */
+  near(pos, radius, out = []) {
+    const r2 = radius * radius, far = radius + 1e-6, L = this.list; out.length = 0;
+    for (let i = 0; i < L.length; i++) {
+      const b = L[i]; if (b.state !== 'free') continue; const dx = b.pos.x - pos.x; if (dx > far || dx < -far) continue;
+      const dy = b.pos.y - pos.y, dz = b.pos.z - pos.z; if (dx * dx + dy * dy + dz * dz <= r2) out.push(b);
     }
     return out;
   }
@@ -116,12 +118,14 @@ export class Balls {
    * through a 25 g body (it lets both sink in by tens of mm), so the shell's stiffness acts on the robot directly.
    */
   _squeeze(b, dt) {
-    const W = this.sim.world, S = this._solids, seen = this._seen ||= []; let robots = null, solids = null, some = 0; seen.length = 0;
-    W.contactPairsWith(b.collider, c => { const g = c.collisionGroups() >>> 16; if (!(g & 5) || g & 4 && g & b._ignore) return; seen.push(c, g); some |= g & 4 ? 1 : 2; }); // 1 = static, 4 = robot; not one that the ball is passing through
+    const C = this.sim.world.colliders, seen = this._seen; seen.length = 0; let some = 0;
+    this._found ||= h => { const c = C.get(h); if (c) seen.push(c); }; /* a ball that was taken out of the world since the last step is still in the library's list. Asked about it, the library would stop for good */ this.sim.world.narrowPhase.raw.contact_pairs_with(b.collider.handle, this._found);
+    let n = 0; for (let i = 0; i < seen.length; i++) { const g = seen[i].collisionGroups() >>> 16; if (!(g & 5) || g & 4 && g & b._ignore) continue; seen[n] = seen[i]; this._kind[n++] = g; some |= g & 4 ? 1 : 2; } // 1 = static, 4 = robot; not one that the ball is passing through
     if (some !== 3) return;                                      // needs a robot on one side and something solid on the other
-    for (let i = 0; i < seen.length; i += 2) {
-      const c = seen[i], g = seen[i + 1], q = c.projectPoint(b.pos, false); if (!q) continue;
-      let x = q.point.x - b.pos.x, y = q.point.y - b.pos.y, z = q.point.z - b.pos.z; const d = Math.hypot(x, y, z); if (d < 1e-6) continue;
+    const S = this._solids; let robots = null, solids = null;
+    for (let i = 0; i < n; i++) {
+      const c = seen[i], g = this._kind[i], q = c.projectPoint(b.pos, false, this._near); if (!q) continue;
+      const x = q.point.x - b.pos.x, y = q.point.y - b.pos.y, z = q.point.z - b.pos.z, d = Math.hypot(x, y, z); if (d < 1e-6) continue;
       const depth = q.isInside ? b.r + d : b.r - d; if (depth < 0.0005) continue;
       const k = (q.isInside ? -1 : 1) / d, o = { c, depth, x: x * k, y: y * k, z: z * k };
       if (g & 4) (robots ||= []).push(o); else (solids ||= []).push(o);
@@ -132,53 +136,57 @@ export class Balls {
       const x = r.depth + deep - 0.002, body = r.c.parent(); if (!deep || x <= 0 || !body?.isDynamic()) continue;
       const p = { x: b.pos.x + r.x * b.r, y: b.pos.y + r.y * b.r, z: b.pos.z + r.z * b.r }, v = body.velocityAtPoint(p);
       const F = Math.max(0, Math.min(S.max, S.k * x - S.c * (v.x * r.x + v.y * r.y + v.z * r.z)));
-      body.applyImpulseAtPoint({ x: r.x * F * dt, y: r.y * F * dt, z: r.z * F * dt }, p, true);
+      pushAt(body, r.x * F * dt, r.y * F * dt, r.z * F * dt, p.x, p.y, p.z);
     }
   }
 
   preStep(dt = DT) {
-    for (const r of this.sim.robots || []) if (r.pos) for (const b of this.list) {
-      if (b.state === 'free' && Math.abs(b.pos.x - r.pos.x) < 0.45 && Math.abs(b.pos.z - r.pos.z) < 0.45 && b.pos.y < 0.5 && b._sq !== this.sim.steps) { b._sq = this.sim.steps; this._squeeze(b, dt); }
-    }
-    const a = this._a, P = BALL_PHYS;
-    for (const b of this.list) {
-      if (b.state === 'held' || b.state === 'staged' || !b.body.isEnabled() || b.body.isSleeping()) continue;
-      const v = b.body.linvel(), s2 = v.x * v.x + v.y * v.y + v.z * v.z;
+    const L = this.list, n = L.length, R = this.sim.robots;
+    if (R) for (let k = 0; k < R.length; k++) { const r = R[k], x = r.pos.x, z = r.pos.z; for (let i = 0; i < n; i++) { const b = L[i], p = b.pos;
+      if (b.state === 'free' && Math.abs(p.x - x) < 0.45 && Math.abs(p.z - z) < 0.45 && p.y < 0.5 && b._sq !== this.sim.steps && this._touched(b, R)) { b._sq = this.sim.steps; this._squeeze(b, dt); } } }
+    const a = this._a, P = BALL_PHYS, v = this._v, w = this._w;
+    for (let i = 0; i < n; i++) {
+      const b = L[i], B = b.body; if (b.state === 'held' || b.state === 'staged' || !B.isEnabled() || B.isSleeping()) continue;
+      B.linvel(v); const s2 = v.x * v.x + v.y * v.y + v.z * v.z;
       if (s2 < 1e-6) continue;
-      const w = b.body.angvel(), y = b.pos.y;
+      B.angvel(w); const y = b.pos.y;
       if (s2 > 0.25) {                                        // aerodynamics (negligible below 0.5 m/s)
         ballAccel(b.kind, v, w, a);
         v.x += a.x * dt; v.y += (a.y + G) * dt; v.z += a.z * dt;
-        b.body.setLinvel(v, true);
-        if (y > b.r + 0.02) { const f = 1 - P.spinDecay * dt; w.x *= f; w.y *= f; w.z *= f; b.body.setAngvel(w, true); }
+        setVel(B, v.x, v.y, v.z, true);
+        if (y > b.r + 0.02) { const f = 1 - P.spinDecay * dt; w.x *= f; w.y *= f; w.z *= f; setSpin(B, w.x, w.y, w.z, true); }
       }
       if (y > 0.75 && y < 1.7 && Math.abs(b.pos.z) < 0.6 && Math.abs(b.pos.x) < 0.65 && Math.abs(v.x) < 0.5 && Math.abs(w.x) < 8) {
         // rolling resistance across a CELL floor. Only sideways (x), so it cannot hold the HIVE, which turns about x.
         const h = Math.abs(v.x), f = h > 1e-7 ? Math.max(0, 1 - P.crrCell * G * dt / h) : 1;
-        if (f < 1) { b.body.setLinvel({ x: v.x * f, y: v.y, z: v.z }, false); b.body.setAngvel({ x: w.x, y: w.y * f, z: w.z * f }, false); }
+        if (f < 1) { setVel(B, v.x * f, v.y, v.z, false); setSpin(B, w.x, w.y * f, w.z * f, false); }
       } else if (y < b.r + 0.004 && y > 0 && Math.abs(v.y) < 0.25) { // rolling resistance of the foam
         const h = Math.hypot(v.x, v.z);
         if (h > 1e-4) {
           const f = Math.max(0, 1 - P.crr[b.kind] * G * dt / h);
-          b.body.setLinvel({ x: v.x * f, y: v.y, z: v.z * f }, false);
-          b.body.setAngvel({ x: w.x * f, y: w.y * (1 - 2 * dt), z: w.z * f }, false);
+          setVel(B, v.x * f, v.y, v.z * f, false);
+          setSpin(B, w.x * f, w.y * (1 - 2 * dt), w.z * f, false);
         }
       }
     }
   }
+  /** Can a part of a robot be at this ball at all? Asked before the library is, with 2 mm to spare. Right after a robot was put somewhere else its parts are still where they were: then the library is asked in any case. */
+  _touched(b, R) {
+    for (let k = 0; k < R.length; k++) { const r = R[k], dx = b.pos.x - r.pos.x, dz = b.pos.z - r.pos.z; if (r.jumped !== false) return true; if (dx > 0.6 || dx < -0.6 || dz > 0.6 || dz < -0.6) continue; if (r.nearPart(b.pos.x, b.pos.y, b.pos.z, b.r + 0.002)) return true; }
+    return false;
+  }
 
   postStep(dt = DT) {
-    const B = this._bounds, t = this.sim.time;
-    for (const b of this.list) {
-      if (b.state === 'held' || b.state === 'staged') continue;
+    const B = this._bounds, t = this.sim.time, L = this.list;
+    for (let i = 0; i < L.length; i++) {
+      const b = L[i]; if (b.state === 'held' || b.state === 'staged') continue;
       if (b.body.isEnabled() && !b.body.isSleeping()) {
-        const p = b.body.translation(), q = b.body.rotation();
-        b.pos.x = p.x; b.pos.y = p.y; b.pos.z = p.z; b.quat.x = q.x; b.quat.y = q.y; b.quat.z = q.z; b.quat.w = q.w;
+        const p = b.body.translation(b.pos); b.body.rotation(b.quat);
         if (b.state === 'out') {                               // rolled well clear of the FIELD: freeze it out there until FIELD STAFF bring it back
           if (Math.abs(p.x) > 3 || Math.abs(p.z) > 3 || !(p.y > -0.2)) { b.body.setLinvel(ZERO, false); b.body.setAngvel(ZERO, false); b.body.setEnabled(false); }
         } else if (!(p.y > -0.2)) {                            // never lose a ball: back to where it last was on the tiles
           const g = b.good || { x: 0, y: 0.5, z: 1 }; this._setPos(b, g); b.body.setTranslation(g, true); b.body.setLinvel(ZERO, true); b.body.setAngvel(ZERO, true);
-        } else if (p.y > b.r * 0.8 && Math.abs(p.x) < B.half - b.r && Math.abs(p.z) < B.half - b.r) { const g = b.good || (b.good = {}); g.x = p.x; g.y = p.y; g.z = p.z; }
+        } else if (p.y > b.r * 0.8 && Math.abs(p.x) < B.half - b.r && Math.abs(p.z) < B.half - b.r) { const g = b.good || (b.good = { x: 0, y: 0, z: 0 }); g.x = p.x; g.y = p.y; g.z = p.z; }
       }
       if (b.state === 'free') {
         const m = Math.max(Math.abs(b.pos.x), Math.abs(b.pos.z));

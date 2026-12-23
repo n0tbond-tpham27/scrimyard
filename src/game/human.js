@@ -90,7 +90,7 @@ export class HumanCrew {
   update(dt) {
     this.red.update(dt); this.blue.update(dt);
     // G427.C: the NECTAR must meet the TILE before a robot does.
-    this.falling = this.falling.filter(f => {
+    if (this.falling.length) this.falling = this.falling.filter(f => {
       f.t += dt; const b = f.ball; if (!b || b.state === 'out') return false;
       if (b.state === 'free' && b.pos.y - ballR(b) < 0.006) return false;
       const hit = b.state === 'held' ? this.sim.robots[b.holder] : this.sim.robots.find(o => {

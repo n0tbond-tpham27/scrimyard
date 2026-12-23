@@ -1,5 +1,5 @@
 // Light grid planner (A* on 8 cm cells) for AI drivers. Static obstacles: walls, HIVE frame rails, FLOWERS. Dynamic: other robots.
-import { HALF, extents, clamp } from './geom.js';
+import { HALF, extents, clamp, within } from './geom.js';
 
 const CELL = 0.08;
 export class Nav {
@@ -7,6 +7,7 @@ export class Nav {
     this.sim = sim; this.rails = rails; this.half = half; this.n = Math.ceil(2 * half / CELL);
     this.g = new Float32Array(this.n * this.n); this.from = new Int32Array(this.n * this.n); this.cost = new Float32Array(this.n * this.n);
     this.closed = new Uint8Array(this.n * this.n); this.cache = new Map();
+    this.mid = Float64Array.from({ length: this.n }, (_, i) => this.at(i)); this.heap = new Heap(8 * this.n * this.n + 8); this.far = null; // mid: middle of each cell; far: distance over so many cells across and down
   }
   idx(v) { return clamp(Math.floor((v + this.half) / CELL), 0, this.n - 1); }
   at(i) { return (i + 0.5) * CELL - this.half; }
@@ -41,11 +42,12 @@ export class Nav {
     if (side) for (let ix = 0; ix < n; ix++) if (this.at(ix) * side < 0.22) /* the whole robot, not only its middle: contact over the centre line in AUTO is G402 */ for (let iz = 0; iz < n; iz++) cost[iz * n + ix] = Infinity;
     g.fill(Infinity); closed.fill(0);
     const s = this.idx(robot.pos.z) * n + this.idx(robot.pos.x), tx = this.idx(goal.x), tz = this.idx(goal.z), t = tz * n + tx;
-    const heap = [[0, s]]; g[s] = 0; from[s] = -1;
+    if (this.farBy !== Math.hypot) { this.farBy = Math.hypot; this.far = new Float64Array(n * n); for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) this.far[a * n + b] = Math.hypot(a, b); }
+    const heap = this.heap, far = this.far; heap.n = 0; heap.push(0, s); g[s] = 0; from[s] = -1;
     let best = s, bestH = Infinity, count = 0;
-    while (heap.length) {
-      const [, c] = pop(heap); if (closed[c]) continue; closed[c] = 1; if (++count > n * n) break;
-      const cx = c % n, cz = (c - cx) / n, h = Math.hypot(cx - tx, cz - tz);
+    while (heap.n) {
+      const c = heap.pop(); if (closed[c]) continue; closed[c] = 1; if (++count > n * n) break;
+      const cx = c % n, cz = (c - cx) / n, h = far[Math.abs(cx - tx) * n + Math.abs(cz - tz)], hard = cost[c] === Infinity, gc = g[c];
       if (h < bestH) { bestH = h; best = c; }
       if (c === t) break;
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
@@ -53,10 +55,10 @@ export class Nav {
         const x = cx + dx, z = cz + dz; if (x < 0 || z < 0 || x >= n || z >= n) continue;
         const k = z * n + x; if (closed[k]) continue;
         let w = cost[k];
-        if (w === Infinity) { if (cost[c] === Infinity) w = 8; else continue; }     // allowed only to climb out of a tight spot
+        if (w === Infinity) { if (hard) w = 8; else continue; }     // allowed only to climb out of a tight spot
         else if (dx && dz && (cost[cz * n + x] === Infinity || cost[z * n + cx] === Infinity)) continue;
-        const ng = g[c] + (dx && dz ? 1.414 : 1) * (1 + w);
-        if (ng < g[k]) { g[k] = ng; from[k] = c; push(heap, [ng + Math.hypot(x - tx, z - tz), k]); }
+        const ng = gc + (dx && dz ? 1.414 : 1) * (1 + w);
+        if (ng < g[k]) { g[k] = ng; from[k] = c; heap.push(ng + far[Math.abs(x - tx) * n + Math.abs(z - tz)], k); }
       }
     }
     const cells = []; for (let c = best; c !== -1; c = from[c]) cells.push(c);
@@ -75,7 +77,8 @@ export class Nav {
   }
   stamp(cost, x, z, R, w) {
     const a = this.idx(x - R), b = this.idx(x + R), c = this.idx(z - R), d = this.idx(z + R);
-    for (let iz = c; iz <= d; iz++) for (let ix = a; ix <= b; ix++) if (Math.hypot(this.at(ix) - x, this.at(iz) - z) < R) cost[iz * this.n + ix] += w;
+    const M = this.mid, n = this.n; if (!(R > 0)) return;
+    for (let iz = c; iz <= d; iz++) for (let ix = a; ix <= b; ix++) if (within(M[ix], M[iz], x, z, R)) cost[iz * n + ix] += w;
   }
   clear(cost, a, b) {
     const L = Math.hypot(b.x - a.x, b.z - a.z), k = Math.ceil(L / (CELL * 0.5));
@@ -83,9 +86,12 @@ export class Nav {
     return true;
   }
 }
-function push(h, v) { h.push(v); let i = h.length - 1; while (i) { const p = (i - 1) >> 1; if (h[p][0] <= h[i][0]) break; [h[p], h[i]] = [h[i], h[p]]; i = p; } }
-function pop(h) {
-  const top = h[0], last = h.pop();
-  if (h.length) { h[0] = last; let i = 0; for (;;) { let l = 2 * i + 1; if (l >= h.length) break; if (l + 1 < h.length && h[l + 1][0] < h[l][0]) l++; if (h[i][0] <= h[l][0]) break; [h[i], h[l]] = [h[l], h[i]]; i = l; } }
-  return top;
+/** Smallest first. Equal keys come out in the order that a plain binary heap gives them: the routes depend on it. */
+class Heap {
+  constructor(size) { this.k = new Float64Array(size); this.c = new Int32Array(size); this.n = 0; }
+  push(key, cell) { const { k, c } = this; let i = this.n++; while (i) { const p = (i - 1) >> 1, q = k[p]; if (q <= key) break; k[i] = q; c[i] = c[p]; i = p; } k[i] = key; c[i] = cell; }
+  pop() {
+    const { k, c } = this, top = c[0], n = --this.n; if (!n) return top; const key = k[n], cell = c[n]; let i = 0;
+    for (;;) { let l = 2 * i + 1; if (l >= n) break; if (l + 1 < n && k[l + 1] < k[l]) l++; if (key <= k[l]) break; k[i] = k[l]; c[i] = c[l]; i = l; } k[i] = key; c[i] = cell; return top;
+  }
 }

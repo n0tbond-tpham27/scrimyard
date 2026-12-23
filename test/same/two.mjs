@@ -1,0 +1,9 @@
+// Two copies of the game side by side: plays the scenes of play.mjs in both and stops at the first mark that differs, naming the part and the time.
+// node test/same/two.mjs <old app folder> <new app folder> [--exact] [--every=8] [numbers of scenes, from 0]        --exact: the game's own maths (as in ranked), otherwise the engine's
+import { play, SCENES, PARTS } from './play.mjs'; import { envOf } from './env.mjs';
+const [a, b, ...more] = process.argv.slice(2), exact = more.includes('--exact'), every = +(more.find(x => x.startsWith('--every='))?.slice(8) || 8), pick = more.filter(x => !x.startsWith('--')).map(Number);
+const A = await envOf(a), B = await envOf(b); if (exact) A.exact(); let bad = 0; const cpu = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
+for (let i = 0; i < SCENES.length; i++) { if (pick.length && !pick.includes(i)) continue; const s = SCENES[i], M = []; let t = cpu(); const x = await play(s, A, { every, each: m => M.push(m.join(' ')) }), ta = cpu() - t; let k = 0, first = null; t = cpu(); class Stop extends Error {}
+  const y = await play(s, B, { every, each: (m, steps, sim) => { const w = (M[k++] || '').split(' '), at = m.findIndex((h, j) => h !== w[j]); if (at < 0) return; first = `differs at step ${steps} (${sim.time.toFixed(2)} s): ${PARTS.filter((p, j) => m[j] !== w[j]).join(', ')}`; throw new Stop(); } }).catch(e => { if (e instanceof Stop) return null; throw e; }), tb = cpu() - t;
+  if (!first && k !== M.length) first = 'one is longer'; if (first) bad++; console.log(`${first ? 'DIFFERENT' : 'same'}  ${i} ${s.name}: ${first || `${M.length} marks`}, ${x.steps} steps, ${x.score.join(':')}, ms a step with marks ${(ta / x.steps).toFixed(3)} -> ${y ? (tb / y.steps).toFixed(3) : '-'}`); if (process.env.EVENTS) console.log('   ', JSON.stringify(x.events)); }
+console.log(bad ? bad + ' scenes differ' : 'all the same'); process.exit(bad ? 1 : 0);

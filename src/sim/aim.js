@@ -20,7 +20,7 @@ export function fly(kind, el, sp, spin, D, rec) {
     let s = Math.sqrt(vx*vx + vy*vy), aw = Math.abs(w), m = aw > 1 ? lift*s/(aw*(2 + s/(r*aw)))*w : 0;
     let ax = -drag*s*vx - m*vy, ay = -G - drag*s*vy + m*vx; const hx = vx + ax*H/2, hy = vy + ay*H/2;
     s = Math.sqrt(hx*hx + hy*hy); m = aw > 1 ? lift*s/(aw*(2 + s/(r*aw)))*w : 0; ax = -drag*s*hx - m*hy; ay = -G - drag*s*hy + m*hx;
-    if (rec) rec.push([x, y]);
+    if (rec) rec.push(x, y);
     const nx = x + hx*H;
     if (nx >= D) { const f = (D - x)/(nx - x); out.y = y + (vy + ay*H*f/2)*H*f; out.t = t + H*f; out.vx = vx + ax*H*f; out.vy = vy + ay*H*f; out.ok = true; return out; }
     x = nx; y += hy*H; vx += ax*H; vy += ay*H; t += H; w *= 1 - BALL_PHYS.spinDecay*H;
@@ -59,7 +59,7 @@ function obstacles(sim, alliance) {
 }
 const _rec = [];
 function blocked(obs, E, bx, bz, r) {
-  for (const b of obs) for (const [s, h] of _rec) { const x = E[0]+bx*s, y = E[1]+h, z = E[2]+bz*s, q = r + 0.03; if (x > b[0]-q && x < b[1]+q && y > b[2]-q && y < b[3]+q && z > b[4]-q && z < b[5]+q) return true; }
+  for (const b of obs) for (let i = 0; i < _rec.length; i += 2) { const s = _rec[i], h = _rec[i+1], x = E[0]+bx*s, y = E[1]+h, z = E[2]+bz*s, q = r + 0.03; if (x > b[0]-q && x < b[1]+q && y > b[2]-q && y < b[3]+q && z > b[4]-q && z < b[5]+q) return true; }
   return false;
 }
 /** The launch (relative to the moving robot) that gives the ball the path wanted over ground: k = what solveFrom found, n = rounds. False when there is none. */

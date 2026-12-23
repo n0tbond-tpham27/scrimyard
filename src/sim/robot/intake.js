@@ -2,6 +2,7 @@
 import { BALL } from '../../shared/constants.js';
 import { Motor, Shaft } from './motor.js';
 import { clamp, rot, rotT } from './mathx.js';
+import { setVel, setSpin, push, pushAt } from '../lib.js';
 
 const MU_ROLLER = 0.8;       // compliant roller / gecko wheel on PE ball, estimate
 const SQUEEZE = 6;           // N normal force of the roller at full engagement, estimate
@@ -18,11 +19,14 @@ const LOOSE = 6;             // per second: the same for two balls at the mouth,
 const JAM = 0.006;          // chance per ball at a tight spot of risk 1, estimate: a robot with a few such spots jams about once in 20-50 loads
 const COAST = 0.35;          // m/s^2 rolling resistance on plastic/sheet where nothing drives the ball (~0.035 g), estimate
 const ROLL = 0.6;            // a rolling hollow ball accelerates at 1/(1+2/3) of the slope
+/** What is left after dt of an offset that dies away with 18/s. Asked for every ball in every step, so the last answer is kept */
+let fadeT = -1, fadeV = 1, fadeBy = null; const fade = dt => { if (dt !== fadeT || fadeBy !== Math.exp) { fadeT = dt; fadeBy = Math.exp; fadeV = Math.exp(-dt*18); } return fadeV; };
 const mm = v => v > 0.2 ? v / 1000 : v;   // squeeze may be given in m or mm
 /** along-path centre spacing of two balls of diameter d in a channel of width w: single file, staggered, or n abreast */
 export const pitchFor = (w, d) => w >= 1.97*d ? 1/Math.floor(w/d + 0.03) : w <= d*1.02 ? 1 : clamp(Math.sqrt(1 - ((w - d)/d)*((w - d)/d)), 0.5, 1);
 /** s a ball must stay in the running intake before it counts as held, estimate */
 export const HELD = 0.25;
+const NONE = [];                                           // no ball in the mouth
 export const isNectar = b => b.kind !== 'pollen';
 
 function segments(pts) { const seg = []; let L = 0;
@@ -44,11 +48,11 @@ export class NectarLane {
   /** Room for the ball at s, outside the robot? A wall, a FLOWER, a robot or another ball in front stops it on its way over the edge. */
   clear(b, s) { const rb = this.robot, w = rb.toWorld(this.at(s)), S = rb.sim.RAPIER; return !rb.sim.world.intersectionWithShape({ x:w[0], y:w[1], z:w[2] }, { x:0, y:0, z:0, w:1 }, new S.Ball(b.r - 0.008), S.QueryFilterFlags?.EXCLUDE_SENSORS, (4 << 16) | 7, undefined, rb.body); }
   step(dt, power, gate) {
-    const past = this.past; if (!this.robot.arm) this.open = clamp(this.open + (gate || past ? dt : -dt)*5, 0, 1); /* a flap that is also the match loader moves in arm.js */ let lim = (gate || !this.n.out) && this.open > 0.8 ? Infinity : this.L; const rb = this.robot; // a ball already on the lowered flap keeps it down
+    if (!this.items.length && this.open === 0 && !gate) return; const past = this.past; if (!this.robot.arm) this.open = clamp(this.open + (gate || past ? dt : -dt)*5, 0, 1); /* a flap that is also the match loader moves in arm.js */ let lim = (gate || !this.n.out) && this.open > 0.8 ? Infinity : this.L; const rb = this.robot; // a ball already on the lowered flap keeps it down
     for (const x of this.items) {
-      if (x.s > this.L + 0.002) { let g = this.seg[0]; for (const q of this.seg) if (x.s >= q.s0) g = q; x.v = Math.max(0.3, x.v - ROLL*9.81*g.d[1]*dt); const s = Math.min(this.end, x.s + x.v*dt); if (this.clear(x.ball, s)) x.s = s; else x.v = 0; lim = x.s - 2*x.ball.r; const f = Math.exp(-dt*18); for (let i = 0; i < 3; i++) x.off[i] *= f; continue; } // rolls down over the edge by itself
+      if (x.s > this.L + 0.002) { let g = this.seg[0]; for (const q of this.seg) if (x.s >= q.s0) g = q; x.v = Math.max(0.3, x.v - ROLL*9.81*g.d[1]*dt); const s = Math.min(this.end, x.s + x.v*dt); if (this.clear(x.ball, s)) x.s = s; else x.v = 0; lim = x.s - 2*x.ball.r; const f = fade(dt); for (let i = 0; i < 3; i++) x.off[i] *= f; continue; } // rolls down over the edge by itself
       const v = this.open > 0.8 ? Math.max(0.5, power*this.speed) : power*this.speed; x.v += clamp(v - x.v, -GRIP*dt, GRIP*dt); x.s = Math.min(lim, Math.max(x.s, 0) + Math.max(0, x.v)*dt); if (x.s === lim) x.v = 0; lim = x.s - 2*x.ball.r;
-      const f = Math.exp(-dt*18); for (let i = 0; i < 3; i++) x.off[i] *= f;
+      const f = fade(dt); for (let i = 0; i < 3; i++) x.off[i] *= f;
     }
     if (this.items.length && this.items[0].s >= this.end + (this.n.out ? -1e-6 : 0.002)) {
       const s2 = rb.shooter2; if (s2 && !rb.active.flower) { s2.shootBall(this.items.shift().ball); rb.syncHeld(); return; }
@@ -99,6 +103,7 @@ export class BallPath {
     this.entry = { s0:-1, s1:0.04, sh:this.roller, R:it.rollerR*0.5, grip:GRIP };
     this.accepts = new Set(it.accepts || ['pollen']);
     this.lane = p.nectar ? new NectarLane(robot, p.nectar, p.speed) : null; this.jam = 0; this.jamRev = 0; this.pairT = -1; this.eject = new Map(); this.inMouth = 0; this.contact = [];
+    this.press = 0; this._near = []; this._mid = { x:0, y:0, z:0 }; this._wc = [0,0,0]; this._l = [0,0,0]; this._d = [0,0,0];
     this.rub = new Map();                                  // friction impulse of the roller on each ball it touches, carried over between steps
     this.gripped = new Map();                              // free balls the running intake holds against the robot -> seconds. They count as CONTROL (glossary: "stuck in, on, or under the ROBOT")
     const M0 = it.mouth, z0 = it.roller?.z0 ?? M0.c[2] - M0.h[2], z1 = it.roller?.z1 ?? M0.c[2] + M0.h[2];
@@ -133,82 +138,42 @@ export class BallPath {
   get full() { return this.items.length + (this.lane?.n.shooter ? this.lane.items.length : 0) >= this.p.capacity; } // a separate NECTAR channel has room of its own; more than 4 on board is a rules matter (G407), not a mechanical one. A second launch channel shares the tray
   entryFree(ball) { const t = this.items[this.items.length-1]; return !this.full && this.jam <= 0 && (!t || t.s >= this.gap(t.ball, ball, 0)); }
 
-  /** power: roller command; feed: 0 hold at gate, 1 feed the wheel; advance: run the belt until the front ball is at the gate; returns balls that reached the wheel */
+  /** power: roller command; feed: 0 hold at gate, 1 feed the wheel; advance: run the belt until the front ball is at the gate; returns the balls that reached the wheel, or null */
   step(dt, power, feed, vbat, advance = false) {
     const rb = this.robot, sim = rb.sim, R = rb.R, c = this.it.mouth.c, h = this.it.mouth.h, items = this.items;
     // --- shafts
     let load = (this.press || 0) * MU_ROLLER * 0.35 * this.it.rollerR + (this.jam > 0 ? this.roller.m.torqueStall(9) * this.roller.g * 0.7 : 0);
     this.roller.step(dt, power, vbat, load);
-    const settled = items.length > 0 && items[0].s >= this.gate - 1e-4 && items[0].s <= this.gate + 0.003 /* one past the gate is brought on to the wheel */ && items.every((x, i) => !i || items[i-1].s - x.s <= this.gap(items[i-1].ball, x.ball, x.s) + 0.002);
+    let settled = items.length > 0 && items[0].s >= this.gate - 1e-4 && items[0].s <= this.gate + 0.003; /* one past the gate is brought on to the wheel */ for (let i = 1; settled && i < items.length; i++) settled = items[i-1].s - items[i].s <= this.gap(items[i-1].ball, items[i].ball, items[i].s) + 0.002;
     const beltCmd = power < -0.05 ? power : feed || (advance && !settled) ? 1 : power > 0.05 && !(settled && this.full) ? power : 0;
     this.belt.brake = true;
-    for (const sh of this.shafts) { let l = 0; for (const it of items) { const z = this.zoneAt(it.s); if (z && z.sh === sh) l += (isNectar(it.ball) ? 1.6 : 0.8) * z.R * 0.5; } sh.step(dt, sh.feeder ? (beltCmd < 0 ? beltCmd : feed || advance ? 1 : 0) : beltCmd, vbat, l + (this.stuck ? sh.m.torqueStall(9)*sh.g*0.6 : 0)); } // 0.8 / 1.6 N drag per ball, estimate
+    for (let k = 0; k < this.shafts.length; k++) { const sh = this.shafts[k]; let l = 0; for (let i = 0; i < items.length; i++) { const it = items[i], z = this.zoneAt(it.s); if (z && z.sh === sh) l += (isNectar(it.ball) ? 1.6 : 0.8) * z.R * 0.5; } sh.step(dt, sh.feeder ? (beltCmd < 0 ? beltCmd : feed || advance ? 1 : 0) : beltCmd, vbat, l + (this.stuck ? sh.m.torqueStall(9)*sh.g*0.6 : 0)); } // 0.8 / 1.6 N drag per ball, estimate
     const vb = this.belt.w * this.beltR, vr = this.roller.w * this.it.rollerR;
     // --- free balls in the mouth
-    this.contact.length = 0; const wc = rb.toWorld(c);
+    this.contact.length = 0;
     if (this.jam > 0) { // two balls arched across the throat: rollers reversing clears it, otherwise it shakes loose now and then
       if (power < -0.1) this.jamRev += dt; if (this.jamRev > 0.2 || ((power > 0.1 || advance) && sim.rng() < (this.stuck ? SHAKE : LOOSE)*dt)) { this.jam = 0; this.jamRev = 0; this.stuck = null; this.jamCause = null; } else this.jam += dt;
     }
     else if (this.stuck) { this.stuck = null; this.jamCause = null; }
-    for (const [b, t] of this.eject) if (sim.time > t) this.eject.delete(b);
-    const near = sim.balls.near({ x:wc[0], y:wc[1], z:wc[2] }, this.mR), mouth = []; let press = 0;
-    for (const b of near) {
-      if (b.state !== 'free' || !b.body) continue;
-      const l = rotT(R, [b.pos.x - rb.p[0], b.pos.y - rb.p[1], b.pos.z - rb.p[2]]), k = this.meet(l, b); if (k) mouth.push({ b, l, k });
+    if (this.eject.size) for (const [b, t] of this.eject) if (sim.time > t) this.eject.delete(b);
+    // free balls within mR of the middle of the mouth, and those of them the roller or the space behind it can reach
+    const wc = rb.toWorld(c, this._wc), m = this._mid, L = this._l; m.x = wc[0]; m.y = wc[1]; m.z = wc[2]; const near = sim.balls.near(m, this.mR, this._near); let mouth = NONE;
+    for (let i = 0; i < near.length; i++) {
+      const b = near[i]; if (b.state !== 'free' || !b.body) continue; const d = this._d; d[0] = b.pos.x - rb.p[0]; d[1] = b.pos.y - rb.p[1]; d[2] = b.pos.z - rb.p[2]; rotT(R, d, L);
+      const k = this.meet(L, b); if (k) { if (mouth === NONE) mouth = []; mouth.push({ b, l:[L[0], L[1], L[2]], k }); }
     }
     const P0 = this.pts[0]; this.inMouth = mouth.length; const shut = this.shutter(power, mouth);
-    for (const b of this.rub.keys()) if (b.state !== 'free' || !mouth.some(m => m.b === b)) this.rub.delete(b);
-    const grip = this.gripped, inward = power > 0.05 && this.roller.w > 0; for (const b of grip.keys()) if (!inward || b.state !== 'free' || !mouth.some(m => m.b === b)) grip.delete(b);
+    if (this.rub.size) for (const b of this.rub.keys()) if (b.state !== 'free' || !mouth.some(m => m.b === b)) this.rub.delete(b);
+    const grip = this.gripped, inward = power > 0.05 && this.roller.w > 0; if (grip.size) for (const b of grip.keys()) if (!inward || b.state !== 'free' || !mouth.some(m => m.b === b)) grip.delete(b);
     const C = this.it.corner; if (C && Math.abs(vr) > 0.05) for (const cw of C.wheels) for (const b of near) { // horizontal corner wheels sweep balls in toward the roller
       if (b.state !== 'free' || b.pos.y > 0.12) continue; const l = rotT(R, [b.pos.x - rb.p[0], b.pos.y - rb.p[1], b.pos.z - rb.p[2]]), nx = l[0]-cw[0], nz = l[2]-cw[2], d = Math.hypot(nx, nz) || 1e-6; if (d > C.r + b.r + 0.006) continue;
       const sg = Math.sign(-cw[2])*Math.sign(vr), vs = C.rpm*Math.PI/30*C.r, v0 = rb.velAt([b.pos.x, b.pos.y, b.pos.z]), bv = b.body.linvel(), rel = rotT(R, [bv.x-v0[0], bv.y-v0[1], bv.z-v0[2]]);
-      const N = clamp((C.r + b.r - d)*400, 0, 6), t = [nz/d*-sg, 0, nx/d*sg], j = clamp((vs - rel[0]*t[0] - rel[2]*t[2])*b.m, 0, (0.5 + MU_ROLLER*N)*dt), J = rot(R, [t[0]*j + nx/d*N*dt, 0, t[2]*j + nz/d*N*dt]); b.body.applyImpulse({ x:J[0], y:J[1], z:J[2] }, true); b.lastTouched = rb.index;
+      const N = clamp((C.r + b.r - d)*400, 0, 6), t = [nz/d*-sg, 0, nx/d*sg], j = clamp((vs - rel[0]*t[0] - rel[2]*t[2])*b.m, 0, (0.5 + MU_ROLLER*N)*dt), J = rot(R, [t[0]*j + nx/d*N*dt, 0, t[2]*j + nz/d*N*dt]); push(b.body, J[0], J[1], J[2]); b.lastTouched = rb.index;
     }
-    for (const m of mouth) {
-      const { b, l } = m; b.lastTouched = rb.index;
-      const wp = [b.pos.x, b.pos.y, b.pos.z], vp = rb.velAt(wp), bv = b.body.linvel();
-      const rel = rotT(R, [bv.x - vp[0], bv.y - vp[1], bv.z - vp[2]]);
-      const lane = this.lane && isNectar(b) ? this.lane : null, okKind = !!lane || this.accept(b), turn = lane && mouth.some(o => o !== m && isNectar(o.b) && o.b.state === 'free' && this.inFront(o.l, l, P0)), free = lane ? !turn && lane.entryFree(b) && (!lane.n.shooter || !this.full) : okKind && this.entryFree(b), { n, pen, inside } = m.k;
-      // a ball the roller has hold of: it goes where the robot goes, although it is not on board (robot full). NECTAR that does not fit never gets under the roller: the robot only pushes it, and that is not CONTROL (G407 box, D)
-      if (inward && !free && okKind && (pen > -0.002 || inside)) { if (Math.hypot(rel[0], rel[2]) < 0.3) grip.set(b, (grip.get(b) || 0) + dt); } else grip.delete(b);
-      if (shut !== 'open' && (l[0] - rb.gateX)*this.sx > 0) { if (shut === 'closing') this.wall(b, l, rel); this.rub.delete(b); continue; } // roller at rest: the gate holds it, no pull and no grip
-      if (!okKind) { this.stop(b, l, rel, vr, dt); continue; }                                // too big for the throat: the roller is a wall with a moving surface
-      const near = this.nearest(l, b), { to, dist, s: sN, side } = near;
-      if (pen > 0) { // soft rubber cylinder on a ball: spring and damper along the line between them, friction at the contact point, which also spins the ball
-        const vn = rel[0]*n[0] + rel[1]*n[1] + rel[2]*n[2], N = clamp(SOFT*pen - DAMP*vn, 0, HARD); press += N;
-        const w = b.body.angvel(), wl = rotT(R, [w.x - rb.w[0], w.y - rb.w[1], w.z - rb.w[2]]), q = n.map(x => -x*b.r), at = [rel[0] + wl[1]*q[2] - wl[2]*q[1], rel[1] + wl[2]*q[0] - wl[0]*q[2], rel[2] + wl[0]*q[1] - wl[1]*q[0]], // velocity of the ball's surface where they touch
-          slip = [this.sx*vr*n[1] - at[0], -this.sx*vr*n[0] - at[1], -at[2]];
-        // the rubber keeps its grip from step to step: the friction builds up until it holds the ball or slips (mu N). Without that a ball pinned between roller and floor would only creep.
-        const f = this.rub.get(b) || [0, 0, 0]; for (let i = 0; i < 3; i++) f[i] += slip[i]*b.m*0.25; const fn = f[0]*n[0] + f[1]*n[1] + f[2]*n[2]; for (let i = 0; i < 3; i++) f[i] -= fn*n[i];
-        const fl = Math.hypot(...f), fm = MU_ROLLER*N*dt; if (fl > fm) for (let i = 0; i < 3; i++) f[i] *= fm/fl; this.rub.set(b, f);
-        const F = f.map((x, i) => x + (slip[i] - (slip[0]*n[0] + slip[1]*n[1] + slip[2]*n[2])*n[i])*b.m*0.25), k = Math.min(1, fm/(Math.hypot(...F) || 1e-9));
-        const J = rot(R, [n[0]*N*dt + F[0]*k, n[1]*N*dt + F[1]*k, n[2]*N*dt + F[2]*k]), P = rot(R, q); b.body.applyImpulseAtPoint({ x:J[0], y:J[1], z:J[2] }, { x:wp[0] + P[0], y:wp[1] + P[1], z:wp[2] + P[2] }, true);
-      }
-      else this.rub.delete(b);
-      if (Math.abs(vr) > 0.05 && (inside || pen > 0)) {
-        const drive = (d, sp, most) => { const dv = d.map((x, i) => x === null ? 0 : x*sp - rel[i]), v = Math.hypot(...dv), k = v > most ? most/v : 1, J = rot(R, dv.map(x => x*k*b.m)); b.body.applyImpulse({ x:J[0], y:J[1], z:J[2] }, true); }, most = MU_ROLLER*SQUEEZE*dt/b.m;
-        if (vr < 0) { if (inside) drive([this.out[0], 0.05, this.out[2]], -vr*0.85, most); }
-        else if (turn) drive([null, null, Math.sign(l[2] - P0[2]) || 1], 0.4, 2*most);        // out of the way of the other one
-        else if (!free) { if (inside) drive([0, 0, 0], 0, most); }                            // no room behind it: the ball is scrubbed in place
-        else if (inside) drive(dist > 1e-4 ? to.map(x => x/dist) : [0, 0, 0], vr*0.6, most);  // past the roller: ramp, side plates and the next roller bring it to the path
-        else if (side) drive([null, null, Math.sign(side)], vr*0.35, most*0.4);               // under the roller but beside the channel: the funnel leads it in (estimate)
-      }
-      // contact with the last held ball (its collider is disabled)
-      const t = items[items.length-1];
-      if (t && t.s < 2.2*b.r) {
-        const q = [t.local[0]-l[0], t.local[1]-l[1], t.local[2]-l[2]], dd = Math.hypot(...q) || 1e-6, ov = t.ball.r + b.r - dd;
-        if (ov > 0 && !free) { const n = q.map(x => x/dd), vn = rel[0]*n[0]+rel[1]*n[1]+rel[2]*n[2], j = Math.max(0, vn + Math.min(1, ov*20)) * b.m, J = rot(R, n.map(x => -x*j)); b.body.applyImpulse({ x:J[0], y:J[1], z:J[2] }, true); }
-      }
-      if (vr <= 0.02 || !free || this.eject.has(b)) continue;
-      // two balls reaching a throat that is wide enough for one, together from both sides, can arch across it (one draw per encounter, estimate)
-      if (!lane && this.widthAt(0) < 3.6*b.r && dist < 1.3*b.r && sim.time > this.pairT) { const o = mouth.find(o => o !== m && o.b.state === 'free' && this.accept(o.b) && (o.l[2]-P0[2])*(l[2]-P0[2]) < 0 && Math.hypot(o.l[0]-P0[0], o.l[1]-P0[1], o.l[2]-P0[2]) < 1.45*o.b.r);
-        if (o) { this.pairT = sim.time + 0.4; if (sim.rng() < ARCH) { this.jam = dt; this.jamRev = 0; this.jamCause = 'two balls at the throat'; continue; } } }
-      if (dist < 0.6*b.r && (l[0] - P0[0])*this.sx < 0.3*b.r) { const t0 = this.seg[0].d; if (lane) lane.take(b, l); else this.take(b, Math.min(sN, 0.03), l, Math.max(0.2, rel[0]*t0[0]+rel[1]*t0[1]+rel[2]*t0[2])); }
-    }
-    this.press = press;
+    this.press = mouth.length ? this.work(mouth, power, shut, vr, inward, dt) : 0;
     // --- held balls: belt friction + spacing contacts, front to back
     const g0 = this.g0; if (g0?.openS > 0) this.gateOpen = clamp(this.gateOpen + (feed ? dt : -dt)/g0.openS, 0, 1); else this.gateOpen = feed ? 1 : 0;
-    const open = feed && this.gateOpen >= 1, fired = [], n = items.length;
+    const open = feed && this.gateOpen >= 1, n = items.length; let fired = null;
     for (let i = 0; i < n; i++) { // forces: powered zones grip the ball, elsewhere it coasts on gravity and friction
       const x = items[i], z = this.zoneAt(x.s); x.s0 = x.s;
       if (x === this.stuck || x.atWheel) { x.v = 0; continue; }
@@ -230,17 +195,63 @@ export class BallPath {
       if (!past && x.s > this.gate + 0.003) this.lastPass = sim.time;
       if (x.s < 0 && beltCmd >= 0) { x.s = 0; x.v = Math.max(0, x.v); }                   // the intake roller blocks the way out
       // known tight spots (CAD analysis): risk r -> JAM x r per ball passing, more with a ball right behind or a tired battery (estimates)
-      for (const j of this.jams) if (!this.stuck && x.s0 < j.s && x.s >= j.s) { const tail = items[i+1], close = tail && x.s - tail.s < 1.1*this.gap(x.ball, tail.ball, tail.s), p = JAM*j.risk*(close ? 2 : 1)*(vbat < 10.5 ? 2 : 1); if (j.pair && !close || j.nectar && !rb.held.some(isNectar) || j.last && n < this.p.capacity) continue; if (sim.rng() < p) { this.stuck = x; this.jam = dt; this.jamRev = 0; this.jamCause = j.cause || 'tight spot'; } }
-      const f = Math.exp(-dt*18); x.off[0]*=f; x.off[1]*=f; x.off[2]*=f;
+      if (this.jams.length) for (const j of this.jams) if (!this.stuck && x.s0 < j.s && x.s >= j.s) { const tail = items[i+1], close = tail && x.s - tail.s < 1.1*this.gap(x.ball, tail.ball, tail.s), p = JAM*j.risk*(close ? 2 : 1)*(vbat < 10.5 ? 2 : 1); if (j.pair && !close || j.nectar && !rb.held.some(isNectar) || j.last && n < this.p.capacity) continue; if (sim.rng() < p) { this.stuck = x; this.jam = dt; this.jamRev = 0; this.jamCause = j.cause || 'tight spot'; } }
+      const f = fade(dt); x.off[0]*=f; x.off[1]*=f; x.off[2]*=f;
     }
     while (items.length && items[0].s >= this.L) {
       if (sim.time - this.fireAt < this.pace) { items[0].s = this.L; items[0].v = 0; items[0].atWheel = true; break; } // the wheel takes one ball per feedInterval
-      this.fireAt = sim.time; fired.push(items.shift()); if (this.perBall) this.gateOpen = 0; }
+      this.fireAt = sim.time; (fired ||= []).push(items.shift()); if (this.perBall) this.gateOpen = 0; }
     if (beltCmd < 0) for (let i = items.length-1; i > 0; i--) { const g = this.gap(items[i-1].ball, items[i].ball, items[i].s); if (items[i-1].s < items[i].s + g) items[i-1].s = items[i].s + g; }
     while (items.length && items[items.length-1].s < -0.005) this.drop(items.pop(), Math.min(-0.3, beltCmd < 0 ? vb : 0), vr);
     if (this.lane) this.lane.step(dt, Math.max(0, power, advance ? 1 : 0), rb.enabled && (rb.active.flower || rb.feeding2));
-    if (fired.length || rb.itemCount !== rb.held.length) rb.syncHeld();
+    if (fired || rb.itemCount !== rb.held.length) rb.syncHeld();
     return fired;
+  }
+  /** What the roller, the ramp and the ball ahead do to the balls in the mouth. Returns how hard they press on the roller (N). A part of step(), apart from it because most of the time there is no ball */
+  work(mouth, power, shut, vr, inward, dt) {
+    const rb = this.robot, sim = rb.sim, R = rb.R, items = this.items, P0 = this.pts[0], grip = this.gripped; let press = 0;
+    for (const m of mouth) {
+      const { b, l } = m; b.lastTouched = rb.index;
+      const wp = [b.pos.x, b.pos.y, b.pos.z], vp = rb.velAt(wp), bv = b.body.linvel();
+      const rel = rotT(R, [bv.x - vp[0], bv.y - vp[1], bv.z - vp[2]]);
+      const lane = this.lane && isNectar(b) ? this.lane : null, okKind = !!lane || this.accept(b), turn = lane && mouth.some(o => o !== m && isNectar(o.b) && o.b.state === 'free' && this.inFront(o.l, l, P0)), free = lane ? !turn && lane.entryFree(b) && (!lane.n.shooter || !this.full) : okKind && this.entryFree(b), { n, pen, inside } = m.k;
+      // a ball the roller has hold of: it goes where the robot goes, although it is not on board (robot full). NECTAR that does not fit never gets under the roller: the robot only pushes it, and that is not CONTROL (G407 box, D)
+      if (inward && !free && okKind && (pen > -0.002 || inside)) { if (Math.hypot(rel[0], rel[2]) < 0.3) grip.set(b, (grip.get(b) || 0) + dt); } else grip.delete(b);
+      if (shut !== 'open' && (l[0] - rb.gateX)*this.sx > 0) { if (shut === 'closing') this.wall(b, l, rel); this.rub.delete(b); continue; } // roller at rest: the gate holds it, no pull and no grip
+      if (!okKind) { this.stop(b, l, rel, vr, dt); continue; }                                // too big for the throat: the roller is a wall with a moving surface
+      const near = this.nearest(l, b), { to, dist, s: sN, side } = near;
+      if (pen > 0) { // soft rubber cylinder on a ball: spring and damper along the line between them, friction at the contact point, which also spins the ball
+        const vn = rel[0]*n[0] + rel[1]*n[1] + rel[2]*n[2], N = clamp(SOFT*pen - DAMP*vn, 0, HARD); press += N;
+        const w = b.body.angvel(), wl = rotT(R, [w.x - rb.w[0], w.y - rb.w[1], w.z - rb.w[2]]), q = n.map(x => -x*b.r), at = [rel[0] + wl[1]*q[2] - wl[2]*q[1], rel[1] + wl[2]*q[0] - wl[0]*q[2], rel[2] + wl[0]*q[1] - wl[1]*q[0]], // velocity of the ball's surface where they touch
+          slip = [this.sx*vr*n[1] - at[0], -this.sx*vr*n[0] - at[1], -at[2]];
+        // the rubber keeps its grip from step to step: the friction builds up until it holds the ball or slips (mu N). Without that a ball pinned between roller and floor would only creep.
+        const f = this.rub.get(b) || [0, 0, 0]; for (let i = 0; i < 3; i++) f[i] += slip[i]*b.m*0.25; const fn = f[0]*n[0] + f[1]*n[1] + f[2]*n[2]; for (let i = 0; i < 3; i++) f[i] -= fn*n[i];
+        const fl = Math.hypot(...f), fm = MU_ROLLER*N*dt; if (fl > fm) for (let i = 0; i < 3; i++) f[i] *= fm/fl; this.rub.set(b, f);
+        const F = f.map((x, i) => x + (slip[i] - (slip[0]*n[0] + slip[1]*n[1] + slip[2]*n[2])*n[i])*b.m*0.25), k = Math.min(1, fm/(Math.hypot(...F) || 1e-9));
+        const J = rot(R, [n[0]*N*dt + F[0]*k, n[1]*N*dt + F[1]*k, n[2]*N*dt + F[2]*k]), P = rot(R, q); pushAt(b.body, J[0], J[1], J[2], wp[0] + P[0], wp[1] + P[1], wp[2] + P[2]);
+      }
+      else this.rub.delete(b);
+      if (Math.abs(vr) > 0.05 && (inside || pen > 0)) {
+        const drive = (d, sp, most) => { const dv = d.map((x, i) => x === null ? 0 : x*sp - rel[i]), v = Math.hypot(...dv), k = v > most ? most/v : 1, J = rot(R, dv.map(x => x*k*b.m)); push(b.body, J[0], J[1], J[2]); }, most = MU_ROLLER*SQUEEZE*dt/b.m;
+        if (vr < 0) { if (inside) drive([this.out[0], 0.05, this.out[2]], -vr*0.85, most); }
+        else if (turn) drive([null, null, Math.sign(l[2] - P0[2]) || 1], 0.4, 2*most);        // out of the way of the other one
+        else if (!free) { if (inside) drive([0, 0, 0], 0, most); }                            // no room behind it: the ball is scrubbed in place
+        else if (inside) drive(dist > 1e-4 ? to.map(x => x/dist) : [0, 0, 0], vr*0.6, most);  // past the roller: ramp, side plates and the next roller bring it to the path
+        else if (side) drive([null, null, Math.sign(side)], vr*0.35, most*0.4);               // under the roller but beside the channel: the funnel leads it in (estimate)
+      }
+      // contact with the last held ball (its collider is disabled)
+      const t = items[items.length-1];
+      if (t && t.s < 2.2*b.r) {
+        const q = [t.local[0]-l[0], t.local[1]-l[1], t.local[2]-l[2]], dd = Math.hypot(...q) || 1e-6, ov = t.ball.r + b.r - dd;
+        if (ov > 0 && !free) { const n = q.map(x => x/dd), vn = rel[0]*n[0]+rel[1]*n[1]+rel[2]*n[2], j = Math.max(0, vn + Math.min(1, ov*20)) * b.m, J = rot(R, n.map(x => -x*j)); push(b.body, J[0], J[1], J[2]); }
+      }
+      if (vr <= 0.02 || !free || this.eject.has(b)) continue;
+      // two balls reaching a throat that is wide enough for one, together from both sides, can arch across it (one draw per encounter, estimate)
+      if (!lane && this.widthAt(0) < 3.6*b.r && dist < 1.3*b.r && sim.time > this.pairT) { const o = mouth.find(o => o !== m && o.b.state === 'free' && this.accept(o.b) && (o.l[2]-P0[2])*(l[2]-P0[2]) < 0 && Math.hypot(o.l[0]-P0[0], o.l[1]-P0[1], o.l[2]-P0[2]) < 1.45*o.b.r);
+        if (o) { this.pairT = sim.time + 0.4; if (sim.rng() < ARCH) { this.jam = dt; this.jamRev = 0; this.jamCause = 'two balls at the throat'; continue; } } }
+      if (dist < 0.6*b.r && (l[0] - P0[0])*this.sx < 0.3*b.r) { const t0 = this.seg[0].d; if (lane) lane.take(b, l); else this.take(b, Math.min(sN, 0.03), l, Math.max(0.2, rel[0]*t0[0]+rel[1]*t0[1]+rel[2]*t0[2])); }
+    }
+    return press;
   }
   /** Free ball against the roller cylinder and the space behind it, robot axes: { n: unit vector roller -> ball, pen: squeeze (m, negative = gap), inside }, or null when it is out of reach */
   meet(l, b) {
@@ -258,25 +269,25 @@ export class BallPath {
   /** The roller stands still: nothing goes in. The gate closes as soon as no ball lies across it; until then the balls in front of it are held back one by one. */
   shutter(power, mouth) {
     const rb = this.robot; let s = 'open';
-    if (Math.abs(power) <= 0.05) s = mouth.some(m => Math.abs(m.l[0] - rb.gateX) < m.b.r - 0.002 && m.l[1] < 0.102 + m.b.r) && rb.gateOpen ? 'closing' : 'shut';
+    if (Math.abs(power) <= 0.05) s = mouth.length && mouth.some(m => Math.abs(m.l[0] - rb.gateX) < m.b.r - 0.002 && m.l[1] < 0.102 + m.b.r) && rb.gateOpen ? 'closing' : 'shut';
     if (rb.gateOpen !== (s !== 'shut')) { rb.gateOpen = s !== 'shut'; rb.gate.setCollisionGroups(rb.gateOpen ? 0 : rb.gateGroup); }
     // a ball jammed between wall and roller: the rubber and the ball give a little, so the robot does not rear up on it
-    if (s === 'shut' && mouth.some(m => { const g = (m.l[0] - rb.gateX)*this.sx - m.b.r; return g > -0.02 && g < 0.004; })) { const w = rb.body.angvel(), v = rb.body.linvel(), k = 0.72; rb.body.setAngvel({ x:w.x*k, y:w.y, z:w.z*k }, true); if (v.y > 0) rb.body.setLinvel({ x:v.x, y:v.y*k, z:v.z }, true); }
+    if (s === 'shut' && mouth.length && mouth.some(m => { const g = (m.l[0] - rb.gateX)*this.sx - m.b.r; return g > -0.02 && g < 0.004; })) { const w = rb.body.angvel(), v = rb.body.linvel(), k = 0.72; setSpin(rb.body, w.x*k, w.y, w.z*k, true); if (v.y > 0) setVel(rb.body, v.x, v.y*k, v.z, true); }
     return s;
   }
   /** Two NECTAR side by side do not fit the throat: the one closer to it goes first (the sorter arms shake them out of step), the other waits. */
   inFront(o, l, P) { const d = Math.hypot(l[0]-P[0], l[2]-P[2]) - Math.hypot(o[0]-P[0], o[2]-P[2]); return Math.hypot(o[0]-l[0], o[2]-l[2]) < 0.1 && Math.abs(l[2] - P[2]) < 0.07 && (d > 0.002 || d > -0.002 && o[2] < l[2]); }
-  wall(b, l, rel) { const gap = (l[0] - this.robot.gateX)*this.sx - b.r, v = rel[0]*this.sx, want = gap < 0 ? Math.min(0.6, -gap*30) : 0; if (gap < 0.004 && v < want) { const J = rot(this.robot.R, [(want - v)*b.m*this.sx, 0, 0]); b.body.applyImpulse({ x:J[0], y:J[1], z:J[2] }, true); } }
+  wall(b, l, rel) { const gap = (l[0] - this.robot.gateX)*this.sx - b.r, v = rel[0]*this.sx, want = gap < 0 ? Math.min(0.6, -gap*30) : 0; if (gap < 0.004 && v < want) { const J = rot(this.robot.R, [(want - v)*b.m*this.sx, 0, 0]); push(b.body, J[0], J[1], J[2]); } }
   /** A ball that cannot go under the roller stops where it meets it (4 mm of rubber give), like at a wall across the mouth; the turning surface keeps hold of it there. */
   stop(b, l, rel, vr, dt) {
     const A = this.axle, S = this.it.rollerR + b.r - 0.004, dy = l[1] - A.y, lim = A.x*this.sx + Math.sqrt(Math.max(0, S*S - dy*dy)), gap = l[0]*this.sx - lim; if (gap > 0.006) return; // gap to the roller, straight ahead
     const v = rel[0]*this.sx, want = gap < 0 ? Math.min(1.5, -gap*30) : 0, hold = MU_ROLLER*SQUEEZE*0.3*dt, on = Math.abs(vr) > 0.05;
     const jx = v < want ? (want - v)*b.m : on ? (vr > 0 ? -Math.min(hold, (v - want)*b.m) : Math.min(hold, Math.max(0, 0.8*Math.abs(vr) - v)*b.m)) : 0, jz = on ? clamp(-rel[2]*b.m, -hold, hold) : 0;
-    const J = rot(this.robot.R, [jx*this.sx, 0, jz]); b.body.applyImpulse({ x:J[0], y:J[1], z:J[2] }, true); if (on) this.contact.push(b);
+    const J = rot(this.robot.R, [jx*this.sx, 0, jz]); push(b.body, J[0], J[1], J[2]); if (on) this.contact.push(b);
   }
   take(b, s, l, v) {
     const rb = this.robot, p = this.at(s); rb.sim.balls.capture(b, rb.index); b.holder = rb.index;
-    this.items.push({ ball:b, s, v, off: l ? [l[0]-p[0], l[1]-p[1], l[2]-p[2]] : [0,0,0], roll:0, side:0, z:0, local: l ? l.slice() : p });
+    this.items.push({ ball:b, s, v, off: l ? [l[0]-p[0], l[1]-p[1], l[2]-p[2]] : [0,0,0], roll:0, side:0, z:0, local: l ? l.slice() : p, lane:null, s0:0, held:false, touch:false, atWheel:false });
     const x = this.items.at(-1), pv = this.items.at(-2); if (this.width && l) { x.z = l[2] - p[2]; x.off[2] = 0; } x.side = pv && pv.s - s < 2.2*b.r ? -pv.side : x.z >= 0 ? 1 : -1;
     rb.syncHeld(); rb.sim.emit('intake', { robot:rb.index, alliance:rb.alliance, kind:b.kind, ball:b.id });
   }

@@ -4,11 +4,11 @@ import { solveShot, solveFrom } from '../sim/aim.js';
 import { armRoom } from '../sim/robot/arm.js';
 import { Nav } from './nav.js';
 import { isParked } from './scoring.js';
-import { clamp, wrap, dist2, yawTo, forward, right, extents, footprint, ballR, isNectar, nectarAlliance, sideOf, overlaps, rectPoly, fieldHalf, toLocal } from './geom.js';
+import { clamp, wrap, dist2, yawTo, forward, right, extents, footprint, ballR, isNectar, nectarAlliance, sideOf, overlaps, rectPoly, fieldHalf, toLocal, within } from './geom.js';
 
 export const TIP_MASS = 0.1985;          // 8 POLLEN = 199 g, 3 NECTAR + 3 POLLEN = 198.6 g (Field Guide calibration loads)
 const ACC = 2.6;                         // m/s^2 used to plan braking (estimate, well inside foam traction)
-const ZERO = () => ({ fwd: 0, strafe: 0, turn: 0, intake: 0, shoot: false, spin: false, autoAim: false, turret: 0, hood: 0, flower: false, pilot: true });
+const ZERO = () => ({ fwd: 0, strafe: 0, turn: 0, intake: 0, shoot: false, spin: false, autoAim: false, turret: 0, hood: 0, flower: false, pilot: true }), REST = Object.freeze(ZERO());
 /** What a good driver does by feel; found by letting two versions play each other (test/bots). Shares of top speed, seconds, metres */
 export const FEEL = {
   near: 0.55, line: 0.8,                 // speed over the last 12 cm to a ball, and while lined up with it
@@ -29,6 +29,8 @@ export const FEEL = {
 /** The same of somebody who has not driven much: slowly and one thing after the other. Drivers in between: feel(0..1) */
 export const PLAIN = { ...FEEL, near: 0.35, line: 0.6, exit: 0, lat: 0.45, tol: 0.06, push: 0.2, ride: 0, race: 0, stop: 3, fly: 0, fill: 0 };
 export function feel(u, more) { const K = {}; for (const k in FEEL) K[k] = PLAIN[k] + (FEEL[k] - PLAIN[k]) * u; return Object.assign(K, more); }
+/** Fields that a pilot fills in on the way. All pilots get them at once and in one order: engines are quick with objects that look alike */
+const LATER = 'dt speedNow still tankNear route routeTo target chase closeT vain bestD n0 lastA lastYaw way solid spot lastSpot spotT aimed firing tries probe fullT stallT stallUntil shake lastN lastShot volley want flowerId fT fN lined fBad placeId pT pN escapes freeDir firstAway op1 op-1 t'.split(' ');
 const navs = new WeakMap(), spotCache = new Map();
 
 /**
@@ -85,6 +87,7 @@ export const forgetSpots = () => spotCache.clear();
 export class Pilot {
   /** opts: speed 0..1, side (-1/+1: stay on that half, AUTO), aimTol rad, settle s to hold aim before firing */
   constructor(sim, robot, opts = {}) {
+    for (const k of LATER) this[k] = undefined;
     Object.assign(this, { sim, robot, spec: robot.spec, speed: 1, side: 0, aimTol: 0.03, settle: 0.1, cmd: ZERO(), goal: '', half: fieldHalf(sim) }, opts); this.K = opts.K ? { ...FEEL, ...opts.K } : FEEL;
     const d = robot.spec.drive, mot = MOTORS[d.motors[0].model] || { freeRPM: 312 }, r = d.wheels[0].r;
     this.vmax = mot.freeRPM / 60 * 2 * Math.PI * r / (d.gear || 1) * 0.85;
@@ -105,10 +108,10 @@ export class Pilot {
     }
   }
   begin(dt) {
-    this.dt = dt; this.now += dt; Object.assign(this.cmd, ZERO());
+    this.dt = dt; this.now += dt; Object.assign(this.cmd, REST);
     this.replan -= dt; if (!this.spots.done) { this.spots.sim = this.sim; this.spots.build(this.robot); };
     this.speedNow = Math.hypot(this.robot.vel.x, this.robot.vel.z);
-    for (const [k, t] of this.blocked) if (t < this.now) this.blocked.delete(k);
+    if (this.blocked.size) for (const [k, t] of this.blocked) if (t < this.now) this.blocked.delete(k);
     return this.cmd;
   }
   /** What leaves the robot next, and the places to launch that from. */
@@ -205,13 +208,12 @@ export class Pilot {
 
   // ---- collecting ----------------------------------------------------------------------------------------------------
   usable(b) {
-    if (b.state !== 'free' || this.blocked.has(b) || b.pos.y > ballR(b) + 0.03) return false;
+    if (b.state !== 'free' || b.pos.y > ballR(b) + 0.03 || this.blocked.has(b)) return false;
     if (!this.accepts.has(isNectar(b) ? 'nectar' : 'pollen')) return false;
     const a = nectarAlliance(b); if (a && a !== this.robot.alliance) return false;
     if (Math.max(Math.abs(b.pos.x), Math.abs(b.pos.z)) > this.half + 0.02) return false;
     if (this.side && b.pos.x * this.side < 0.1) return false;                            // AUTO: stay on the own side (G402)
-    for (const f of this.sim.field.flowers) if (dist2(f.pos.x, f.pos.z, b.pos.x, b.pos.z) < 0.085) return false;
-    for (const r of this.nav.rails) if (b.pos.x > r.minX - 0.06 && b.pos.x < r.maxX + 0.06 && Math.abs(b.pos.z) < 0.56 && this.front) { /* against a foot bar: still reachable from one side */ }
+    for (const f of this.sim.field.flowers) if (within(f.pos.x, f.pos.z, b.pos.x, b.pos.z, 0.085)) return false;                 // against a foot bar it is still reachable from one side
     return true;
   }
   /** Best ball to fetch next: travel time over the TIP weight that lies around it. claimed = balls teammates are after. */
@@ -219,12 +221,12 @@ export class Pilot {
     let best = null, bestS = Infinity; const K = this.K, rivals = K.race ? this.sim.robots.filter(o => o !== this.robot && o.enabled && o.held.length < 4).map(o => ({ x: o.pos.x, z: o.pos.z, v: o.pilot && o.controller === 'bot' ? Math.max(0.5, o.pilot.vmax * o.pilot.speed * 0.75) : 1.3 })) : null, last = K.home && this.held + 1 >= this.cap && this.hive.state !== 'tipping' ? this.openingFor(this.hive.upSide) : null, list = this.sim.balls.list.filter(b => this.usable(b) && (!filter || filter(b)));
     for (const b of list) {
       if (claimed.has(b) && list.length > claimed.size) continue;
-      let w = b.m || 0.025; for (const o of list) if (o !== b && dist2(o.pos.x, o.pos.z, b.pos.x, b.pos.z) < K.clusR) w += K.clus * (o.m || 0.025);
+      let w = b.m || 0.025; for (const o of list) if (o !== b && within(o.pos.x, o.pos.z, b.pos.x, b.pos.z, K.clusR)) w += K.clus * (o.m || 0.025);
       let t = this.travelTime(b.pos.x, b.pos.z);
-      for (const o of this.sim.robots) if (o !== this.robot && dist2(o.pos.x, o.pos.z, b.pos.x, b.pos.z) < 0.35) t += K.crowd;
+      for (const o of this.sim.robots) if (o !== this.robot && within(o.pos.x, o.pos.z, b.pos.x, b.pos.z, 0.35)) t += K.crowd;
       if (K.race) for (const q of rivals) { const lead = t - dist2(q.x, q.z, b.pos.x, b.pos.z) / q.v - 0.35; if (lead > 0) t += K.race * Math.min(K.raceT, lead); }
       if (last) t += K.home * Math.max(0, dist2(b.pos.x, b.pos.z, last.x, last.z + 0.9 * Math.sign(last.z)) - 0.5) / (this.vmax * this.speed);
-      for (const o of this.sim.balls.list) if (o.state === 'free' && isNectar(o) && !this.shootable(o) && dist2(o.pos.x, o.pos.z, b.pos.x, b.pos.z) < 0.16) t += K.nect;
+      for (const o of this.sim.balls.list) if (o.state === 'free' && isNectar(o) && within(o.pos.x, o.pos.z, b.pos.x, b.pos.z, 0.16) && !this.shootable(o)) t += K.nect;
       if (this.half - Math.max(Math.abs(b.pos.x), Math.abs(b.pos.z)) < 0.12) t += K.wall;                    // against a wall: slower to pick up
       if (this.half - Math.min(Math.abs(b.pos.x), Math.abs(b.pos.z)) < 0.15) t += K.corner;                    // in a corner
       if (b === this.target) t *= 0.7;
@@ -253,14 +255,13 @@ export class Pilot {
     let best = null; const d00 = dist2(p.x, p.z, r.pos.x, r.pos.z), d0 = Math.atan2(p.z - r.pos.z, p.x - r.pos.x);
     for (let k = -1; k < 16; k++) for (const off of [0, 0.55, -0.55]) {
       const a = k < 0 ? d0 : k * Math.PI / 8, u = [Math.cos(a), Math.sin(a)], q = this.poseFor(p, u[0], u[1], 0, off * this.mouthZ);
-      if (!this.fits(q) || this.side && this.overLine(q.x, q.yaw) > -0.02) continue;
       const pre = this.poseFor(p, u[0], u[1], this.tank ? 0.30 : 0.17, off * this.mouthZ);    // a tank needs room to line up without sweeping the ball away
 
       const go = dist2(r.pos.x, r.pos.z, pre.x, pre.z), head = go > 0.1 ? yawTo(pre.x - r.pos.x, pre.z - r.pos.z) : r.yaw;
       // a tank turns to the pre-pose, then again to the final heading; a mecanum robot turns while it drives
       const turn = this.tank ? 0.3 * (Math.abs(wrap(head - r.yaw)) + Math.abs(wrap(q.yaw - head))) : 0.22 * Math.abs(wrap(q.yaw - r.yaw));
       const c = go + turn + (off ? 0.08 : 0) + (k < 0 ? (this.tank ? -0.4 : -0.1) : 0) + (this.lastA !== undefined && this.target === b ? 0.15 * Math.abs(wrap(a - this.lastA)) : 0);
-      if (!best || c < best.c) best = { c, q, pre, u, a, off: off * this.mouthZ };
+      if ((!best || c < best.c) && this.fits(q) && !(this.side && this.overLine(q.x, q.yaw) > -0.02)) best = { c, q, pre, u, a, off: off * this.mouthZ };   // is there room? The dear question last
     }
     this.way = best && { ...best, b, t: 0.1 };
     return best;
@@ -292,11 +293,11 @@ export class Pilot {
   /** Run the intake, but not with 4 on board (G407), and not into the opponents' NECTAR (G408) or NECTAR this robot cannot launch. One that takes only POLLEN just pushes NECTAR aside, which is allowed (G407 box, D). */
   intake(p) {
     if (this.held >= this.cap) { this.cmd.intake = 0; return; }
-    const bad = this.takesNectar && this.sim.balls.list.some(b => b.state === 'free' && isNectar(b) && !this.shootable(b) && this.inMouth(b, 0.13));
+    const bad = this.takesNectar && this.sim.balls.list.some(b => b.state === 'free' && isNectar(b) && this.inMouth(b, 0.13) && !this.shootable(b));
     this.cmd.intake = !bad ? p : this.robot.held.length ? 0 : -1;          // reversing would also push out what is on board
   }
   inMouth(b, grow = 0) {
-    if (b.pos.y > 0.2 || dist2(b.pos.x, b.pos.z, this.robot.pos.x, this.robot.pos.z) > 0.6) return false;
+    if (b.pos.y > 0.2) return false; const x = b.pos.x - this.robot.pos.x, z = b.pos.z - this.robot.pos.z; if (x > 0.61 || x < -0.61 || z > 0.61 || z < -0.61 || dist2(b.pos.x, b.pos.z, this.robot.pos.x, this.robot.pos.z) > 0.6) return false;
     const l = toLocal(this.robot, b.pos), dx = l.x * this.front - this.mouthX;
     return dx > -0.08 && dx < 0.08 + grow && Math.abs(l.z - this.mouthC) < this.mouthZ + 0.03;
   }
@@ -306,9 +307,8 @@ export class Pilot {
   cellLoad() {
     const h = this.hive; if (h.state === 'tipping') return 0;
     let n = h.load ? h.load() : h.contents().reduce((s, b) => s + b.m, 0) / TIP_MASS;
-    const o = h.opening().center;
-    for (const b of this.sim.balls.list) if (b.state === 'free' && b.launchedBy !== null && b.launchedBy !== undefined && this.sim.robots[b.launchedBy]?.alliance === this.robot.alliance
-      && this.sim.time - b.launchTime < 1.3 && b.pos.y > 0.4 && !h.inCell?.(b.pos)) n += 0.9 * b.m / TIP_MASS;
+    for (const b of this.sim.balls.list) if (b.state === 'free' && b.pos.y > 0.4 && b.launchedBy !== null && b.launchedBy !== undefined && this.sim.robots[b.launchedBy]?.alliance === this.robot.alliance
+      && this.sim.time - b.launchTime < 1.3 && !h.inCell?.(b.pos)) n += 0.9 * b.m / TIP_MASS;
     return n;
   }
   /** TIP share of what is on board (NECTAR counts 1.66 POLLEN). */
@@ -324,9 +324,9 @@ export class Pilot {
       let s = this.travelTime(p.x, p.z) + (this.turret ? 0 : 0.15 * Math.abs(wrap(yaw - r.yaw)));
       if (this.lastSpot && dist2(p.x, p.z, this.lastSpot.x, this.lastSpot.z) < 0.02) s -= 0.4;
       s += 0.4 * Math.max(0, dist2(p.x, p.z, o.x, o.z) - 1.3) + 8 * Math.max(0, 0.12 - c.room) + (c.x > 0.1 ? 0.5 : 0);                             // closer shots scatter less
-      for (const q of this.badSpots) if (q.t > this.now && dist2(p.x, p.z, q.x, q.z) < 0.3) s += 6;
-      for (const q of claimed) if (dist2(p.x, p.z, q.x, q.z) < 0.66) s += 8;
-      for (const q of this.sim.robots) if (q !== r) { const d = dist2(p.x, p.z, q.pos.x, q.pos.z); if (d < 0.64) s += q.alliance !== r.alliance ? 1.5 : Math.hypot(q.vel.x, q.vel.z) < 0.15 ? 6 : 2.5; }
+      for (const q of this.badSpots) if (q.t > this.now && within(p.x, p.z, q.x, q.z, 0.3)) s += 6;
+      for (const q of claimed) if (within(p.x, p.z, q.x, q.z, 0.66)) s += 8;
+      for (const q of this.sim.robots) if (q !== r) { if (within(p.x, p.z, q.pos.x, q.pos.z, 0.64)) s += q.alliance !== r.alliance ? 1.5 : Math.hypot(q.vel.x, q.vel.z) < 0.15 ? 6 : 2.5; }
       all.push({ s, ...p, room: c.room, yaw });
     }
     all.sort((a, b) => a.s - b.s);

@@ -1,6 +1,7 @@
 // Simulation core: fixed-step loop tying field, balls, robots and match rules together. Headless-safe.
 import { DT, G } from '../shared/constants.js';
 import { Balls } from './balls.js';
+import { useLib } from './lib.js';
 import { Field } from './field.js';
 import { Robot } from './robot.js';
 import { Match } from '../game/match.js';
@@ -9,6 +10,7 @@ function mulberry32(a){ return () => { a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a
 
 export async function createSim({ RAPIER, fieldData, robots, mode='match', seed=1, options={} }) {
   if (RAPIER.init && !RAPIER.__ready) { await RAPIER.init(); try { RAPIER.__ready = true; } catch {} }
+  useLib(RAPIER);
   const world = new RAPIER.World({ x:0, y:-G, z:0 });
   world.timestep = DT;
   // world.step() also walks through every collider and body afterwards, in case the step made new ones out of a torn soft body. We have none: straight to the physics.
@@ -18,12 +20,12 @@ export async function createSim({ RAPIER, fieldData, robots, mode='match', seed=
     emit(type, data={}) { this.events.push({ type, t:this.time, ...data }); if (this.events.length > 500) this.events.shift(); },
     drainEvents() { const e=this.events; this.events=[]; return e; },
     step() {
-      this.match.preStep(DT);
+      const R = this.robots; this.match.preStep(DT);
       if (this.steps % 4 === 0) this.match.updateBots?.(DT*4);
-      for (const r of this.robots) r.preStep(DT);
+      for (let i = 0; i < R.length; i++) R[i].preStep(DT);
       this.field.preStep(DT); this.balls.preStep(DT);
       stepWorld();
-      for (const r of this.robots) r.postStep(DT);
+      for (let i = 0; i < R.length; i++) R[i].postStep(DT);
       this.balls.postStep(DT); this.field.postStep(DT); this.match.postStep(DT);
       this.time += DT; this.steps++;
     },

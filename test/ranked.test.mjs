@@ -73,7 +73,7 @@ test('replay text: cut, changed or hostile text gives one sentence and nothing e
 });
 test('the version of the simulation goes up with every change that makes old replays differ', async () => {
   const { print, FILE } = await import('./ranked/sim.mjs'), { SIM } = await import('../src/ranked/replay.js'), was = JSON.parse((await import('node:fs')).readFileSync(FILE, 'utf8')), now = print();
-  if (SIM === was.sim) assert.equal(now, was.print, 'src/sim, src/game or a robot changed: count SIM in src/ranked/replay.js up if that version was already published, then run: node --import ./test/loader.mjs test/ranked/sim.mjs write'); else assert.fail('SIM is new: run node --import ./test/loader.mjs test/ranked/sim.mjs write');
+  if (SIM === was.sim) assert.equal(now, was.print, 'src/sim, src/game or a robot changed: either it only became quicker or tidier and test/same.test.mjs still passes: SIM stays, because every match comes out the same to the last bit. Or matches change: count SIM in src/ranked/replay.js up if that version was already published, and write test/same/reference.json anew. In both cases then run: node --import ./test/loader.mjs test/ranked/sim.mjs write'); else assert.fail('SIM is new: run node --import ./test/loader.mjs test/ranked/sim.mjs write');
 });
 test('a replay from an earlier version is turned away politely, not called wrong', async () => {
   const R = await import('../src/ranked/replay.js'), rep = { v: 1, cfg: { v: 1, seed: 1, auto: 'leave', robots: ['red1', 'red2', 'blue1', 'blue2'].map((side, i) => ({ robot: 'vespa', side, ...(i ? { strength: 1, style: 'offense' } : {}) })) }, ops: [[1, 's']], marks: [], result: { steps: 10, red: 5, blue: 4, winner: 'red', red0: false, hash: 'x' } };

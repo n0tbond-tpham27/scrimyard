@@ -40,7 +40,7 @@ export class Drivetrain {
     } else this.shafts = this.wheels.map(w => mk([d.motors[w.spec.motor] || d.motors[0]], [w], w.left));
     this.shafts.forEach((s, i) => s.wheels.forEach(w => { w.shaft = i; }));
     this.rows = [];
-    for (const w of this.wheels) for (let k = 0; k < 2; k++) this.rows.push({ w, k, s: this.shafts[w.shaft], dx: 0, dz: 0, js: 0, ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, K: 1, max: 0, l: 0 });
+    for (const w of this.wheels) for (let k = 0; k < 2; k++) this.rows.push({ w, k, sticky: w.kind === 'traction', s: this.shafts[w.shaft], dx: 0, dz: 0, js: 0, ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, K: 1, max: 0, l: 0 });
     this.imp = new Float64Array(6);
   }
   /** teleop-style power mix, normalised so no wheel exceeds 1 */
@@ -120,20 +120,21 @@ export class Drivetrain {
       let load = s.fr; for (const w of s.wheels) load += FOAM.crr * w.N * w.r;
       s.fmax = load * dt; s.fl = 0;
     }
-    const apply = (o, d) => { vx += o.dx*d*mInv; vz += o.dz*d*mInv; wx += o.bx*d; wy += o.by*d; wz += o.bz*d; o.s.w += o.js*d/o.s.J; };
-    for (const o of this.rows) if (o.l) apply(o, o.l);
+    // written out twice instead of a function: numbers shared with a closure would be put on the heap one by one
+    const rows = this.rows, S = this.shafts, creep = FOAM.creep;
+    for (let i = 0; i < rows.length; i++) { const o = rows[i], d = o.l; if (d) { const s = o.s; vx += o.dx*d*mInv; vz += o.dz*d*mInv; wx += o.bx*d; wy += o.by*d; wz += o.bz*d; s.w += o.js*d/s.J; } }
     for (let it = 0; it < ITER; it++) {
-      for (const s of this.shafts) { const n = clamp(s.fl - s.w*s.J, -s.fmax, s.fmax); s.w += (n - s.fl)/s.J; s.fl = n; }
-      for (let i = 0; i < this.rows.length; i++) {
-        const o = this.rows[i]; if (o.max <= 0) continue;
-        const slip = vx*o.dx + vz*o.dz + wx*o.ax + wy*o.ay + wz*o.az + o.js*o.s.w;
+      for (let i = 0; i < S.length; i++) { const s = S[i], n = clamp(s.fl - s.w*s.J, -s.fmax, s.fmax); s.w += (n - s.fl)/s.J; s.fl = n; }
+      for (let i = 0; i < rows.length; i++) {
+        const o = rows[i]; if (o.max <= 0) continue; const s = o.s, was = o.l;
+        const slip = vx*o.dx + vz*o.dz + wx*o.ax + wy*o.ay + wz*o.az + o.js*s.w;
         let max = o.max;
-        if (o.w.kind === 'traction') { const p = this.rows[o.k ? i-1 : i+1], u = p.max > 0 ? p.l/p.max : 0; max *= Math.sqrt(Math.max(0.04, 1 - u*u)); } // friction ellipse
-        const l = clamp(o.l - (slip + FOAM.creep*o.l)/(o.K + FOAM.creep), -max, max);
-        if (l !== o.l) { apply(o, l - o.l); o.l = l; }
+        if (o.sticky) { const p = rows[o.k ? i-1 : i+1], u = p.max > 0 ? p.l/p.max : 0; max *= Math.sqrt(Math.max(0.04, 1 - u*u)); } // friction ellipse
+        const l = clamp(was - (slip + creep*was)/(o.K + creep), -max, max);
+        if (l !== was) { const d = l - was; vx += o.dx*d*mInv; vz += o.dz*d*mInv; wx += o.bx*d; wy += o.by*d; wz += o.bz*d; s.w += o.js*d/s.J; o.l = l; }
       }
     }
-    for (const o of this.rows) if (o.l) { P[0] += o.dx*o.l; P[2] += o.dz*o.l; P[3] += o.ax*o.l; P[4] += o.ay*o.l; P[5] += o.az*o.l; }
+    for (let i = 0; i < rows.length; i++) { const o = rows[i], l = o.l; if (l) { P[0] += o.dx*l; P[2] += o.dz*l; P[3] += o.ax*l; P[4] += o.ay*l; P[5] += o.az*l; } }
     for (const s of this.shafts) {
       const on = s.duty !== 0 || this.brake;
       s.amps = on && !s.free ? Math.max(0, s.duty * s.m.current(s.duty*vbat, s.w*this.gear) * s.m.n) : 0;

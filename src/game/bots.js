@@ -1,7 +1,7 @@
 // AI drivers. A small decision layer on top of Pilot: collect, launch into the CELL that is (or is about to be) up, empty FLOWERS,
 // play legal defence, park. Everything goes through robot.cmd, so a bot has exactly the robot a human would have.
 import { Pilot, canExtract, feel } from './pilot.js';
-import { clamp, dist2, yawTo, sideOf, isNectar, nectarAlliance, footprint, polyGap } from './geom.js';
+import { clamp, dist2, yawTo, sideOf, isNectar, nectarAlliance, footprint, polyGap, within } from './geom.js';
 import { habits, nearest, form, FORM } from './strength.js';
 
 export const LEVELS = {
@@ -20,6 +20,7 @@ export class BotDriver {
   /** strength (0 to 4, strength.js) instead of a level: a driver in between the three. */
   constructor(sim, robot, { level = 'regional', style = 'offense', strength = null, spread = FORM, but, own } = {}, match) {
     const fine = Number.isFinite(strength); if (fine) level = nearest(strength);
+    this._mates = null; this.want = this.fl = this.pl = this.leaveT = this.backFrom = this.asideTo = this.markT = this.parked = undefined;
     this.sim = sim; this.robot = robot; this.match = match; this.level = LEVELS[level] ? level : 'regional'; this.style = style;
     this.L = this.base = fine ? habits(strength + spread * form(sim.rng), but) : LEVELS[this.level]; if (own) this.L = this.base = { ...this.base, ...own };
     robot.bot = { ...(robot.bot || {}), level: this.level, style, goal: 'Ready' };
@@ -45,7 +46,7 @@ export class BotDriver {
   /** Partners that a person drives: nobody can ask them what they are up to. Their robot may still carry the pilot of its AUTO routine, which says nothing about TELEOP */
   get people() { return this.mates.filter(r => r.controller !== 'bot'); }
   get crew() { return this.mates.filter(r => r.controller === 'bot'); }
-  get mates() { return this.sim.robots.filter(r => r !== this.robot && r.alliance === this.robot.alliance); }
+  get mates() { return this._mates ??= this.sim.robots.filter(r => r !== this.robot && r.alliance === this.robot.alliance); }
 
   update(dt) {
     const p = this.p; if (this.robot.pilot !== p) this.robot.pilot = p;
@@ -201,8 +202,8 @@ export class BotDriver {
       this.backOff -= dt; const o = this.backFrom; if (dist2(o.pos.x, o.pos.z, r.pos.x, r.pos.z) > 1.1) return false;
       this.goal = 'Give room'; const q = this.refuge(o); this.p.drive(q.x, q.z, null, { tol: 0.1 }); return true;
     }
-    let near = null; const P = footprint(r);
-    for (const o of this.sim.robots) if (o.alliance !== r.alliance && dist2(o.pos.x, o.pos.z, r.pos.x, r.pos.z) < 0.75 && polyGap(P, footprint(o)).d < 0.03) near = o;
+    let near = null, P = null;
+    for (const o of this.sim.robots) if (o.alliance !== r.alliance && within(o.pos.x, o.pos.z, r.pos.x, r.pos.z, 0.75) && polyGap(P ||= footprint(r), footprint(o)).d < 0.03) near = o;
     this.touch = near ? this.touch + dt : Math.max(0, this.touch - 0.5 * dt);
     if (this.touch > 1.6 && near) { this.backFrom = near; this.backOff = 0.7; this.touch = 0; }
     return false;

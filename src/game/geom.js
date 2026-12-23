@@ -12,6 +12,8 @@ export const sideOf = alliance => alliance === 'red' ? -1 : 1;     // sign of x 
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 export const dist2 = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+/** dist2(...) < r for r > 0, to the last bit, but without the slow Math.hypot unless it is a matter of the last digits. */
+export function within(ax, az, bx, bz, r) { const x = ax - bx, z = az - bz, s = x * x + z * z, q = r * r; return s > q * 1.000000001 ? false : s < q * 0.999999999 ? true : Math.hypot(x, z) < r; }
 /** Yaw that faces the direction (dx,dz). yaw 0 = +x, CCW positive seen from above, so +90 deg = -z. */
 export const yawTo = (dx, dz) => Math.atan2(-dz, dx);
 export const forward = yaw => ({ x: Math.cos(yaw), z: -Math.sin(yaw) });
@@ -99,7 +101,11 @@ export function parts(robot) {
     if (!L.length) { const e = extents(sp); L = [{ y0: 0, y1: sp.dims?.h ?? 0.4, pts: [[e.x1, e.z0], [e.x1, e.z1], [e.x0, e.z1], [e.x0, e.z0]] }]; }
     try { Object.defineProperty(sp, '__parts', { value: L, enumerable: false }); } catch { /* frozen spec */ }
   }
-  const f = forward(robot.yaw), r = right(robot.yaw), { x, z } = robot.pos;
+  const { yaw } = robot, { x, z } = robot.pos, was = robot._parts; if (was && was.L === L && was.x === x && was.z === z && was.yaw === yaw && was.by === Math.cos) return was.P; // several ask in the same step. Nobody changes what comes back
+  const f = forward(yaw), r = right(yaw), P = place(L, x, z, f, r); if (was) { was.L = L; was.x = x; was.z = z; was.yaw = yaw; was.by = Math.cos; was.P = P; } else if (robot.body) robot._parts = { L, x, z, yaw, by: Math.cos, P };
+  return P;
+}
+function place(L, x, z, f, r) {
   return L.map(p => { const P = p.pts.map(([a, b]) => ({ x: x + a * f.x + b * r.x, z: z + a * f.z + b * r.z })); P.y0 = p.y0; P.y1 = p.y1; const a = P[0], c = P[2]; P.cx = (a.x + c.x) / 2; P.cz = (a.z + c.z) / 2; P.r = Math.hypot(a.x - c.x, a.z - c.z) / 2; return P; }); // cx, cz, r: circle around the four corners
 }
 /** Closest approach of two robots part by part (only parts that share a height): {d, A, B} with the two nearest parts. */
@@ -123,6 +129,6 @@ export function ballInZone(pos, r, z) {
 export const wallGap = (robot, half = HALF) => Math.min(...parts(robot).filter(P => P.y0 < 0.29).flat().map(p => Math.min(half - Math.abs(p.x), half - Math.abs(p.z))));
 /** World position -> robot-local (x forward, y up from the tile plane, z right), using yaw only. */
 export function toLocal(robot, p) {
-  const f = forward(robot.yaw), r = right(robot.yaw), dx = p.x - robot.pos.x, dz = p.z - robot.pos.z;
-  return { x: dx * f.x + dz * f.z, y: p.y, z: dx * r.x + dz * r.z };
+  const c = Math.cos(robot.yaw), s = Math.sin(robot.yaw), dx = p.x - robot.pos.x, dz = p.z - robot.pos.z; // forward (c, -s), right (s, c)
+  return { x: dx * c + dz * -s, y: p.y, z: dx * s + dz * c };
 }
