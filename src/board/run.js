@@ -5,7 +5,7 @@ import { DT } from '../shared/constants.js';
 import { useExact } from '../shared/exact.js';
 import { forgetSpots } from '../game/pilot.js';
 import { AUTOS } from '../game/autos.js';
-import { pack, unpack, alone, print, pipe, to64, from64 } from '../ranked/replay.js';
+import { SIM, pack, unpack, alone, print, pipe, to64, from64 } from '../ranked/replay.js';
 import { BOARDS, TIPS, roundOf, seedOf, boardOf, worth, PACE, LIMITS } from './rules.js';
 
 export const V = 1, NEAR = 2;                                   // NEAR: see near() in src/ranked/replay.js
@@ -18,10 +18,12 @@ export function goodCfg(c) {
   if (!c || typeof c !== 'object' || c.v !== V || !BOARDS.some(b => b.id === c.board) || typeof c.robot !== 'string' || !ID.test(c.robot) || !Number.isInteger(c.round) || c.round < 1001 || c.round > 9999999) no('This is not a run for the leaderboard.');
   if (c.board === 'race' ? c.auto !== '' : !AUTOS.some(a => a.id === c.auto)) no('This AUTO routine does not exist.'); return { v: V, board: c.board, robot: c.robot, auto: c.auto, round: c.round, near: NEAR };
 }
-/** What createSim() and the page's Play want. */
-export function setup(cfg, fieldData, resolve) {
+/** The AUTO routine "Max tips" got better with SIM 5. Runs from before were driven after the old one: they are played again with that, so they stay true and stay on their list. */
+const routine = (auto, sim) => auto === 'max-tips' && sim < 5 ? 'max-tips-4' : auto;
+/** What createSim() and the page's Play want. sim: number of the simulation that the run was driven with. */
+export function setup(cfg, fieldData, resolve, by = SIM) {
   useExact(); forgetSpots(); const spec = resolve(cfg.robot); if (!spec) no('This version of the game does not have the robot of this run.'); const r = { spec, alliance: 'red', slot: 1, controller: 'player' }; r.start = lineUp(fieldData, [r])[0];
-  return { robots: [r], seed: seedOf(cfg.board, cfg.round), options: { hiveCalibration: 'official', ...(cfg.board === 'race' ? { race: { alliance: 'red', tips: TIPS } } : { playerAuto: cfg.auto }) } };
+  return { robots: [r], seed: seedOf(cfg.board, cfg.round), options: { hiveCalibration: 'official', ...(cfg.board === 'race' ? { race: { alliance: 'red', tips: TIPS } } : { playerAuto: routine(cfg.auto, by) }) } };
 }
 /** The finished run in full: time = steps from the start signal to the end. rec: what the Recorder wrote down (`replay()`). */
 const timed = (r, ops) => ({ ...r, time: r.steps - (ops.find(o => o[1] === 's')?.[0] ?? r.steps) });
@@ -70,7 +72,7 @@ export function refusal(rep, season = 1, r = rep.result) {
 // ---- playing again -------------------------------------------------------------------------------------------------------------
 /** env = {RAPIER, fieldData, resolve}. Everything it says about the result comes from this run, nothing from the text. watch(sim) may return a function for after every step (src/replay/make.js). */
 export async function rerun(rep, env, watch = null) {
-  const cfg = goodCfg(rep.cfg), { robots, seed, options } = setup(cfg, env.fieldData, env.resolve), sim = await createSim({ RAPIER: env.RAPIER, fieldData: env.fieldData, robots, mode: 'match', seed, options });
+  const cfg = goodCfg(rep.cfg), { robots, seed, options } = setup(cfg, env.fieldData, env.resolve, rep.sim || 1), sim = await createSim({ RAPIER: env.RAPIER, fieldData: env.fieldData, robots, mode: 'match', seed, options });
   try {
     const m = sim.match, me = sim.robots[0], ops = rep.ops; let k = 0, cmd = unpack(pack({})), began = -1; const each = watch?.(sim);
     while (m.phase !== 'post' && sim.steps < MAX_STEPS) {

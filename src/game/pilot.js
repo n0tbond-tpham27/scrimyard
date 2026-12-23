@@ -30,7 +30,7 @@ export const FEEL = {
 export const PLAIN = { ...FEEL, near: 0.35, line: 0.6, exit: 0, lat: 0.45, tol: 0.06, push: 0.2, ride: 0, race: 0, stop: 3, fly: 0, fill: 0 };
 export function feel(u, more) { const K = {}; for (const k in FEEL) K[k] = PLAIN[k] + (FEEL[k] - PLAIN[k]) * u; return Object.assign(K, more); }
 /** Fields that a pilot fills in on the way. All pilots get them at once and in one order: engines are quick with objects that look alike */
-const LATER = 'dt speedNow still tankNear route routeTo target chase closeT vain bestD n0 lastA lastYaw way solid spot lastSpot spotT aimed firing tries probe fullT stallT stallUntil shake lastN lastShot volley want flowerId fT fN lined fBad placeId pT pN escapes freeDir firstAway op1 op-1 t'.split(' ');
+const LATER = 'dt speedNow still tankNear route routeTo target chase closeT vain bestD n0 lastA lastYaw way solid spot lastSpot spotT aimed firing tries probe fullT stallT stallUntil shake lastN lastShot volley want flowerId fT fN lined fBad placeId pT pN escapes freeDir firstAway op1 op-1 t exact outV'.split(' ');
 const navs = new WeakMap(), spotCache = new Map();
 
 /**
@@ -131,13 +131,15 @@ export class Pilot {
     else if (nectarAlliance(bad) !== this.robot.alliance && !this.cmd.shoot) { this.cmd.intake = -1; this.cmd.flower = false; }
   }
   /** A match loader that still lies under a FLOWER: straight back until it can be raised, before anything else. */
-  clearArm() { const r = this.robot, c = this.cmd; if (!c.flower && r.arm?.at >= r.arm?.low && r.arm.near()) { c.fwd = -0.5 * this.front; c.strafe = c.turn = 0; this.stuck = 0; } }
+  clearArm() { const r = this.robot, c = this.cmd; if (!c.flower && r.arm?.at >= r.arm?.low && r.arm.near()) { c.fwd = -(this.outV || 0.5) * this.front; c.strafe = c.turn = 0; this.stuck = 0; } }
   get hive() { return this.sim.field.hives[this.robot.alliance]; }
 
   // ---- driving -------------------------------------------------------------------------------------------------------
   /** Drive to a pose. Returns true once there. opts: tol m, yawTol rad, speed, direct (skip planner), through (do not brake), face */
   drive(x, z, yaw = null, { tol = 0.05, yawTol = 0.06, speed = 1, direct = false, through = false, avoid = this.away, exit = 0, ride = null } = {}) {
     const r = this.robot, goal = { x, z };
+    const under = this.exact && !direct && Math.abs(r.pos.x) < 0.8 && Math.abs(r.pos.z) < 1.1 && r.pos.z * z < 0;       // on the way under the HIVE: slower than a hit on the frame may be (G417)
+    if (this.exact && !direct && Math.abs(r.pos.x) < 0.6 && Math.abs(r.pos.z) < 0.85 && dist2(r.pos.x, r.pos.z, x, z) > 0.4) yaw = Math.round(r.yaw / (Math.PI / 2)) * Math.PI / 2;    // under the HIVE there is only room for a robot that is square to the frame
     const far = dist2(r.pos.x, r.pos.z, x, z), yawErr = yaw === null ? 0 : wrap(yaw - r.yaw);
     if (this.free > 0) { this.escape(); return false; }
     if (!direct) {
@@ -149,7 +151,7 @@ export class Pilot {
     const next = direct || !this.route.length ? goal : this.route[0];
     let left = dist2(r.pos.x, r.pos.z, next.x, next.z);
     if (!direct) for (let i = 1; i < this.route.length; i++) left += dist2(this.route[i - 1].x, this.route[i - 1].z, this.route[i].x, this.route[i].z);
-    const dx = next.x - r.pos.x, dz = next.z - r.pos.z, L = Math.hypot(dx, dz) || 1, cap = this.vmax * this.speed * speed;
+    const dx = next.x - r.pos.x, dz = next.z - r.pos.z, L = Math.hypot(dx, dz) || 1, cap = under ? Math.min(1.1, this.vmax * this.speed * speed) : this.vmax * this.speed * speed;
     let v = through ? cap : Math.min(cap, Math.sqrt(exit * exit + 2 * ACC * Math.max(0, left - 0.4 * tol)), exit + 5 * left);
     const near = far < tol;
     if (near) v = this.tank ? 0 : Math.min(v, exit + 2 * far);
@@ -168,12 +170,13 @@ export class Pilot {
         this.cmd.turn = turnCmd(err); const ahead = Math.max(0, Math.cos(err)); this.cmd.fwd = dir * v / this.vmax * (ahead * ahead * ahead); /* no ** in the simulation: its last digit differs between browsers */
       }
     } else {
-      const vx = dx / L * v + (ride ? ride.x : 0), slow = this.side ? Math.max(0, -this.overLine(r.pos.x, r.yaw)) * 4 : 9, ux = vx * this.side < -slow ? -slow * this.side : vx, vz = dz / L * v + (ride ? ride.z : 0);   // ride: speed of what it goes for, so that a rolling ball is caught up with and not only followed
+      const vx = dx / L * v + (ride ? ride.x : 0), slow = !this.side ? 9 : this.exact ? 2.8 * (-this.overLine(r.pos.x, r.yaw) - 0.05) /* below 0: back again */ : Math.max(0, -this.overLine(r.pos.x, r.yaw)) * 4, ux = vx * this.side < -slow ? -slow * this.side : vx, vz = dz / L * v + (ride ? ride.z : 0);   // ride: speed of what it goes for, so that a rolling ball is caught up with and not only followed
       this.cmd.fwd = clamp((ux * f.x + vz * f.z) / this.vmax, -1, 1);
       this.cmd.strafe = clamp((ux * rt.x + vz * rt.z) / (0.8 * this.vmax), -1, 1);
       this.cmd.turn = yaw === null ? 0 : turnCmd(yawErr);
       if (v > 0.05) { const m = Math.hypot(this.cmd.fwd, this.cmd.strafe), min = 0.12 + this.K.push * this.still; if (m < min && m > 0) { this.cmd.fwd *= min / m; this.cmd.strafe *= min / m; } }
     }
+    if (this.exact && !this.tank && v > 0.05 && !(this.side && dx * this.side < 0 && this.overLine(r.pos.x, r.yaw) > -0.2)) { const m = Math.hypot(this.cmd.fwd, this.cmd.strafe) || 1; this.cmd.fwd = clamp(this.cmd.fwd * (1 + 0.06 / m), -1, 1); this.cmd.strafe = clamp(this.cmd.strafe * (1 + 0.24 / m), -1, 1); }   // what it takes to move at all: with less, a robot stands a hand's width beside its place and waits (sideways Chilicola needs 0.3 of a full stick, the others 0.2). Not towards the centre line in AUTO
     this.watchStuck();
     return near && Math.abs(yawErr) < yawTol && (this.speedNow < 0.25 || through);
   }
@@ -318,10 +321,11 @@ export class Pilot {
     const r = this.robot, o = this.openingFor(up); const all = [];
     const list = this.spots.ok.length ? this.spots.ok : [{ x: -0.32, z: 1.45, room: 0.1 }, { x: -0.9, z: 1.35, room: 0.1 }, { x: 0.2, z: 1.45, room: 0.1 }];
     for (const c of list) {
-      const p = SpotTable.map(c, r.alliance, up);
+      const p = SpotTable.map(c, r.alliance, up); if (this.exact) this.atExit(p, o);
       if (this.side && p.x * this.side < this.ext.radius + 0.03) continue;
       const yaw = this.aimYaw(p, o); if (!this.fits({ ...p, yaw }, -0.02)) continue;
       let s = this.travelTime(p.x, p.z) + (this.turret ? 0 : 0.15 * Math.abs(wrap(yaw - r.yaw)));
+      if (this.exact) s += 25 * Math.max(0, 0.06 - c.q);                                                                         // places where the ball may be a bit off hit more often: every miss costs a trip
       if (this.lastSpot && dist2(p.x, p.z, this.lastSpot.x, this.lastSpot.z) < 0.02) s -= 0.4;
       s += 0.4 * Math.max(0, dist2(p.x, p.z, o.x, o.z) - 1.3) + 8 * Math.max(0, 0.12 - c.room) + (c.x > 0.1 ? 0.5 : 0);                             // closer shots scatter less
       for (const q of this.badSpots) if (q.t > this.now && within(p.x, p.z, q.x, q.z, 0.3)) s += 6;
@@ -331,9 +335,11 @@ export class Pilot {
     }
     all.sort((a, b) => a.s - b.s);
     const live = this.hive.state !== 'tipping' && this.hive.upSide === up;                 // the CELL is there now: make sure nothing blocks this very shot
-    let best = all[0] || null; if (live) for (const c of all.slice(0, 14)) if (tryShot(this.sim, r, c.x, c.z, yawTo(o.x - c.x, o.z - c.z) - (launcherFor(r, this.kind).az || 0), this.kind)) { best = c; best.checked = true; break; }
+    let best = all[0] || null; if (live) for (const c of all.slice(0, 14)) if (tryShot(this.sim, r, c.x, c.z, this.exact ? c.yaw : yawTo(o.x - c.x, o.z - c.z) - (launcherFor(r, this.kind).az || 0), this.kind)) { best = c; best.checked = true; break; }
     this.lastSpot = best; return best;
   }
+  /** The places of the table are for a robot that faces the CELL. One with a turret keeps its heading, and VESPA's launcher sits 8 cm behind the middle: put the launcher where it would be, not the robot. (exact: on in "Max tips". The AI drivers in TELEOP still go without it.) */
+  atExit(p, o) { const e = launcherFor(this.robot, this.kind).s.exit, at = y => { const f = forward(y), g = right(y); return { x: e[0] * f.x + e[2] * g.x, z: e[0] * f.z + e[2] * g.z }; }, a = at(yawTo(o.x - p.x, o.z - p.z) - (launcherFor(this.robot, this.kind).az || 0)), b = at(this.aimYaw(p, o)); p.x += a.x - b.x; p.z += a.z - b.z; }
   get turret() { const t = launcherFor(this.robot, this.kind).s.turret; return t && t.max - t.min > 40 ? t : null; }
   /** Robot yaw that points the shooter (or the middle of the turret range) at the opening. */
   aimYaw(p, o) {
@@ -363,7 +369,7 @@ export class Pilot {
     // close enough counts when a shot works from right here (saves shuffling about, above all for tank drives)
     if (live && !s.set && d < 0.4 && (this.probe = (this.probe || 0) - this.dt) <= 0) {
       this.probe = 0.12; const c = this.openingFor(up), lead = 0.12, x = r.pos.x + r.vel.x * lead, z = r.pos.z + r.vel.z * lead, yaw = this.aimYaw({ x, z }, c);
-      if (this.fits({ x, z, yaw }, -0.02) && !this.crowded() && (tryShot(this.sim, r, x, z, yaw, this.kind)?.margin ?? 0) > 0.035) Object.assign(s, { x, z, yaw, D: dist2(c.x, c.z, x, z), set: true });
+      if (this.fits({ x, z, yaw }, -0.02) && !this.crowded() && (tryShot(this.sim, r, x, z, yaw, this.kind)?.margin ?? 0) > (this.exact ? 0.046 : 0.035)) Object.assign(s, { x, z, yaw, D: dist2(c.x, c.z, x, z), set: true });
     }
     const here = d < (this.firing || s.set ? 0.3 : tol + 0.01);
     if (!here && this.K.fly && live) { this.drive(s.x, s.z, s.yaw, { tol, yawTol: 0.15 }); if (this.snap(up)) { this.aimed = 0; if (this.cmd.shoot) { this.spotT = 0; this.firing = true; } if (this.spotT > 5 && this.speedNow < 0.15) this.dropSpot(); return false; } }

@@ -11,6 +11,7 @@ Rules source: Competition Manual TU14, sections 9-11. Everything runs headless a
 | pilot.js, nav.js | driving skills (planner, collect, shoot, empty a FLOWER, park) that write a command only |
 | bots.js | `BotDriver`, `LEVELS`, `STYLES` |
 | autos.js | `AUTOS`, `makeAuto(id, sim, robot)` |
+| maxtips.js | the AUTO routine "Max tips": what to do next, `FlowerVisit` (one visit to a FLOWER) |
 | geom.js | plan-view geometry helpers |
 
 ## API
@@ -48,6 +49,37 @@ Contact is judged between the real parts of the robots (one box per collider and
 | G426, G427 | MINOR per NECTAR. `requestNectar` only accepts what TIPS have earned unless forced. An opponent driving through the drop is not held against the human player |
 
 There are no protected zones in this game: 10.5.3 says so for the GARDENS, and no rule protects the LOADING ZONES. Not judged: G405 (intent), G411 (hoarding), G412-G416, human conduct. Cards do not change the score; `result.disqualified` lists robots with a red card (their team gets 0 points and 0 RP, the partner is unaffected; the results say so). The speed and time limits above are estimates of what a referee would notice. Absent robots leave their 4 POLLEN in the LOADING ZONE (10.3.1), so the FIELD always has 40.
+
+## AUTO "Max tips" (maxtips.js, since SIM 5)
+Every robot of the player can run it; the AI driver Hard uses it too. All AUTO routines write commands only, as a driver would.
+
+**What next** (`decide`): before every trip it compares all there is on the own side: each FLOWER (four at once) and each ball on the TILES with the ones that lie near it. Balls per second until they are launched count, a TIP is worth 1.5 balls more, a FLOWER 25 % more than the clock says. With balls on board only a detour that brings more than 0.65 balls a second is worth it; otherwise it launches. While the HIVE tips it fills up. If a FLOWER would otherwise not be reached in time any more, it goes first. At the end: a last TIP (20) goes before AUTO PARK (5); a load that cannot be launched any more is taken into TELEOP.
+`p.goal` says what it does and why: "Collect (2/4), closer than the FLOWER", "partner at the FLOWER", "Park, no time for the FLOWER". No screen shows it at present.
+
+**With a partner:** `flowerId` of the pilot is the claim. A FLOWER that the partner has claimed, stands at or launches in front of is left to it; the robot takes the other one, or balls from the TILES.
+
+**One visit** (`FlowerVisit`): to a place on the FLOWER's axis with room for the match loader, turn there and not closer, loader down, in, wait until the FLOWER is empty or four are on board, straight back. The wheels are controlled as by the player's FLOWER button (src/ui/flower.js): speed wanted, speed measured, and more power as long as nothing moves. When nothing comes for a second: a short step back and in again. Another robot in the way for 1.2 s, 3 s without getting onto the line, or 3 to 5 s without a ball: launch or collect elsewhere first, back after 4 s.
+
+**Why the old one failed**: the last centimetres sideways. The old drive asked for 0.15 to 0.29 of a full stick there, but a mecanum robot does not move sideways below 0.2 (VESPA, Ri3D) or 0.3 (Chilicola). It stood 5 to 9 cm beside the FLOWER, waited, jumped away after 0.9 s, came back, and after 5 s it struck the FLOWER off the list for 25 s. In 144 AUTOs of the old routine 46 of 254 tries failed: 21 for this reason, 20 ran out of time, 5 for others. 42 times a FLOWER stayed full: 15 times a ball on the TILES was nearer and no time was left afterwards, 13 times after a failed try or the 25 s, 12 times time ran out.
+`exact` (pilot.js) switches on what the routine does better than the AI drivers in TELEOP, which are still as they were measured: power for small moves, square to the frame under the HIVE, shooting places calculated for the launcher and not for the middle of the robot (VESPA stood at places where the shot was not possible, up to 3.5 s each time), places with little margin avoided. Also new: the wheel does not run faster than the next shot needs (`warm`; VESPA's heavy wheel took up to 1.5 s to slow down), and a ball that stopped behind the gate is pulled back (`free`; Ri3D).
+
+288 AUTOs with the old and the new routine, same matches (three robots, six starting places, both ALLIANCES, alone or with partner and opponents of one level; points of the ALLIANCE in AUTO):
+
+| | points before -> now | TIPS | tries at a FLOWER that bring all that fits | FLOWER left with 3 or 4 POLLEN |
+|---|---|---|---|---|
+| Chilicola v2 | 57.1 -> 66.8 (+10 ± 3) | 2.24 -> 2.79 | 67 -> 99 % | 34 -> 1 of 96 |
+| VESPA | 54.7 -> 64.9 (+10 ± 2) | 2.10 -> 2.66 | 83 -> 99 % | 20 -> 0 |
+| WXYZ Ri3D | 55.8 -> 62.1 (+6 ± 2) | 2.18 -> 2.53 | 88 -> 100 % | 38 -> 1 |
+| alone | 49.6 -> 60.0 | 2.08 -> 2.63 | 87 -> 100 % | 22 -> 0 of 72 |
+| partner Easy | 47.8 -> 52.1 | 1.86 -> 2.11 | 90 -> 99 % | 16 -> 0 |
+| partner Medium | 58.4 -> 65.7 | 2.15 -> 2.57 | 69 -> 98 % | 34 -> 2 |
+| partner Hard | 67.5 -> 80.6 | 2.60 -> 3.33 | 64 -> 99 % | 20 -> 0 |
+
+No foul in the 288. In 141 matches it brought more points than before, in 46 fewer. A try takes 2.3 to 3.0 s instead of 3.3 to 5.0 s, the way there included. 5 of 658 tries did not bring everything: twice a robot stood there, once NECTAR came to lie at the bottom, twice balls rolled past the intake. (Before, only "got" was counted, not "robot full at the end"; that makes the old shares 2 to 5 points too low.)
+With partner and opponents Hard this is also what the AI driver Hard gains: 13 ± 3 points per ALLIANCE in AUTO, of about 266 in a match. Medium and Easy never use this routine and play exactly as before, and so does Hard after AUTO.
+
+`max-tips-4` in autos.js is the old routine, word for word. It is not in the list; src/board/run.js uses it to play leaderboard runs from before SIM 5 again.
+`node --import ./test/loader.mjs test/autos/study.mjs --seeds=0-3 --with=alone,worlds` prints the table for any copy of the game (`--app=`). `test/auto-flower.test.mjs` guards it.
 
 ## AI drivers
 Decision loop (`bots.js`): collect -> launch when full, when the load on board finishes the TIP, or when time is short -> park with a level-dependent margin. They plan for the CELL that will be up next (a TIP in progress, or one the partner is about to finish), hold fire when the CELL is already loaded, empty FLOWERS if the spec says `flower.extract` (pose from `flower.tip`/`pos`/`side`; the Robits side wheel only on the mecanum version, because a tank drive hits the ring first), release contact before a PIN counts, and keep off the opponents' NECTAR and (in AUTO) half.

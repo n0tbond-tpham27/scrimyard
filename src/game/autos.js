@@ -3,13 +3,14 @@ import { Pilot, canExtract } from './pilot.js';
 import { sideOf, wallGap } from './geom.js';
 import { hasLeft } from './scoring.js';
 import { MATCH } from '../shared/constants.js';
+import { maxTips } from './maxtips.js';
 
 export const AUTOS = [
   { id: 'nothing', name: 'Do nothing', desc: 'Robot stays where it was placed. 0 points.' },
   { id: 'preloads-leave', name: 'Preloads + leave', desc: 'Drive off the wall, launch the 4 preloaded POLLEN into the upward CELL (with the 3 staged NECTAR that is a TIP), stay clear.' },
   { id: 'preloads-park', name: 'Preloads + park', desc: 'Launch the 4 preloads, then finish partly inside the LOADING ZONE for AUTO PARK.' },
   { id: 'preloads-garden', name: 'Preloads + garden cycle', desc: 'Launch the preloads, collect the 4 POLLEN of the own GARDEN, launch those into the new upward CELL, park if time allows.' },
-  { id: 'max-tips', name: 'Max tips', desc: 'Launch the preloads, keep collecting whatever is nearest on the own side (spilled NECTAR first) and launch until time runs out, then park.' },
+  { id: 'max-tips', name: 'Max tips', desc: 'Launch the preloads, empty the two FLOWERS on the own side, collect POLLEN from the TILES when that is quicker, and launch until time runs out. Parks at the end, unless the last seconds bring one more TIP.' },
   { id: 'leave', name: 'Leave only', desc: 'Drive off the wall and stop. 3 points.' },
 ];
 
@@ -65,7 +66,9 @@ const SCRIPTS = {
     yield* collect(p, p.cap, 21, inGarden, true);
     yield* shoot(p, parkBy); yield* park(p);
   },
-  'max-tips': function* (p) {
+  'max-tips': maxTips,
+  /** "Max tips" as it was until 23 December 2026 (SIM 4): only for playing older runs of the leaderboard again (src/board/run.js). Not in AUTOS. */
+  'max-tips-4': function* (p) {
     for (;;) {
       if (p.held) yield* shoot(p, parkBy);
       if (p.t > parkBy(p) - 0.4) break;
@@ -85,7 +88,7 @@ export class AutoRoutine {
     const p = this.pilot = new Pilot(sim, robot, { side: sideOf(robot.alliance), speed: 0.85, aimTol: 0.025, settle: 0.15, ...opts });
     p.t = 0; robot.pilot = p;
     const mates = () => sim.robots.filter(r => r !== robot && r.alliance === robot.alliance && r.pilot);
-    p.partnerSpots = () => mates().map(r => r.pilot.spot).filter(Boolean);
+    p.mates = mates; p.partnerSpots = () => mates().map(r => r.pilot.spot).filter(Boolean);
     p.partnerFlowers = () => mates().map(r => r.pilot.flowerId).filter(Boolean);
     p.partnerTargets = () => new Set(mates().map(r => r.pilot.target).filter(Boolean));
     p.waitPose = () => { const s = p.shotSpot(p.hive.upSide, p.partnerSpots()); return s || robot.pos; };

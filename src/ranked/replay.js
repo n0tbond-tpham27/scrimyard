@@ -8,7 +8,7 @@ import { forgetSpots } from '../game/pilot.js';
 
 /** Goes up with every change that makes a match run differently: physics, aiming, referee, AI drivers, robot files. A replay only works with the same number (test/ranked.test.mjs watches it).
  *  1: 23 December 2026, 2: aiming on the move and better AI drivers, 3: solid match loaders, 4: match loaders never lift a robot (all 23 December 2026) */
-export const SIM = 4;
+export const SIM = 5;
 export const OLD = 'This match was played with an earlier version of the game. Robots and AI drivers have changed since then, so it cannot be played again here. Nothing is wrong with it: its result and your rating stay as they are.';
 export const VERSION = 1, MARK = 2400;                      // steps between two check marks: 10 s of match
 const MAX_STEPS = Math.ceil(200 / DT), MAX_OPS = 60000, MAX_BYTES = 1 << 20, SIDES = ['red1', 'red2', 'blue1', 'blue2'], ID = /^[\w.:-]{0,48}$/;
