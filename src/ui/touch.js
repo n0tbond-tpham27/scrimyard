@@ -18,6 +18,7 @@ export function buildTouch(input, me = null) {
     el.addEventListener('pointerdown', e => { if (id != null) return; e.preventDefault(); id = e.pointerId; input.device = 'touch'; try { el.setPointerCapture(id); } catch {} down(e); }); el.addEventListener('pointermove', e => { if (e.pointerId === id) move?.(e); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, end); return el; };
   const zone = (side, label, set) => {
     const nub = h('i'), base = h('div', { class: 'stick ' + side, 'data-key': 'stick' + side }, nub), z = h('div', { class: 'tzone ' + side, role: 'img', 'aria-label': label }, base); let cx = 0, cy = 0, R = 50;
+    z.addEventListener('touchstart', e => { const x = e.changedTouches[0].clientX; if (x < 36 || x > innerWidth - 36) e.preventDefault(); }, { passive: false }); // a thumb on the edge of an iPhone steers, it does not swipe back
     const at = r => { base.style.left = cx - r.x + 'px'; base.style.top = cy - r.y + 'px'; };
     return free(z, e => { const p = pt(e); R = base.offsetWidth * .36; cx = p.x; cy = p.y; base.classList.add('live'); at(rect(z)); nub.style.transform = ''; input.rumble(.25, 60); }, e => {
       const p = pt(e); let x = p.x - cx, y = p.y - cy; const m = Math.hypot(x, y); if (m > R * 1.25) { const k = 1 - R * 1.25 / m; cx += x * k; cy += y * k; at(rect(z)); x -= x * k; y -= y * k; } // the base follows a thumb that runs past the rim

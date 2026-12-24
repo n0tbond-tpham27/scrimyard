@@ -30,7 +30,7 @@ export const seats = list => list.slice().sort((a, b) => !!a.bot - !!b.bot).map(
 export function sheet(title, body, foot, close) {
   const s = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('header', {}, h('h2', {}, title), btn('Close', () => done(), { cls: 'flat' })), h('div', { class: 'body scroll' }, body), foot && h('footer', {}, foot)), v = h('div', { class: 'veil' }, s), from = document.activeElement;
   const done = () => { v.remove(); removeEventListener('keydown', key, true); from?.focus?.(); close?.(); };
-  const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } else if (e.key === 'Tab') { const f = [...s.querySelectorAll('button,select,input,a')].filter(x => !x.disabled && x.offsetParent), i = f.indexOf(document.activeElement); if (f.length && (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0)) { e.preventDefault(); f.at(e.shiftKey ? -1 : 0).focus(); } } };
+  const key = e => { if (e.key === 'Tab') { const f = [...s.querySelectorAll('button,select,input,a')].filter(x => !x.disabled && x.offsetParent), i = f.indexOf(document.activeElement); if (f.length && (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0)) { e.preventDefault(); f.at(e.shiftKey ? -1 : 0).focus(); } } };
   addEventListener('keydown', key, true); v.addEventListener('pointerdown', e => { if (e.target === v) done(); }); document.getElementById('ui').append(v); s.querySelector('button').focus({ preventScroll: true }); return done;
 }
 

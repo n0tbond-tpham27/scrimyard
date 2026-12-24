@@ -28,7 +28,10 @@ export const canFull = () => !!ask && !!(document.fullscreenEnabled ?? document.
 export const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement) || matchMedia('(display-mode: fullscreen),(display-mode: standalone)').matches || navigator.standalone === true;
 /** iPhones give no full screen to pages, but do to a page opened from the home screen. Inside another site's frame that does not work either. */
 export const viaHome = () => !canFull() && !isFull() && /iPhone|iPod/.test(navigator.userAgent) && window.top === window;
+let wanted = false;
+/** Did full screen end without the game's own button: Back or a swipe on a phone, Esc on a computer? Says so once. */
+export const fellOut = () => { if (!wanted || document.fullscreenElement || document.webkitFullscreenElement) return false; wanted = false; return true; };
 /** Call from a tap. Also holds the screen sideways where the phone allows it. */
-export async function goFull() { if (!canFull() || isFull()) return; try { await ask.call(root, { navigationUI: 'hide' }); await screen.orientation?.lock?.(prefs.screen === 'auto' ? 'any' : 'landscape'); } catch {} }
-export async function leaveFull() { try { screen.orientation?.unlock?.(); await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch {} }
+export async function goFull() { if (!canFull() || isFull()) return; try { await ask.call(root, { navigationUI: 'hide' }); wanted = true; await screen.orientation?.lock?.(prefs.screen === 'auto' ? 'any' : 'landscape'); } catch {} }
+export async function leaveFull() { wanted = false; try { screen.orientation?.unlock?.(); await (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch {} }
 export const toggleFull = () => document.fullscreenElement || document.webkitFullscreenElement ? leaveFull() : goFull();

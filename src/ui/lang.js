@@ -62,6 +62,8 @@ export function say(s, which) {
   else if (t && !back.has(t) && DONE.test(date(t))) { const v = around(t); if (v && v !== t) { out = s.replace(t, () => v); back.set(v, t); } }
   if (memo.size > 4000) memo.clear(); memo.set(s, out); if (out !== s) memo.set(out, out); return out;
 }
+/** The English of a text on the page, for code that looks for a control by its name. */
+export const english = s => now === 'en' ? s : back.get(s) ?? s;
 /** Is there a translation of all of it? For the tools; {a} in the text may be anything. */
 export function known(s) { if (!D) return false; const t = s.trim(), can = x => { const [v, left] = part(x, 0); return v !== x && !left; }; return own(t) != null || can(t.replace(SLOT, '7')) || can(t.replace(/\{\w+\}/g, '7')); }
 /** textContent, but only written when it changes. For texts that are set again and again. */

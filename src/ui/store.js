@@ -31,7 +31,7 @@ const DEF = {
   view: { camera: 'driver', centric: 'field', map: !(matchMedia('(pointer: coarse)').matches || innerWidth < 760), telemetry: false, path: true, fov: 66, seat: 'auto', fps: false, odds: false },
   replay: { camera: 'broadcast', jump: 'main', slow: true },
   audio: { volume: 0.6, mute: false, music: true, musicVolume: 0.5 },
-  flowerAssist: true, autoSpin: true, keyHints: true, coached: false, quality: 'auto', pace: null, /* what the game has learned about this device's graphics card (quality.js) */ aside: 'auto', stepMs: 0, /* physics in a worker: auto, on, off (aside/link.js) */ fpsCap: matchMedia('(pointer: coarse)').matches ? 60 : 0, /* a 120 Hz phone would only get hot */ flipAB: false, flipXY: false, number: '', expo: 0.35, deadzone: 0.08, rumble: true, turnRate: 0.8, stickSize: 1, swapSticks: false,
+  flowerAssist: true, autoSpin: true, keyHints: true, coached: false, drove: false, /* has driven, collected and shot once on a phone without the lesson (firstTip in play.js) */ quality: 'auto', pace: null, /* what the game has learned about this device's graphics card (quality.js) */ aside: 'auto', stepMs: 0, /* physics in a worker: auto, on, off (aside/link.js) */ fpsCap: matchMedia('(pointer: coarse)').matches ? 60 : 0, /* a 120 Hz phone would only get hot */ flipAB: false, flipXY: false, number: '', expo: 0.35, deadzone: 0.08, rumble: true, turnRate: 0.8, stickSize: 1, swapSticks: false,
   screen: 'landscape', autoFull: true, autoFace: true, stopFull: true, allButtons: false, turnHint: true, layout: {}, // phones
   kb: KB_DEFAULT, gp: GP_DEFAULT, pad: PAD_DEFAULT,
 };

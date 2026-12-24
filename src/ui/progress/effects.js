@@ -1,6 +1,7 @@
 // Draws what a player wears: number plate style, accent light, trail and TIP effect. Only ever adds to the player's own robot group or the field scene.
 import * as THREE from 'three';
 import { lookById } from '../../progress/looks.js';
+import { dress, undress } from '../../render/plain.js';
 
 const FACE = '"Barlow Semi Condensed","Arial Narrow",sans-serif', TEAM = { red: '#D3222A', blue: '#1F4FD1' }, W = 256, H = 112;
 const hex = (g, x, y, r) => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); };
@@ -65,6 +66,6 @@ export class Effects {
 
 /** A see-through copy of a robot for ghosts. It has no body in the simulation. */
 export async function ghostRobot(scene, spec, RobotView, { alliance = 'red', color = 0xffffff, opacity = .3 } = {}) {
-  const v = new RobotView(spec, { alliance, lo: true, simple: true, shadows: false, plain: true }), mats = new Map(); await v.load().catch(() => {}); const paint = o => { if (!o.isMesh) return; const f = m => { if (!mats.has(m)) { const c = m.clone(); c.transparent = true; c.opacity = opacity; c.depthWrite = false; c.color?.lerp(new THREE.Color(color), .55); mats.set(m, c); } return mats.get(m); }; o.material = Array.isArray(o.material) ? o.material.map(f) : f(o.material); o.castShadow = o.receiveShadow = false; o.renderOrder = 3; }; v.group.traverse(paint); scene.add(v.group);
-  return { group: v.group, set(p) { v.group.visible = !!p; if (!p) return; v.group.position.set(p.x, 0, p.z); v.group.rotation.set(0, p.yaw, 0); const o = p.done ? opacity * .43 : opacity; if (o !== this.o) { this.o = o; for (const m of mats.values()) m.opacity = o; } }, dispose() { for (const m of mats.values()) m.dispose(); v.dispose(); } };
+  const v = new RobotView(spec, { alliance, lo: true, simple: true, shadows: false, plain: true }), mats = new Map(); await v.load().catch(() => {}); const paint = o => { if (!o.isMesh) return; const f = m => { if (!mats.has(m)) { const c = m.clone(); c.transparent = true; c.opacity = opacity; c.depthWrite = false; c.color?.lerp(new THREE.Color(color), .55); mats.set(m, c); } return mats.get(m); }; o.material = Array.isArray(o.material) ? o.material.map(f) : f(o.material); o.castShadow = o.receiveShadow = false; o.renderOrder = 3; }; v.group.traverse(paint); dress(v.group); /* on the plain picture: its cheap materials, see-through too */ scene.add(v.group);
+  return { group: v.group, set(p) { v.group.visible = !!p; if (!p) return; v.group.position.set(p.x, 0, p.z); v.group.rotation.set(0, p.yaw, 0); const o = p.done ? opacity * .43 : opacity; if (o !== this.o) { this.o = o; for (const m of mats.values()) m.opacity = o; v.group.traverse(e => { const t = e.userData.twin; if (t) t.uniforms.opacity.value = o; }); } }, dispose() { undress(v.group); for (const m of mats.values()) m.dispose(); v.dispose(); } };
 }

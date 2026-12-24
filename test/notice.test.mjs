@@ -1,0 +1,11 @@
+// Where a short message may stand (src/ui/notice.js), without a page.
+import test from 'node:test'; import assert from 'node:assert/strict'; globalThis.document ||= { addEventListener() {}, documentElement: {} }; globalThis.innerWidth = 390; globalThis.innerHeight = 844; globalThis.location ||= { hash: '' }; globalThis.matchMedia ||= () => ({ matches: false });
+const { spot } = await import('../src/ui/notice.js'), P = { w: 300, h: 60, W: 390, H: 844 }, go = { x: 14, y: 780, width: 362, height: 50, k: 12 };
+const hits = (up, b, p = P) => { const y = p.H - up - p.h; return y < b.y + b.height && y + p.h > b.y; };
+test('nothing there: at the bottom, in the middle', () => assert.deepEqual(spot({ ...P, boxes: [] }), { x: 195, up: 24 }));
+test('a button at the bottom: just above it', () => { const { up } = spot({ ...P, boxes: [go] }); assert.ok(!hits(up, go)); assert.ok(up < 844 - 780 + 20, String(up)); });
+test('two rows of buttons: above both; a gap that is too small does not count', () => { const b = [go, { ...go, y: 700 }], { up } = spot({ ...P, boxes: b }); assert.ok(b.every(x => !hits(up, x))); });
+test('a button beside it does not matter', () => assert.equal(spot({ ...P, w: 200, W: 844, H: 390, boxes: [{ x: 700, y: 330, width: 130, height: 50, k: 12 }] }).up, 24));
+test('full of rows: rather on text than on buttons, and never on the one that leads on', () => { const rows = [...Array(12)].map((_, i) => ({ x: 14, y: 60 + i * 60, width: 362, height: 60, k: i > 3 && i < 8 ? 1 : 4 })), { up } = spot({ ...P, boxes: [...rows, go] }); assert.ok(!hits(up, go)); assert.ok(rows.every(r => r.k === 1 || !hits(up, r)), String(up)); });
+test('beside a sheet or a row of tabs, when there is room', () => { const tabs = { x: 0, y: 0, width: 76, height: 390, k: 12 }, rows = [0, 1, 2, 3, 4].map(i => ({ x: 90, y: 60 + 66 * i, width: 340, height: 64, k: 4 })), r = spot({ w: 330, h: 60, W: 844, H: 390, boxes: [tabs, ...rows] }); assert.ok(r.x - 165 >= 430, JSON.stringify(r)); });
+test('never above the top edge, also when it is higher than the screen', () => { for (const h of [60, 200, 380, 500]) { const { up } = spot({ w: 300, h, W: 844, H: 390, boxes: [{ x: 0, y: 0, width: 844, height: 390, k: 4 }] }); assert.ok(up >= 24 && (up === 24 || 390 - up - h >= 8)); } });

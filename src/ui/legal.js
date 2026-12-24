@@ -193,9 +193,8 @@ export function mountLegal(root, app, page = 'terms', { onBack = () => app.go('m
     for (const b of nav.children) b.dataset.id === x.id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
     text.replaceChildren(...quiet(() => x.build(link)).flat(3).filter(Boolean)); doc.scrollTop = 0; if (focus) title.focus({ preventScroll: true });
   }
-  const key = e => { if (e.key === 'Escape') { e.stopPropagation(); onBack(); } }; root.addEventListener('keydown', key);
   root.replaceChildren(h('header', { class: 'topbar' }, btn('Back', onBack, { ic: 'back', cls: 'flat' }), title), nav, pick, doc); show(page, false);
-  return { show, unmount() { root.removeEventListener('keydown', key); root.replaceChildren(); root.classList.remove('screen', 'legal'); } };
+  return { show, unmount() { root.replaceChildren(); root.classList.remove('screen', 'legal'); } };
 }
 
 // ---- licence texts, word for word (line breaks are redrawn on screen) -------------------------------------------------

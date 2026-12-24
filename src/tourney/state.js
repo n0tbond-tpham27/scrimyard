@@ -149,26 +149,41 @@ export function startFinals(T) { const type = finalType(T); if (type === 'none')
 /** Who may still be picked, in the order of the ranking; the first one of all that are free is the one who picks. */
 export function picking(T) { const free = able(T).filter(id => !T.fin.sides.flat().includes(id)); return { by: free[0], from: free.slice(1) }; }
 export function pick(T, id) { if (!T.fin?.pick) return; const { by, from } = picking(T); if (!from.includes(id)) return; T.fin.sides.push([by, id]); if (T.fin.sides.length === TREES[T.fin.type].n) delete T.fin.pick; }
-/** Back to before the finals. */
-export const undoFinals = T => { T.fin = null; delete T.end; T.done = 0; };
-/** All series with who is in them and how they stand. A game only counts while its two sides are the ones of its series. */
+/** Back to before the finals. Whoever has gone meanwhile stays gone. */
+export const undoFinals = T => { const out = T.fin?.out || []; T.fin = null; delete T.end; T.done = 0; for (const id of out) leave(T, id); };
+// Somebody has to go in the middle of the finals. T.fin.out: who has gone, in that order. Nothing else is stored: a side of which nobody is left loses every series that is still open or comes later, without a game (walk-over), and somebody who is back takes that back. Of two sides that have gone the one that stayed longer wins.
+const gone = (T, i) => { const at = T.fin.sides[i].map(id => (T.fin.out || []).indexOf(id)); return at.includes(-1) ? -1 : Math.max(...at); };
+/** Goes, or is back. While partners are still being picked the finals begin again without them. */
+export function withdraw(T, id, back = false) {
+  const F = T.fin; if (!F || !T.teams[id]) return; if (F.pick) { if (back) return; undoFinals(T); return leave(T, id); } const l = F.out || []; if (!F.sides.flat().includes(id) || l.includes(id) !== back) return;
+  F.out = back ? l.filter(x => x !== id) : [...l, id]; if (!F.out.length) delete F.out; delete T.end; T.done = 0; prune(T);
+}
+/** Has this person still something to play in the finals? */
+export const alive = (T, id) => series(T).some(s => !s.winner && ['red', 'blue'].some(a => s[a] != null && T.fin.sides[s[a]].includes(id)));
+/** What withdraw() would do; T stays as it is. → { T: afterwards, pick: partners are picked anew, mate: who drives on with an AI partner, walks: series that are won without a game, more: they would lose another one later, lost: how many games go } */
+export function foresee(T, id, back = false) {
+  const c = JSON.parse(JSON.stringify(T)); withdraw(c, id, back); if (T.fin.pick) return { T: c, pick: true, mate: null, walks: [], more: false, lost: 0 }; const was = series(T), side = T.fin.sides.findIndex(s => s.includes(id)), out = gone(c, side) >= 0;
+  return { T: c, pick: false, mate: back || out ? null : T.fin.sides[side].find(x => !c.fin.out.includes(x)), walks: series(c).filter((s, i) => s.walk && !was[i].walk), more: !back && out && alive(c, id), lost: T.fin.games.length - c.fin.games.length };
+}
+/** All series with who is in them and how they stand. walk: the side that had to go, when the series was won without its last games. A game only counts while its two sides are the ones of its series. */
 export function series(T) {
   if (!T.fin || T.fin.pick) return []; const by = {}, who = s => { const x = s[0] === 'S' ? null : by[s.slice(1)]; return s[0] === 'S' ? +s.slice(1) - 1 : !x?.winner ? null : s[0] === 'W' ? x[x.winner] : x[other(x.winner)]; };
   return TREES[T.fin.type].list.map(([id, round, r, b, nr, nb]) => {
     const s = by[id] = { id, round, from: [r, b], red: who(r), blue: who(b), need: { red: nr, blue: nb }, wins: { red: 0, blue: 0 }, games: [], winner: null };
-    for (const g of T.fin.games) if (g.s === id && g.red === s.red && g.blue === s.blue && !s.winner) { s.games.push(g); const w = gameWinner(T, s, g.res); if (w !== 'tie' && ++s.wins[w] >= s.need[w]) s.winner = w; } return s;
+    for (const g of T.fin.games) if (g.s === id && g.red === s.red && g.blue === s.blue && !s.winner) { s.games.push(g); const w = gameWinner(T, s, g.res); if (w !== 'tie' && ++s.wins[w] >= s.need[w]) s.winner = w; }
+    if (T.fin.out && !s.winner && s.red != null && s.blue != null) { const x = gone(T, s.red), y = gone(T, s.blue); if (x >= 0 || y >= 0) { s.walk = y < 0 || x >= 0 && x < y ? 'red' : 'blue'; s.winner = other(s.walk); } } return s;
   });
 }
 /** A RED CARD loses the game for its side (10.6). A tie is played again. */
 export function gameWinner(T, s, res) { const out = a => T.fin.sides[s[a]].some(id => res.dq?.includes(id)); return out('red') !== out('blue') ? out('red') ? 'blue' : 'red' : out('red') ? 'tie' : winnerOf(res); }
 export const seriesToGo = T => series(T).filter(s => !s.winner && s.red != null && s.blue != null);
-export function addGame(T, s, res) { T.fin.games.push({ s: s.id, red: s.red, blue: s.blue, res }); T.at = res.at; prune(T); }
+export function addGame(T, s, res) { const out = (T.fin.out || []).filter(id => [s.red, s.blue].some(i => T.fin.sides[i].includes(id))); T.fin.games.push({ s: s.id, red: s.red, blue: s.blue, res, ...(out.length ? { out } : null) /* an AI driver drove for them */ }); T.at = res.at; prune(T); }
 /** Games that have lost their place, because an earlier result was changed, go. */
 export function prune(T) { const used = new Set(series(T).flatMap(s => s.games)); T.fin.games = T.fin.games.filter(g => used.has(g)); }
 /** Index of the winning side, or null. */
 export function champion(T) { const s = series(T).at(-1); return s?.winner ? s[s.winner] : null; }
-/** The line-up of a match or of a game of the finals: ids, with an AI driver where a person is missing. */
-export function lineup(T, x) { if (x.m) return { red: x.m.red, blue: x.m.blue }; const f = i => { const l = T.fin.sides[i].slice(); while (l.length < T.opts.size) l.push(AI); return l; }; return { red: f(x.s.red), blue: f(x.s.blue) }; }
+/** The line-up of a match ({ m }), of a series as it would be played now ({ s }) or of a game of the finals ({ s, g } or { s: game }): ids, with an AI driver where a person is missing. */
+export function lineup(T, x) { if (x.m) return { red: x.m.red, blue: x.m.blue }; const g = x.g || x.s.res && x.s, out = (g ? g.out : T.fin.out) || [], f = i => { const all = T.fin.sides[i], l = all.every(id => out.includes(id)) ? all.slice() : all.map(id => out.includes(id) ? AI : id); while (l.length < T.opts.size) l.push(AI); return l; }; return { red: f(x.s.red), blue: f(x.s.blue) }; }
 /** Final order: [{ ids, place }]: the winners, then the others of the finals, then everybody by the ranking. */
 export function places(T) {
   const rows = ranking(T), out = []; if (!solo(T) && T.fin && !T.fin.pick && champion(T) != null) {
@@ -184,7 +199,7 @@ export function duration(opts, n) { const o = options(opts, n); return o.kind ==
 /** Seconds that are left. How long it really took from one result to the next counts as soon as there are three of them. */
 export function timeLeft(T) {
   const st = stage(T); if (st === 'over') return 0; const plan = secondsFor(solo(T) ? T.opts.what : T.opts.game), all = (solo(T) ? T.runs : [...T.quals, ...T.fin?.games || []]).map(x => x.res?.at).filter(Boolean).sort((a, b) => a - b), gaps = all.slice(1).map((t, i) => (t - all[i]) / 1000).filter(s => s > plan * .3 && s < plan * 3).sort((a, b) => a - b), one = gaps.length >= 3 ? gaps[gaps.length >> 1] : plan;
-  const left = solo(T) ? openRuns(T).length : T.fin ? Math.max(1, FINAL_GAMES[T.fin.type] - T.fin.games.length) : matchesToGo(T).length + FINAL_GAMES[finalType(T)]; return left * one;
+  const left = solo(T) ? openRuns(T).length : T.fin ? Math.max(1, FINAL_GAMES[T.fin.type] - T.fin.games.length - series(T).filter(s => s.walk).length) : matchesToGo(T).length + FINAL_GAMES[finalType(T)]; return left * one;
 }
 
 // ---- small awards: only what the match log says --------------------------------------------------------------------------
@@ -215,6 +230,6 @@ export function whole(T) {
     if (kind === 'solo') return list(T.runs, r => obj(r) && id(r.p) && Number.isInteger(r.r) && r.r >= 0 && r.r < o.rounds && (r.res == null || obj(r.res) && num(r.res.v) && num(r.res.at) && d(r.res.d)));
     const res = r => r == null || obj(r) && num(r.at) && ['red', 'blue'].every(a => obj(r[a]) && KEYS.every(k => num(r[a][k]))) && (r.dq == null || list(r.dq, id)) && (r.d == null || obj(r.d) && Object.entries(r.d).every(([k, v]) => id(+k) && d(v))) && (r.ft == null || obj(r.ft));
     if (!list(T.quals, m => obj(m) && num(m.n) && ['red', 'blue'].every(a => list(m[a], seat, 2) && m[a].length === o.size) && res(m.res) && (m.sur == null || list(m.sur, id)))) return false; const F = T.fin; if (F == null) return true;
-    return obj(F) && Object.hasOwn(TREES, F.type) && list(F.sides, s => list(s, id, 2) && s.length > 0, 4) && (F.pick ? F.sides.length < TREES[F.type].n : F.sides.length === TREES[F.type].n) && list(F.games, g => obj(g) && typeof g.s === 'string' && Number.isInteger(g.red) && Number.isInteger(g.blue) && g.red >= 0 && g.blue >= 0 && g.red < F.sides.length && g.blue < F.sides.length && g.res && res(g.res));
+    return obj(F) && Object.hasOwn(TREES, F.type) && list(F.sides, s => list(s, id, 2) && s.length > 0, 4) && (F.pick ? F.sides.length < TREES[F.type].n : F.sides.length === TREES[F.type].n) && list(F.games, g => obj(g) && typeof g.s === 'string' && Number.isInteger(g.red) && Number.isInteger(g.blue) && g.red >= 0 && g.blue >= 0 && g.red < F.sides.length && g.blue < F.sides.length && g.res && res(g.res) && (g.out == null || list(g.out, id))) && (F.out == null || list(F.out, id) && F.out.length > 0 && !F.pick);
   } catch { return false; }
 }

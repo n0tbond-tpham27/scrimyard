@@ -61,7 +61,7 @@ class Join {
 
   // ---- the keyboard -------------------------------------------------------------------------------------------------------
   key(e, down) {
-    if (document.querySelector('#ui>.veil') || e.ctrlKey || e.metaKey || e.altKey) return; this.light(e.code, down); if (!down) return; const a = document.activeElement, field = a?.matches?.('input'); if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); return field ? a.blur() : this.back(); }
+    if (document.querySelector('#ui>.veil') || e.ctrlKey || e.metaKey || e.altKey) return; this.light(e.code, down); if (!down) return; const a = document.activeElement, field = a?.matches?.('input');
     if (field || e.code === 'Tab') return; if (/^(Enter|Space)$/.test(e.code) && a?.matches('button') && a.matches(':focus-visible') && this.el.contains(a)) return; // somebody walks over the page with Tab
     const half = { Space: 'left', Enter: 'right' }[e.code], C = this.crew, T = C.typists, eat = () => { e.preventDefault(); e.stopImmediatePropagation(); a?.blur?.(); }; if (half && !T.some(p => p.dev.half === half)) { eat(); if (!e.repeat) this.join({ kind: 'keys', half }); return; }
     if (half) { eat(); if (!e.repeat) this.press(T.find(p => p.dev.half === half)); return; } const D = { KeyW: ['left', 1], KeyS: ['left', 2], KeyA: ['left', 3], KeyD: ['left', 4], ArrowUp: ['right', 1], ArrowDown: ['right', 2], ArrowLeft: ['right', 3], ArrowRight: ['right', 4] }[e.code];

@@ -37,7 +37,7 @@ export function candidates(f, { robotName = 'this robot', avoid = null, doc = St
     if (f.foes.length && f.margin === 0) push('close', 'near', 'A tie. A single POLLEN left in the CELL would have won it.', 1.4);
     if (f.tips === 3 || f.tips === 6) push('rp', 'near', `One TIP short of the ${f.tips === 3 ? 'POLLINATOR 1' : 'POLLINATOR 2'} ranking point.`, 1.02);
     if (!f.parked && f.foes.length) push('park', 'near', 'You were not in the LOADING ZONE at the end. PARK is 5 points.', .7);
-    for (const s of SKILLS) { const l = levelOf(s.id, doc); if (l >= 5) continue; const have = doc.skills[s.id]?.c[l] || 0, g = s.legalOnly && !f.legal ? 0 : s.matchGrade(f); if (g > l && have + 1 >= NEED[l]) { let to = l + 1; while (to < g && (doc.skills[s.id]?.c[to] || 0) + 1 >= NEED[to]) to++; /* one good run can pass several classes */ push('class:' + s.id, 'class', `${s.name}: ${CLASSES[to]} earned with ${robotName}.`, 1.9 + l * .02); } }
+    for (const s of SKILLS) { const l = levelOf(s.id, doc); if (l >= 5) continue; const have = doc.skills[s.id]?.c[l] || 0, g = s.legalOnly && !f.legal ? 0 : s.matchGrade(f); if (g > l && have + 1 >= NEED[l]) { let to = l + 1; while (to < g && (doc.skills[s.id]?.c[to] || 0) + 1 >= NEED[to]) to++; /* one good run can pass several classes */ push('class:' + s.id, 'class', `${s.name}: ${CLASSES[to]} earned with ${robotName}.`, (s.id === 'auto' ? .65 : 1.9) /* the routine did that, not the driver */ + l * .02); } }
   }
   return out.sort((x, y) => y.score - x.score);
 }
