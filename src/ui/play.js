@@ -7,8 +7,9 @@ import { h, icon } from './dom.js';
 import { createFieldView } from '../render/fieldView.js';
 import { RobotView } from '../render/robotView.js';
 import { CameraRig, CAMERAS } from '../render/cameras.js';
-import { buildArena, studioEnv } from '../render/arena.js';
+import { buildArena, studioEnv, freeRoom, freeShadow } from '../render/arena.js';
 import { allSpecs, getSpec, loadGLB, withVariant } from '../render/assets.js';
+import { isPlain, setPlain, dress, undress } from '../render/plain.js';
 import { Hud } from './hud.js';
 import { buildTouch } from './touch.js';
 import { Coach } from './coach.js';
@@ -29,10 +30,11 @@ const TQ = new THREE.Quaternion(), other = a => a === 'red' ? 'blue' : 'red', le
 export async function buildVenue(renderer, fieldData, mobile, onProgress) {
   if (!arena) arena = buildArena(renderer, fieldData, { mobile });
   if (!fieldView) await (building ||= createFieldView({ THREE, fieldData, loadGLB, onProgress, mobile, scene: arena.scene }).then(v => { fieldView = v; if (v.group && !v.group.parent) arena.scene.add(v.group); }).finally(() => { building = null; }));
+  setPlain(isPlain(), arena.scene); if (isPlain()) await plain(true, renderer);
 }
 /** Hall and FIELD, for the replay viewer: it draws with the same pieces. */
 export const pieces = () => ({ arena, fieldView }), cells = cellOf;
-export const venue = () => arena?.scene, keyLight = () => arena?.key;
+export const venue = () => arena?.scene;
 /** On a phone one point of the shadow map covers 5 mm: finer detail casts no shadow of its own. */
 function cellOf(mobile) { return mobile ? .006 : 0; }
 /** A robot as the others in a match are drawn: once made, its model stays ready. */
@@ -40,7 +42,14 @@ export const warmRobot = (spec, mobile) => new RobotView(spec, { lo: true, simpl
 /** Sees the whole hall at once: for getting it ready (main.js, warm). */
 export const warmCamera = () => { const c = new THREE.PerspectiveCamera(110, 2, .03, 40); c.position.set(-3.4, 2, 1); c.lookAt(0, .5, 0); c.updateMatrixWorld(); return c; };
 /** After a lost graphics context: the light of the room was drawn on the card and is gone. */
-export const relight = renderer => { if (arena) arena.scene.environment = studioEnv(renderer, false); };
+export const relight = renderer => { if (arena) arena.scene.environment = isPlain() ? null : studioEnv(renderer, false); };
+/** The plain picture (render/plain.js) on or off, at once. The picture of the floor may come later; resolves when it is there. */
+export async function plain(v, renderer, softly = false) {
+  const change = setPlain(v, arena?.scene, softly); if (!arena || !fieldView) return; if (!v && !arena.scene.environment) relight(renderer); fieldView.plain(v); if (!v) { renderer.shadowMap.needsUpdate = true; return; } freeRoom(arena.scene); freeShadow(arena.key); if (!change) dress(arena.scene);
+  const t = fieldView.group.getObjectByName('field_tile'), had = t?.userData.plain; if (await fieldView.floor() && !had && isPlain()) { undress(t); fieldView.plain(true); dress(t); }
+}
+/** Ask for what the plain picture needs, ahead of time. */
+export const plainSoon = () => { fieldView?.floor(); };
 
 export const fieldQuality = low => fieldView?.setQuality?.(low ? 'low' : 'high');
 
@@ -64,7 +73,7 @@ export class Play {
     const people = cfg?.couch ? cfg.couch.sharp : 1 /* robots drawn with every part: those that are looked at closely */, lo = app.mobile || app.quality === 'low', part = robots.map(() => 0), prog = (i, v) => { part[i] = v; onProgress?.(part.reduce((a, b) => a + b, 0) / part.length); };
     this.plates = []; this.views = robots.map((r, i) => { const v = new RobotView(r.spec, { alliance: r.alliance, lo: i >= people || lo, simple: i >= people, cell: cellOf(app.mobile), plate: this.plates[i] = r.plate || i === 0 && prefs.number || plateNumber(r.spec, (r.alliance === 'red' ? 'R' : 'B') + r.slot) }); this.scene.add(v.group); return v; });
     await wait(Promise.all(this.views.map((v, i) => v.load(p => prog(i, p)).finally(() => prog(i, 1)))));
-    this.extras(); fieldView.reset?.(this.sim);
+    dress(this.scene); this.extras(); fieldView.reset?.(this.sim);
     this.touch = (isTouch() || app.forceTouch) && !cfg?.couch ? buildTouch(app.input, me && { spec: me }) : null;
     this.hud = new Hud({ alliance: S.alliance, practice: this.practice, tank: this.tank, touch: !!this.touch, actions: { pause: () => app.pause(), camera: () => this.nextCamera(), map: () => this.flip('map'), telemetry: () => this.flip('telemetry'), reset: () => this.resetField(), mute: () => app.mute() } });
     if (this.touch && !cfg?.watch) { this.hud.root.append(this.touch.root); this.hud.root.classList.toggle('onpad', app.input.device === 'gamepad'); } if (cfg?.watch) this.hud.root.classList.add('watching'); if (game?.el) this.hud.root.append(game.el);
@@ -161,7 +170,12 @@ export class Play {
     this.simMs = lerp(this.simMs, this.far ? this.far.ms : performance.now() - t0, .1); this.sampleT = (this.sampleT || 0) + (this.far ? this.far.took : dt); if (this.sampleT > .05) { this.stats.sample(this.sampleT); this.sampleT = 0; }
     for (const e of this.sim.drainEvents()) this.event(e); this.cues(); this.checkReach(); this.coach?.update();
     if (this.far) this.cost = this.far.load * DT * 1000; else if (n) this.cost = lerp(this.cost || (performance.now() - t0) / n, (performance.now() - t0) / n, .02); // ms for one step: decides whether the next match runs in a worker (aside/link.js)
-    if (this.slowFor === 240) { this.slowFor++; this.hud.toast('This device cannot keep up, so the match runs slower than real time. Try fewer robots.', '', 7000); }
+    this.behind(t0);
+  }
+  /** Time that a slow device cannot follow is left out of the match, never caught up with a jump. When the match runs slower than nine tenths of real time for 8 seconds, say so, once a visit. */
+  behind(now) {
+    if (this.online) return; /* there the network may be what is slow */ const S = this.pace_ ||= { real: 0, sim: 0, last: 0, at: this.sim.time }, gap = now - S.last, t = this.sim.time; S.last = now; if (this.paused || gap > 1000 || t < S.at) { S.at = t; return; } S.real += gap; S.sim += (t - S.at) * 1000; S.at = t; if (S.real < 8000) return;
+    const slow = S.sim < S.real * .9; S.real = S.sim = 0; if (slow && !Play.told && !this.app.testMode && !this.cfg?.replay) { Play.told = true; this.hud.toast('This device cannot keep up, so the match runs slower than real time. Try fewer robots.', '', 7000); }
   }
   event(e) {
     const { hud, me } = this, mine = e.alliance === me.alliance, name = e.alliance === 'red' ? 'Red' : 'Blue'; this.stats.event(e);
@@ -199,7 +213,7 @@ export class Play {
     const m = this.sim.match, s = Math.ceil(m.clock), v = Math.hypot(this.me.vel.x, this.me.vel.z), dv = (this.lastV ?? v) - v; this.lastV = v;
     if (dv > .45) { sfx.bump(dv * 2); this.app.input.rumble(Math.min(1, dv), 90); }
     // Ball impacts: a sudden change in a free ball's velocity between frames.
-    const now = this.sim.time, h = now - (this.hitT ?? now); if (h > .004) { let best = 0; for (const b of this.sim.balls.list) { if (b.state !== 'free') { b._pv = null; continue; } const q = b._pv, vx = q ? (b.pos.x - q[0]) / h : 0, vy = q ? (b.pos.y - q[1]) / h : 0, vz = q ? (b.pos.z - q[2]) / h : 0; if (q && q[6]) best = Math.max(best, Math.hypot(vx - q[3], vy - q[4], vz - q[5])); b._pv = [b.pos.x, b.pos.y, b.pos.z, vx, vy, vz, !!q]; } if (best > 1.1) sfx.hit(best); } if (h > .004 || h === 0) this.hitT = now;
+    const now = this.sim.time, h = now - (this.hitT ?? now); if (h > .004) { let best = 0; for (const b of this.sim.balls.list) { if (b.state !== 'free') { if (b._pv) b._pv[7] = 0; continue; } const q = b._pv ||= new Float64Array(8), p = b.pos, on = q[7], vx = on ? (p.x - q[0]) / h : 0, vy = on ? (p.y - q[1]) / h : 0, vz = on ? (p.z - q[2]) / h : 0; /* the same numbers are written over: no rubbish */ if (on > 1) { const a = vx - q[3], b2 = vy - q[4], c = vz - q[5], d = Math.sqrt(a * a + b2 * b2 + c * c); if (d > best) best = d; } q[0] = p.x; q[1] = p.y; q[2] = p.z; q[3] = vx; q[4] = vy; q[5] = vz; q[7] = on ? 2 : 1; } if (best > 1.1) sfx.hit(best); } if (h > .004 || h === 0) this.hitT = now;
     if (s !== this.lastS) { this.lastS = s; if (m.phase === 'teleop' && s === 60) { sfx.flowers(); this.hud.say('Flowers open', 'All NECTAR can enter. Own a FLOWER with yours on top.', 2600); } if (m.phase === 'teleop' && s === 20) { sfx.last20(); this.hud.say('20 seconds', 'Get to your LOADING ZONE to park', 1700); } if (m.phase === 'transition' && s <= 3 && s > 0) { sfx.count(); this.hud.say(String(s), null, 900); } }
   }
   // ---- drawing -------------------------------------------------------------------------------------------------------
@@ -208,9 +222,9 @@ export class Play {
   move(dt) {
     const { sim, far } = this, t = Math.min(1, this.acc / DT); if (far) this.lend(); else sim.robots.forEach((r, i) => { const o = this.pose[i], p = this.prev[i]; o.p.set(lerp(p.p.x, r.pos.x, t), lerp(p.p.y, r.pos.y, t), lerp(p.p.z, r.pos.z, t)); o.q.copy(p.q).slerp(TQ.copy(r.quat), t); this.views[i].pose(o.p, o.q); this.views[i].telemetry(r.telemetry); });
     // Lend the field view interpolated positions, then put the simulation's own values back.
-    const keep = this.kept || []; this.kept = null; if (!far) for (const b of sim.balls.list) { const s = this.balls.get(b); if (!s || s.st !== b.state || (b.pos.x - s.x) ** 2 + (b.pos.y - s.y) ** 2 + (b.pos.z - s.z) ** 2 > .04) continue; keep.push(b, b.pos.x, b.pos.y, b.pos.z); b.pos.x = lerp(s.x, b.pos.x, t); b.pos.y = lerp(s.y, b.pos.y, t); b.pos.z = lerp(s.z, b.pos.z, t); }
-    const ha = {}; for (const a of ['red', 'blue']) { const v = sim.field.hives[a]; ha[a] = v.angle; v.angle = far ? this.hives[a] : lerp(this.hives[a], v.angle, t); }
-    fieldView.update(sim, dt); for (let i = 0; i < keep.length; i += 4) { const p = keep[i].pos; p.x = keep[i + 1]; p.y = keep[i + 2]; p.z = keep[i + 3]; } for (const a in ha) sim.field.hives[a].angle = ha[a];
+    const keep = this.lent ||= [], L = sim.balls.list; let n = far ? this.keptN : 0; if (!far) for (let i = 0; i < L.length; i++) { const b = L[i], s = this.balls.get(b); if (!s || s.st !== b.state || (b.pos.x - s.x) ** 2 + (b.pos.y - s.y) ** 2 + (b.pos.z - s.z) ** 2 > .04) continue; const k = keep[n] ||= { b: null, x: 0, y: 0, z: 0 }; n++; k.b = b; k.x = b.pos.x; k.y = b.pos.y; k.z = b.pos.z; b.pos.x = lerp(s.x, b.pos.x, t); b.pos.y = lerp(s.y, b.pos.y, t); b.pos.z = lerp(s.z, b.pos.z, t); }
+    const { red, blue } = sim.field.hives, ra = red.angle, ba = blue.angle; red.angle = far ? this.hives.red : lerp(this.hives.red, ra, t); blue.angle = far ? this.hives.blue : lerp(this.hives.blue, ba, t);
+    fieldView.update(sim, dt, this.pose); for (let i = 0; i < n; i++) { const k = keep[i], p = k.b.pos; p.x = k.x; p.y = k.y; p.z = k.z; } red.angle = ra; blue.angle = ba;
   }
   /** Camera, display and helpers of the player. */
   see(dt, W, H) {
@@ -225,10 +239,10 @@ export class Play {
   hear() { if (this.paused) hush(); else drone(this.me); }
   /** The same from a simulation in the worker: between two moments that it has sent (aside/link.js). */
   lend() {
-    const { sim } = this, [A, B, t] = this.far.between(), a = A.r, b = B.r, far2 = .04 * Math.max(1, B.step - A.step) ** 2, keep = this.kept = [];
-    sim.robots.forEach((r, i) => { const o = this.pose[i], k = i * 7; o.p.set(lerp(a[k], b[k], t), lerp(a[k + 1], b[k + 1], t), lerp(a[k + 2], b[k + 2], t)); o.q.set(a[k + 3], a[k + 4], a[k + 5], a[k + 6]).slerp(TQ.set(b[k + 3], b[k + 4], b[k + 5], b[k + 6]), t); this.views[i].pose(o.p, o.q); this.views[i].telemetry(r.telemetry); });
-    for (const q of sim.balls.list) { const k = q.id * 4, x = B.b, y = A.b, p = q.pos; if (!(x[k] >= 0)) continue; keep.push(q, p.x, p.y, p.z); const u = y[k] === x[k] && (x[k + 1] - y[k + 1]) ** 2 + (x[k + 2] - y[k + 2]) ** 2 + (x[k + 3] - y[k + 3]) ** 2 <= far2 ? t : 1; p.x = u === 1 ? x[k + 1] : lerp(y[k + 1], x[k + 1], u); p.y = u === 1 ? x[k + 2] : lerp(y[k + 2], x[k + 2], u); p.z = u === 1 ? x[k + 3] : lerp(y[k + 3], x[k + 3], u); }
-    this.hives.red = lerp(A.h[0], B.h[0], t); this.hives.blue = lerp(A.h[1], B.h[1], t);
+    const { sim } = this, T3 = this.far.between(), A = T3[0], B = T3[1], t = T3[2], a = A.r, b = B.r, far2 = .04 * Math.max(1, B.step - A.step) ** 2, L = sim.balls.list, keep = this.lent ||= []; let n = 0;
+    for (let i = 0; i < sim.robots.length; i++) { const r = sim.robots[i], o = this.pose[i], k = i * 7; o.p.set(lerp(a[k], b[k], t), lerp(a[k + 1], b[k + 1], t), lerp(a[k + 2], b[k + 2], t)); o.q.set(a[k + 3], a[k + 4], a[k + 5], a[k + 6]).slerp(TQ.set(b[k + 3], b[k + 4], b[k + 5], b[k + 6]), t); this.views[i].pose(o.p, o.q); this.views[i].telemetry(r.telemetry); }
+    for (let i = 0; i < L.length; i++) { const q = L[i], k = q.id * 4, x = B.b, y = A.b, p = q.pos; if (!(x[k] >= 0)) continue; const s = keep[n] ||= { b: null, x: 0, y: 0, z: 0 }; n++; s.b = q; s.x = p.x; s.y = p.y; s.z = p.z; const u = y[k] === x[k] && (x[k + 1] - y[k + 1]) ** 2 + (x[k + 2] - y[k + 2]) ** 2 + (x[k + 3] - y[k + 3]) ** 2 <= far2 ? t : 1; p.x = u === 1 ? x[k + 1] : lerp(y[k + 1], x[k + 1], u); p.y = u === 1 ? x[k + 2] : lerp(y[k + 2], x[k + 2], u); p.z = u === 1 ? x[k + 3] : lerp(y[k + 3], x[k + 3], u); }
+    this.keptN = n; this.hives.red = lerp(A.h[0], B.h[0], t); this.hives.blue = lerp(A.h[1], B.h[1], t);
   }
   /** Touch: what is on board floats over the robot, where the eyes are. */
   tag(p, W, H) { const cam = this.rig.cam, v = this._v ||= new THREE.Vector3(), hide = this.rig.mode === 'robot' || this.app.screen !== 'play'; v.set(p.x, p.y + (this.me.spec.dims?.h || .35) + .1, p.z).project(cam); this.hud.tagAt(hide || v.z > 1 ? null : [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H], W, H); }

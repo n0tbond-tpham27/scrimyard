@@ -312,6 +312,9 @@ input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:0}
 
 /* ---------- Touch driving ---------- */
 /* Shoot sits in the corner (size --S, margin --m); the side buttons lie on an arc of radius --R around it, all within one roll of the thumb. */
+/* Weak devices (main.js, setQuality): nothing on the display that has to be painted anew in every picture, and no soft shadows under it, which cost the graphics card a picture of their own */
+.lite .comb path{transition:none}
+.lite :is(.board,.stick,.stick i,.tb,.tb .ico,.knob){filter:none}
 .touchui{--e:64px;--S:116px;--m:20px;--s:calc(138px*var(--k,1));--R:calc(var(--S)*.96);--c:calc(var(--m) + var(--S)/2);--hx:polygon(25% 6.7%,75% 6.7%,100% 50%,75% 93.3%,25% 93.3%,0 50%)}
 .touch{position:absolute;inset:0;pointer-events:none;touch-action:none}
 .touch>*{pointer-events:auto;touch-action:none;position:absolute}
@@ -459,7 +462,7 @@ textarea{border:0;border-radius:0;padding:11px 13px;background:var(--wax);color:
 .fmark>*{position:absolute;bottom:13px;left:0;transform:translateX(-50%);display:grid;place-items:center;min-width:42px;height:42px;padding:0 10px;background:var(--honey);color:var(--ink);box-shadow:0 0 0 3px var(--ink);font:700 24px/1 var(--num);white-space:nowrap;animation:bob 1s ease-in-out infinite alternate}
 .fmark .gks{padding:0 4px}
 .fmark[hidden],.hud:is(.bare,.busy) .fmark{display:none}
-@keyframes bob{to{margin-bottom:7px}}
+@keyframes bob{to{translate:0 -7px}}
 .padhints.keys{font-size:15px;gap:4px}.padhints.keys .gk{border-radius:0;height:25px;min-width:25px;font-size:15px}
 @media (max-width:1000px) and (min-height:521px),(max-width:900px){.padhints.keys{display:none}}
 @media (prefers-reduced-motion:reduce){.fmark>*,.fprompt,.tb.e6.on .ico{animation:none!important}}

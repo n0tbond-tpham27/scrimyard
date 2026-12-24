@@ -19,7 +19,7 @@ const tilt = () => h('span', { html: '<svg class="tilt" viewBox="-21 -15 42 34" 
 const LAMP = { ready: 'Shoot', wait: 'Aiming', spin: 'Spinning up', empty: 'Empty', nectar: 'NECTAR only: drop it', wrong: 'Wrong side: go round the HIVE', far: 'Too far: go closer', close: 'Too close: back up', blocked: 'Other HIVE in the way', angle: 'Bad angle', moving: 'Drive slower', turning: 'Turn slower', tipping: 'HIVE tipping', auto: 'AUTO', fires: 'Shooting', next: 'Get ready' };
 export class Hud {
   constructor({ alliance, practice, tank, actions, touch }) {
-    this.alliance = alliance; this.touch = touch; this.practice = practice; this.n = 0; this.hist = [];
+    this.alliance = alliance; this.touch = touch; this.practice = practice; this.n = 0; this.hist = []; this.last = {}; this.arms = null; /* are the beams shown at this size? asked again after a resize */
     const side = a => { const e = { b: h('b', {}, '0'), s: h('span', {}, a === 'red' ? 'Red' : 'Blue') }; e.root = h('div', { class: `side ${a}${a === alliance ? ' me' : ''}` }, h('span', {}, e.s), e.b); return e; };
     const gauge = a => { const c = comb(), t = tilt(), txt = h('span', { class: 't' }); return { root: h('div', { class: 'gauge ' + a }, t, c, txt), cells: [...c.children], arm: t.querySelector('g'), txt }; };
     this.red = side('red'); this.blue = side('blue'); this.g = { red: gauge('red'), blue: gauge('blue') };
@@ -57,6 +57,8 @@ export class Hud {
   }
   /** Touch: the strip under the HIVE counters says what to do next. */
   state(why) { if (!this.touch || why === this.why) return; this.why = why; this.own.classList.toggle('quiet', ['ready', 'wait', 'auto', 'fires', 'next'].includes(why)); const a = this.alliance; this.lamp.textContent = { ready: 'Hold Shoot', wait: 'Aiming', empty: 'Collect POLLEN', nectar: 'NECTAR only: drop it', close: 'Too close, back up', blocked: 'Other HIVE in the way, move', moving: 'Drive slower', turning: 'Turn slower', wrong: `Go to the open side of the ${a} HIVE`, far: 'Too far, move closer', angle: 'No clear shot, move a little', tipping: 'HIVE tipping, wait', auto: 'AUTO', fires: 'Shooting', next: 'Get ready', jam: 'Jammed, hold Reverse', over: this.drop ? 'Over 4 balls, drop NECTAR' : 'Over 4 balls, hold Reverse' }[why]; }
+  /** f() writes to the page only when v is another than the last time. Most of what is asked for in every picture stays the same, and each write makes the browser calculate styles. */
+  only(k, v, f) { if (this.last[k] === v) return; this.last[k] = v; f(v); }
   hide(on) { this.root.classList.toggle('bare', on); }
   say(big, small, ms = 1600) { clearTimeout(this.bt); this.banner.hidden = !big; if (!big) return; this.banner.replaceChildren(big, small ? h('small', {}, small) : ''); if (ms) this.bt = setTimeout(() => { this.banner.hidden = true; }, ms); }
 
@@ -66,21 +68,22 @@ export class Hud {
     if (n % 6 === 0) {
       for (const a of ['red', 'blue']) { const s = m.score?.[a]; if (!s) continue; set(this[a].b, s.total); set(this[a].s, extra.words?.[a] || `${a === 'red' ? 'Red' : 'Blue'}, ${s.tips} tip${s.tips === 1 ? '' : 's'}`); this.hive(sim, a); }
       const P = { pre: 'Ready', auto: 'Auto', transition: 'Get ready', teleop: 'Teleop', settle: 'Counting', post: 'Final', practice: 'Practice' }; set(this.phase, extra.phase || P[m.phase] || m.phase);
-      set(this.clock, m.phase === 'practice' ? fmtClock(m.elapsed) : showClock(m.phase, m.clock)); this.clockBox.classList.toggle('low', m.phase === 'teleop' && m.clock <= 20);
+      set(this.clock, m.phase === 'practice' ? fmtClock(m.elapsed) : showClock(m.phase, m.clock)); this.only('low', m.phase === 'teleop' && m.clock <= 20, v => this.clockBox.classList.toggle('low', v));
     }
     const t = me.telemetry || {};
     if (n % 3 === 0) {
-      const full = Math.max(t.targetRPM || 0, me.spec.shooter?.maxRPM || 6000, 1000) * 1.06, cat = me.spec.shooter?.type === 'catapult';
+      if (!this.touch) { /* touch screens have no strip for the flywheel (.touchui in style.css) */ const full = Math.max(t.targetRPM || 0, me.spec.shooter?.maxRPM || 6000, 1000) * 1.06, cat = me.spec.shooter?.type === 'catapult';
       set(this.rpm, cat ? 'Catapult' : `${Math.round((t.flywheelRPM || 0) / 10) * 10} rpm`); { const w = extra.wheel, s = cat || !w ? '' : w === 'ready' ? 'at speed' : w === 'up' ? 'spinning up' : me.held?.length && !this.touch && !extra.self && has('spin', extra.input) ? `${named('spin', extra.input)}: spin up` : t.flywheelRPM > 100 ? 'slowing down' : 'at rest'; set(this.tgt, s); if (this.fly.dataset.w !== (w || '')) this.fly.dataset.w = w || ''; }
-      const frac = cat ? (t.ready ? 1 : .3) : Math.min(1, (t.flywheelRPM || 0) / full); this.fill.style.transform = `scaleX(${frac.toFixed(3)})`; this.mark.style.left = `${Math.min(100, (t.targetRPM || 0) / full * 100)}%`; this.mark.hidden = cat || !t.targetRPM;
-      const held = me.held || [], why = extra.why, ready = why === 'ready'; this.own.classList.toggle('ready', ready); this.own.classList.toggle('jam', !!t.jam); this.own.classList.toggle('over', !!t.over);
+      const frac = cat ? (t.ready ? 1 : .3) : Math.min(1, (t.flywheelRPM || 0) / full); this.only('fill', frac.toFixed(3), v => { this.fill.style.transform = `scaleX(${v})`; }); this.only('mark', Math.min(100, (t.targetRPM || 0) / full * 100), v => { this.mark.style.left = v + '%'; }); this.only('noMark', cat || !t.targetRPM, v => { this.mark.hidden = v; });
+      }
+      const held = me.held || [], why = extra.why, ready = why === 'ready'; this.only('own', (ready ? 1 : 0) + (t.jam ? 2 : 0) + (t.over ? 4 : 0), () => { const l = this.own.classList; l.toggle('ready', ready); l.toggle('jam', !!t.jam); l.toggle('over', !!t.over); });
       if (!this.touch) { const I = extra.input; set(this.lamp, why === 'over' ? this.drop ? 'Over 4, drop NECTAR' : hold('reverse', I, 'Over 4, hold') : why === 'jam' ? hold('reverse', I, 'Jammed, hold') : LAMP[why] || hold('shoot', I)); }
-      this.slots.forEach((s, i) => { const c = 'slot ' + (held[i]?.kind || ''); if (s.className !== c) s.className = c; }); if (this.tag) { const n = held.length; this.pips.forEach((s, i) => { const c = held[i]?.kind || ''; if (s.className !== c) s.className = c; }); if (n !== this.tagN) { if (n < this.tagN) { this.tag.classList.remove('kick'); void this.tag.offsetWidth; this.tag.classList.add('kick'); } this.tagN = n; } this.tag.classList.toggle('ready', ready); this.tag.classList.toggle('empty', !n); this.tag.classList.toggle('over', !!t.over); }
-      set(this.batt, `${(t.battery ?? 12.6).toFixed(1)} V`);
+      this.slots.forEach((s, i) => { const c = 'slot ' + (held[i]?.kind || ''); if (s.className !== c) s.className = c; }); if (this.tag) { const n = held.length; this.pips.forEach((s, i) => { const c = held[i]?.kind || ''; if (s.className !== c) s.className = c; }); if (n !== this.tagN) { if (n < this.tagN) { this.tag.classList.remove('kick'); void this.tag.offsetWidth; this.tag.classList.add('kick'); } this.tagN = n; } this.only('tag', (ready ? 1 : 0) + (n ? 0 : 2) + (t.over ? 4 : 0), () => { const l = this.tag.classList; l.toggle('ready', ready); l.toggle('empty', !n); l.toggle('over', !!t.over); }); }
+      if (!this.touch) { set(this.batt, `${(t.battery ?? 12.6).toFixed(1)} V`);
       const chips = [...(extra.intake ? [{ on: ['Intake ON', 'on'], off: ['Intake OFF', 'off'], full: ['FULL: shoot first', 'full'], rev: ['Reversing', 'on'] }[extra.intake]] : []), [extra.camera, 0], [extra.centric, 0], [extra.autoAim ? 'Auto-aim' : 'Manual aim', extra.autoAim], ...(extra.trim ? [[extra.trim, 'full']] : []), ...(extra.slow ? [['Slow', 1]] : [])], key = JSON.stringify(chips);
-      if (key !== this.ck) { this.ck = key; this.chips.replaceChildren(...chips.map(([x, on]) => h('span', { class: 'chip ' + (on ? on.length ? on : 'on' : '') }, x))); }
+      if (key !== this.ck) { this.ck = key; this.chips.replaceChildren(...chips.map(([x, on]) => h('span', { class: 'chip ' + (on ? on.length ? on : 'on' : '') }, x))); } }
     }
-    if (n % 20 === 7) this.fit(); if (n % 20 === 3) { this.perf.hidden = !prefs.view.fps; if (prefs.view.fps) this.perf.textContent = `${extra.fps} fps, sim ${(extra.simMs || 0).toFixed(1)} ms`; }
+    if (n % 20 === 7) this.fit(); if (n % 20 === 3) { this.only('perf', !prefs.view.fps, v => { this.perf.hidden = v; }); if (prefs.view.fps) this.perf.textContent = `${extra.fps} fps, sim ${(extra.simMs || 0).toFixed(1)} ms`; }
     if (prefs.view.map && n % 3 === 1) this.drawMap(sim, me);
     if (prefs.view.telemetry && n % 6 === 2) this.drawTele(me, extra);
   }
@@ -88,9 +91,9 @@ export class Hud {
     const hv = sim.field.hives?.[a], g = this.g[a]; if (!hv) return; const inside = hv.contents(), tipping = hv.state === 'tipping', stop = hv.stop || .52, over = tipping ? Math.min(1, Math.max(0, .5 - hv.angle * (hv.stableSide ?? hv.upSide) / stop / 2)) : 0;
     inside.sort((x, y) => (x.kind === 'pollen') - (y.kind === 'pollen'));
     g.cells.forEach((c, i) => { const b = inside[i], k = b ? b.kind === 'pollen' ? 'p' : b.kind === 'nectarRed' ? 'r' : 'b' : ''; if (c.getAttribute('class') !== k) c.setAttribute('class', k); });
-    const need = morePollen(hv), txt = tipping ? 'Tipping' : need == null ? `${inside.length} in cell` : need <= 0 ? 'Tip coming' : `${need} to tip`; put(g.txt, txt); g.root.classList.toggle('tip', tipping); g.root.classList.toggle('soon', !tipping && need != null && need <= 0); g.root.style.setProperty('--over', over.toFixed(3));
+    const need = morePollen(hv), txt = tipping ? 'Tipping' : need == null ? `${inside.length} in cell` : need <= 0 ? 'Tip coming' : `${need} to tip`; put(g.txt, txt); this.only('g' + a, tipping ? 1 : need != null && need <= 0 ? 2 : 0, v => { g.root.classList.toggle('tip', v === 1); g.root.classList.toggle('soon', v === 2); }); this.only('o' + a, over.toFixed(3), v => g.root.style.setProperty('--over', v));
     // The beam is drawn as seen from your own driver station.
-    const right = this.alliance === 'red' ? 1 : -1; g.arm.setAttribute('transform', `rotate(${(-hv.angle * right * 180 / Math.PI * .8).toFixed(1)})`);
+    const right = this.alliance === 'red' ? 1 : -1; if (this.arms ??= getComputedStyle(g.arm.ownerSVGElement).display !== 'none') this.only('a' + a, (-hv.angle * right * 180 / Math.PI * .8).toFixed(1), v => g.arm.setAttribute('transform', `rotate(${v})`));
   }
   drawMap(sim, me) {
     const c = this.map, g = c.getContext('2d'), W = c.width, k = W / 3.9, red = this.alliance === 'red', X = p => W / 2 + (red ? p.z : -p.z) * k, Y = p => W / 2 - (red ? p.x : -p.x) * k; // up = away from your station

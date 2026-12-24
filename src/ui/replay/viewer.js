@@ -11,6 +11,7 @@ import { ghostRobot } from '../progress/effects.js';
 import { styles as modeStyles } from '../modes/common.js';
 import { pieces, cells, buildVenue } from '../play.js';
 import { Hud } from '../hud.js';
+import { dress } from '../../render/plain.js';
 import { sfx } from '../audio.js';
 import { prefs, save, reducedMotion } from '../store.js';
 import { menuButtons } from '../pad/glyph.js';
@@ -49,7 +50,7 @@ export class Viewer {
   /** The match on the FIELD (behind a results screen) steps aside. */
   park(on) { const s = this.was.session; if (!s?.views) return; for (const g of [...s.views.map(v => v.group), s.ring, s.mark, s.dots, s.progress?.effects?.root, s.progress?.rival?.group]) if (g) { if (on) { g.userData.shown = g.visible; g.visible = false; } else g.visible = g.userData.shown ?? true; } }
   enter() {
-    const { app, was, arena } = this; this.park(true); this.stands = { red: arena.stand.red.visible, blue: arena.stand.blue.visible }; for (const v of this.views) this.scene.add(v.group); this.scene.add(this.ring, this.ring2);
+    const { app, was, arena } = this; this.park(true); this.stands = { red: arena.stand.red.visible, blue: arena.stand.blue.visible }; for (const v of this.views) this.scene.add(v.group); dress(this.scene); this.scene.add(this.ring, this.ring2);
     this.hud = new Hud({ alliance: you(this.film) < 0 ? '' : this.side, practice: false, tank: false, touch: false, actions: {} }); this.hud.root.classList.add('rphud'); this.hud.drawMap = this.hud.drawTele = () => {}; this.panel = new Panel(this); this.panel.root.prepend(this.hud.root);
     was.el?.remove(); if (was.overlay) was.overlay.hidden = true; app.overlay = null; app.el = this.panel.root; document.getElementById('ui').append(app.el); document.body.classList.add('dark'); app.session = this; app.screen = 'replay'; app.input.active = false; app.audio.hush(); document.activeElement?.blur?.();
     const c = app.renderer.domElement, on = (e, t, f, o) => { e.addEventListener(t, f, o); (this.off ||= []).push(() => e.removeEventListener(t, f, o)); }; on(window, 'keydown', e => this.key(e), true); on(document, 'visibilitychange', () => { if (document.hidden) this.play(false); }); on(c, 'contextmenu', e => e.preventDefault());

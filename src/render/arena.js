@@ -1,6 +1,7 @@
 // The venue around the FIELD: polished dark floor, light rig, stands, alliance areas, big screen. Decorative only, all procedural.
 import * as THREE from 'three';
 import { Painted, plan, SHADOW_LAYER } from './paint.js';
+import { isPlain } from './plain.js';
 const HONEY = 0xF7B718, INK = 0x23160b;
 
 export function studioEnv(renderer, bright) {
@@ -8,8 +9,12 @@ export function studioEnv(renderer, bright) {
   const strip = (x, y, z, w, d, c, k) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, .1, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) })); m.position.set(x, y, z); s.add(m); };
   if (bright) { strip(0, 4.8, 0, 9, 9, 0xfff6e0, 5); strip(-9, 2, 4, .4, 6, 0xffffff, 7); strip(9, 2, -3, .4, 6, 0xffffff, 5); }
   else for (const z of [-5, -1.7, 1.7, 5]) strip(0, 4.7, z, 11, .7, 0xfff0d6, 13);
-  const p = new THREE.PMREMGenerator(renderer), rt = p.fromScene(s, .03, .1, 50); p.dispose(); s.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); return rt.texture;
+  const p = new THREE.PMREMGenerator(renderer), rt = p.fromScene(s, .03, .1, 50); p.dispose(); s.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); rt.texture.userData.all = rt; return rt.texture;
 }
+/** Gives the shadow map of a light back to the card (8 MB on a phone). three makes it again with the next shadows. */
+export const freeShadow = light => { const s = light?.shadow; if (!s?.map) return; s.map.depthTexture?.dispose(); s.map.dispose(); s.map = null; };
+/** The same for the light of the room (6 MB): studioEnv() has to make it again. */
+export const freeRoom = scene => { scene.environment?.userData.all?.dispose(); scene.environment = null; };
 function floorTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#6f6a64'; g.fillRect(0, 0, 512, 512);
   let r = 7; const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
@@ -19,13 +24,13 @@ function floorTexture() {
 
 export function buildArena(renderer, field, { mobile }) {
   const scene = new THREE.Scene(), y0 = field.floorOutsideY ?? -.015; scene.background = new THREE.Color(0x0d0805); scene.fog = new THREE.Fog(0x0d0805, 10, 24);
-  scene.environment = studioEnv(renderer, false); scene.environmentIntensity = .62;
+  if (!isPlain()) scene.environment = studioEnv(renderer, false); scene.environmentIntensity = .62; // the plain picture has it as a formula; play.js makes it when it is needed after all
   const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .8, ...o }), dummy = new THREE.Object3D();
   // The building does not move: collect it, then draw it as one mesh (paint.js). Lying: what gets shadows from the FIELD.
   const still = new THREE.Group(), lying = new THREE.Group(), paint = (g, o) => { const p = new Painted(plan(g), { cast: false, ...o }); g.traverse(m => { m.geometry?.dispose(); m.material?.dispose(); }); return p.group; }, many = (geo, mat, n, place) => { for (let i = 0; i < n; i++) { const m = new THREE.Mesh(geo, typeof mat === 'function' ? mat(i) : mat); place(i, m); still.add(m); } };
   // floor
   const ft = floorTexture(), floor = new THREE.Mesh(new THREE.PlaneGeometry(44, 44), std(0x37322e, { map: ft, roughness: .55, metalness: .05, envMapIntensity: 1 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.y = y0 - .001; floor.receiveShadow = true; scene.add(floor);
+  floor.rotation.x = -Math.PI / 2; floor.position.y = y0 - .001; floor.receiveShadow = true; floor.userData.plain = { far: true }; floor.userData.thin = () => new THREE.PlaneGeometry(44, 44, 20, 20); /* light per corner needs corners */ scene.add(floor);
   // lights
   const key = new THREE.DirectionalLight(0xfff2dd, 2.5); key.position.set(1.7, 6.2, 2.6); key.castShadow = true; const sc = key.shadow.camera; sc.left = sc.bottom = -2.7; sc.right = sc.top = 2.7; sc.near = 2; sc.far = 11;
   key.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .012; key.shadow.radius = 3; key.shadow.camera.layers.enable(SHADOW_LAYER); scene.add(key, key.target);
@@ -42,7 +47,7 @@ export function buildArena(renderer, field, { mobile }) {
   for (const side of [1, -1]) for (let r = 0; r < 6; r++) for (let i = -10; i <= 10; i++) { const n = Math.sin(i * 12.9 + r * 78.2 + side * 3) * 43758.5, f = n - Math.floor(n); if (f < .2) continue; seats.push([i * .6 + (f - .5) * .26, y0 + U * (r + 1), side * (Z0 + r * D), .9 + f * .16, (f - .5) * .7]); }
   const bust = new THREE.CapsuleGeometry(.17, .34, mobile ? 3 : 4, mobile ? 8 : 10).scale(1.2, 1, .7), head = new THREE.SphereGeometry(.098, 12, 9).scale(.92, 1.14, 1), face = mobile ? new THREE.SphereGeometry(.098, 8, 6).scale(.92, 1.14, 1) : head;
   const cloth = std(0xffffff, { roughness: 1, envMapIntensity: .12 }), tones = [0x1b120a, 0x221608, 0x15100c, 0x291a08, 0x5c3f08], tint = i => tones[(i * 7) % 13 > 11 ? 4 : i % 4];
-  parts(seats, [[bust, cloth, .33, tint], [face, std(0x24160c, { envMapIntensity: .15 }), .8]]);
+  parts(seats, [[bust, cloth, .33, tint], [face, std(0x24160c, { envMapIntensity: .15 }), .8]]).forEach((m, i) => { m.userData.thin = () => i ? new THREE.SphereGeometry(.098, 6, 4).scale(.92, 1.14, 1) : new THREE.CapsuleGeometry(.17, .34, 2, 6).scale(1.2, 1, .7); }); // coarser people: plain.js
   for (const side of [1, -1]) for (let r = 0; r < 6; r++) { const m = new THREE.Mesh(new THREE.BoxGeometry(13, U * (r + 1), D), std(0x140d08, { envMapIntensity: .15 })); m.position.set(0, y0 + U * (r + 1) / 2, side * (Z0 + r * D)); still.add(m); }
   const stand = {}, limb = (r, len) => new THREE.CapsuleGeometry(r, len, 3, 8);
   for (const a of ['red', 'blue']) { // drive teams standing in their area (hidden on the side you drive from)

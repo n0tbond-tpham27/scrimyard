@@ -255,6 +255,7 @@ export default {
   'The robot also helped.': 'Robot cũng có góp sức.',
   'Write down what you changed.': 'Nhớ ghi lại bạn đã đổi gì.',
   'Close enough to be annoying.': 'Sát nút, tức thật.',
+  '3D view': 'Hình 3D',
   'They had that one. Next one is yours.': 'Trận đó của họ. Trận sau của bạn.',
   'Good data. Bad score.': 'Dữ liệu tốt. Điểm thì không.',
   'Lost it. The drive back is where the ideas are.': 'Thua rồi. Ý tưởng hay thường đến trên đường về.',

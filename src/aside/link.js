@@ -17,9 +17,10 @@ export function wanted(app, cfg = null) {
   if (app.testMode || prefs.aside === 'off') return false; if (prefs.aside === 'on') return true; if (!((navigator.hardwareConcurrency || 4) > 2)) return false; return prefs.stepMs ? prefs.stepMs > (app.mobile ? QUICK : SLOW) : !!app.mobile;
 }
 /** Start the worker and its physics library. Called while the menu is open, and again before a match. */
-export function warm() {
+export function warm(net = false) {
+  if (net && host.ready && !host.net) { try { host.w?.terminate(); } catch {} host.w = host.ready = null; } // the one that waits cannot host
   return host.ready ||= new Promise((ok, no) => {
-    let up = false; const w = host.w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }), t = setTimeout(() => no(new Error('the worker did not start')), LOAD), bad = e => { clearTimeout(t); no(e); if (host.w !== w || !up) return; if (host.link) host.link.lost(e); else drop(); };
+    let up = false; const w = host.w = (host.net = net) ? new Worker(new URL('./hostWorker.js', import.meta.url), { type: 'module' }) : new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }), t = setTimeout(() => no(new Error('the worker did not start')), LOAD), bad = e => { clearTimeout(t); no(e); if (host.w !== w || !up) return; if (host.link) host.link.lost(e); else drop(); };
     w.onmessage = ({ data: m }) => { if (m.t === 'ready') { clearTimeout(t); up = true; ok(w); } else if (m.t === 'err') bad(new Error(m.text)); else host.link?.hear(m); }; w.onerror = e => { e.preventDefault?.(); bad(new Error(e.message || 'the worker did not load')); }; w.onmessageerror = () => bad(new Error('message lost'));
     w.postMessage({ t: 'load', rapier: import.meta.resolve ? import.meta.resolve('rapier') : new URL('../../vendor/rapier.mjs', import.meta.url).href });
   }).catch(e => { drop(); throw e; });
@@ -28,7 +29,7 @@ function drop() { try { host.w?.terminate(); } catch {} host.w = host.ready = nu
 
 /** What createSim() gets, for a simulation in the worker. Resolves to a Link, or fails: then the page makes its own. */
 export async function open(app, { fieldData, robots, mode, seed, options, net }, { watch = false } = {}) {
-  await warm(); const l = new Link(app, { fieldData, robots: robots.map(r => ({ ...r })), mode, seed, options, watch, net }); host.link?.close(); host.link = l; let t;
+  await warm(!!net); const l = new Link(app, { fieldData, robots: robots.map(r => ({ ...r })), mode, seed, options, watch, net }); host.link?.close(); host.link = l; let t;
   try { await Promise.race([l.opened, new Promise((_, no) => { t = setTimeout(() => no(new Error('no answer')), START); })]); return l; } catch (e) { l.close(); drop(); throw e; } finally { clearTimeout(t); }
 }
 
@@ -84,7 +85,7 @@ export class Link {
   async lost(e) {
     if (this.closed || this.fixing || this.engine) return; this.fixing = true; this.no(e); console.warn('worker', e); drop(); const play = this.play; if (!play) return;
     try {
-      await this.app.physics(); const { Engine } = await import('./engine.js'), E = new Engine(this.app.RAPIER), L = this.log, say = f => play.hud.say('One moment', `Bringing the match back, ${Math.round(f * 100)} %`, 0); await E.open({ ...this.args, exact: this.exact }); if (this.closed) return E.close(); let t = performance.now();
+      await this.app.physics(); const { Engine } = await import('./engine.js'); if (this.args.net) Engine.Host = (await import('../net/hostLink.js')).HostLink; const E = Object.assign(new Engine(this.app.RAPIER), { brake: 30 }) /* now the page waits for it */, L = this.log, say = f => play.hud.say('One moment', `Bringing the match back, ${Math.round(f * 100)} %`, 0); await E.open({ ...this.args, exact: this.exact }); if (this.closed) return E.close(); let t = performance.now();
       while (this.inbox.length) { const [a, m] = this.inbox.shift(); this.take(a, m, play); }
       if (L.full) { this.out.length = 0; this.sim.forgetBalls(); this.out.push({ n: 1, dt: DT, left: 0, c: null, acts: [['reset']] }); play.hud.toast('The physics had to start again, so the field was reset.', '', 5000); }
       else for (let i = 0; i < L.n; i++) { E.frame(L.row(i), true); if (performance.now() - t > 30) { say(i / L.n); await new Promise(r => setTimeout(r)); if (this.closed) return E.close(); t = performance.now(); } }
