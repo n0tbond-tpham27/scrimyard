@@ -5,8 +5,9 @@ import { Bar } from './bar.js';
 import { SPEEDS } from './viewer.js';
 import { you } from '../../replay/moments.js';
 import { getSpec } from '../../render/assets.js';
+import { put } from '../lang.js';
 
-const set = (e, t) => { if (e.textContent !== t) e.textContent = t; }, ib = (ic, label, act, cls = '') => h('button', { type: 'button', class: 'rpib ' + cls, 'aria-label': label, title: label, onclick: e => { act(); if (e.detail) e.currentTarget.blur(); } }, icon(ic, 24)), pick = (label, l, value, go, cls = '') => { const s = h('select', { class: 'rpsel ' + cls, 'aria-label': label, title: label, onchange: () => { go(s.value); s.blur(); } }, l.map(([v, t]) => h('option', { value: String(v) }, t))); s.value = String(value); return s; };
+const set = put, ib = (ic, label, act, cls = '') => h('button', { type: 'button', class: 'rpib ' + cls, 'aria-label': label, title: label, onclick: e => { act(); if (e.detail) e.currentTarget.blur(); } }, icon(ic, 24)), pick = (label, l, value, go, cls = '') => { const s = h('select', { class: 'rpsel ' + cls, 'aria-label': label, title: label, onchange: () => { go(s.value); s.blur(); } }, l.map(([v, t]) => h('option', { value: String(v) }, t))); s.value = String(value); return s; };
 export class Panel {
   constructor(v) {
     this.v = v; const R = v.stage.robots, ids = v.film.head.robots, self = you(v.film); this.bar = new Bar(v);

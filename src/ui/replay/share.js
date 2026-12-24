@@ -5,6 +5,7 @@ import { encode, decode } from '../../replay/code.js';
 import { over } from './sheets.js';
 import { kind, record, still } from './video.js';
 import { watch } from './index.js';
+import { put } from '../lang.js';
 
 const save = (blob, name) => { const u = URL.createObjectURL(blob), a = h('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000); };
 const give = async (file, text) => { try { await navigator.share({ files: [file], text }); return true; } catch (e) { return e.name === 'AbortError'; } }, can = f => { try { return !!navigator.canShare?.({ files: [f] }); } catch { return false; } };
@@ -17,7 +18,7 @@ export function share(v) {
 /** Films in real time, then shows the result. */
 async function film(v, name, show) {
   const cam = v.rig.mode, t0 = v.t; let r; const time = h('span', {}, 'Recording'), pill = h('div', { class: 'rprec', role: 'status' }, time, h('button', { type: 'button', onclick: () => r?.stop() }, 'Stop')); v.panel.root.append(pill);
-  try { if (show) v.startShow(); else if (v.t > v.T - 3) v.seek(v.T - 10); const total = show ? 60 : 10; r = await record(v, { seconds: total, onTime: s => { const t = `Recording ${Math.floor(s)} s`; if (time.textContent !== t) time.textContent = t; } }); if (show) { v.clip(0); v.onShowEnd = () => { v.onShowEnd = null; r.stop(); }; } v.play(true); const b = await r.end; v.onShowEnd = null; if (v.closed) return; if (v.show) v.endShow(); v.play(false); if (!show) { v.setCamera(cam, true); v.seek(t0); } if (b) result(v, b, `${name}.${/mp4/.test(b.type) ? 'mp4' : 'webm'}`, 'video'); }
+  try { if (show) v.startShow(); else if (v.t > v.T - 3) v.seek(v.T - 10); const total = show ? 60 : 10; r = await record(v, { seconds: total, onTime: s => { const t = `Recording ${Math.floor(s)} s`; put(time, t); } }); if (show) { v.clip(0); v.onShowEnd = () => { v.onShowEnd = null; r.stop(); }; } v.play(true); const b = await r.end; v.onShowEnd = null; if (v.closed) return; if (v.show) v.endShow(); v.play(false); if (!show) { v.setCamera(cam, true); v.seek(t0); } if (b) result(v, b, `${name}.${/mp4/.test(b.type) ? 'mp4' : 'webm'}`, 'video'); }
   catch (e) { console.warn(e); v.app.notice('The video could not be made. Try the picture.'); } finally { pill.remove(); }
 }
 function result(v, blob, name, what) {

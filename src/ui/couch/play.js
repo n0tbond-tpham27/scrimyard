@@ -16,6 +16,7 @@ import { Router } from './router.js';
 import { SharedRig, sharedList, cut } from './camera.js';
 import { SeatHud, buttonsOf, legendRow } from './hud.js';
 import { GAMES, Race } from '../../couch/games.js';
+import { say } from '../lang.js';
 
 const B = Play.prototype, other = a => a === 'red' ? 'blue' : 'red', own = (o, k, get) => Object.defineProperty(o, k, { get, configurable: true });
 /** The app as one player sees it: his own controls, everything else is that of the app. Calls that change the app go to the app itself. */
@@ -73,7 +74,7 @@ export class CouchPlay extends Play {
     else if (T === 'score') { if (!this.race) for (const x of of(e.alliance)) B.scoreFell.call(x, e); }
     else super.event(e);
   }
-  raceOver(r) { const w = r.winner && (r.winner === 'red' ? 'Red' : 'Blue'); sfx.done(); this.hud.say(this.race.sides.length < 2 ? r.done ? `${r.time.toFixed(1)} s` : 'Time' : w ? `${w} wins` : 'Tie', null, 0); setTimeout(() => this.app.session === this && this.app.finish(), this.app.testMode ? 0 : 1500); }
+  raceOver(r) { const w = r.winner && (r.winner === 'red' ? 'Red' : 'Blue'); sfx.done(); this.hud.say(this.race.sides.length < 2 ? r.done ? `${r.time.toFixed(1)} s` : say('Time', 'over') : w ? `${w} wins` : 'Tie', null, 0); setTimeout(() => this.app.session === this && this.app.finish(), this.app.testMode ? 0 : 1500); }
 
   // ---- drawing -----------------------------------------------------------------------------------------------------------
   /** One picture for all, or one each. On the results always one. */

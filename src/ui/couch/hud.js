@@ -6,6 +6,7 @@ import { buttonName } from '../flower.js';
 import { hasWheel } from '../spin.js';
 import { prefs } from '../store.js';
 import { AutoLine } from '../autoSays.js';
+import { put } from '../lang.js';
 
 const LAMP = { ready: 'Shoot', wait: 'Aiming', spin: 'Spinning up', idle: null, empty: 'Collect POLLEN', nectar: 'NECTAR only: drop it', wrong: 'Go round the HIVE', far: 'Too far', close: 'Too close', blocked: 'HIVE in the way', angle: 'Bad angle', moving: 'Drive slower', turning: 'Turn slower', tipping: 'HIVE tipping', auto: 'AUTO', fires: 'Shooting', next: 'Get ready' };
 export class SeatHud {
@@ -21,7 +22,7 @@ export class SeatHud {
   toast(text, cls = '', ms = 2600) { const e = h('div', { class: 'toast ' + cls }, text); this.toastBox.append(e); while (this.toastBox.children.length > 2) this.toastBox.firstChild.remove(); setTimeout(() => e.remove(), ms); }
   say(big, small, ms = 1200) { clearTimeout(this.bt); this.banner.hidden = !big; if (!big) return; this.banner.replaceChildren(big, small ? h('small', {}, small) : ''); if (ms) this.bt = setTimeout(() => { this.banner.hidden = true; }, ms); }
   update(sim, me, x) {
-    if (this.n++ % 3) return; const set = (e, t) => { if (e.textContent !== t) e.textContent = t; }, I = x.input, held = me.held;
+    if (this.n++ % 3) return; const set = put, I = x.input, held = me.held;
     // in AUTO the lamp says what the robot does and why: it stands there anyway, so no picture gets smaller
     const says = x.why === 'auto' || x.why === 'fires' ? (this.line ||= new AutoLine()).step(sim.match.autos?.[me.index]?.goal, sim.time) : ''; if (this.said !== !!says) this.lamp.classList.toggle('says', this.said = !!says);
     set(this.lamp, says ? says : x.why === 'over' ? this.drop ? 'Over 4, drop NECTAR' : hold('reverse', I, 'Over 4, hold') : x.why === 'jam' ? hold('reverse', I, 'Jammed, hold') : LAMP[x.why] || hold('shoot', I));

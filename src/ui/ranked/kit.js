@@ -5,15 +5,16 @@ import { save as savePrefs } from '../store.js';
 import { tierBadge } from '../brand.js';
 import { TIERS, tierText, band } from '../../ranked/rating.js';
 import { told } from '../../ranked/book.js';
+import { locale } from '../lang.js';
 export { h, btn, icon, segmented, select, page, sheet, robotName, robotPic, getSpec, allSpecs, prefs, savePrefs, scoreCard, TIERS, tierText, band };
 
 let css; export const styles = () => css ||= Promise.all([modeStyles(), new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./ranked.css', import.meta.url).href; l.onload = l.onerror = ok; document.head.append(l); })]);
 export async function show(app, el, dark = false) { await styles(); return showMode(app, el, dark); }
-export const signed = v => v > 0 ? `+${v}` : v < 0 ? `\u2212${-v}` : '\u00b10', pct = p => `${Math.round(p * 100)} %`, day = (t, o = { day: 'numeric', month: 'short' }) => new Date(t).toLocaleDateString(undefined, o);
+export const signed = v => v > 0 ? `+${v}` : v < 0 ? `\u2212${-v}` : '\u00b10', pct = p => `${Math.round(p * 100)} %`, day = (t, o = { day: 'numeric', month: 'short' }) => new Date(t).toLocaleDateString(locale(), o);
 export const badge = (i, size) => h('span', { class: 'rk-badge', html: tierBadge(i ?? 0, size, 'biobuzz') });
 export const record = o => `${o.w}-${o.l}${o.t ? '-' + o.t : ''}`, outcome = m => told(m).word, how = m => told(m).tail;
 export const station = s => (s.startsWith('red') ? 'Red ' : 'Blue ') + s.at(-1), colour = s => s.slice(0, -1);
-export const best = t => { try { return new Intl.ListFormat('en').format(t); } catch { return t.join(' and '); } };
+export const best = t => { try { return new Intl.ListFormat(locale() || 'en').format(t); } catch { return t.join(' and '); } };
 
 /** Where the driver stands: badge, division, rating and how sure it is. */
 export function standCard(S, { size = 92 } = {}) {

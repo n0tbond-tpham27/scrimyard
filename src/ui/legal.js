@@ -8,9 +8,10 @@ import { CONTACT, SERVED, STATIC } from './contact.js';
 import { server } from '../net/where.js';
 import { friendsOn, services } from '../net/p2p/services.js';
 import { creditOf, openAdd, openTeams } from './teams.js';
+import { quiet, viet } from './lang.js';
 
 /** Change this whenever the wording of any page changes. */
-export const UPDATED = '23 December 2026';
+export const UPDATED = '24 December 2026';
 
 const FRIENDS = !SERVED && friendsOn(); // rooms between browsers, see net/p2p/services.js
 const STORE = 'biobuzz-drive'; // every key the game saves starts with this
@@ -104,7 +105,7 @@ const privacy = () => {
       sec('Add your robot', p('The form sends nothing by itself. If you choose to post your robot on GitHub, your post and your GitHub name are public there.'))] : [sec('Online rooms', p('Only if you use online play, these go through the host’s servers to the people in your room:'), ul('the name you typed', 'your robot, AUTO routine, seat, and whether you are ready', 'your driving inputs, and the match itself from the player who hosts it', 'your chat messages', 'an ID that the host makes for you, so that you can get your robot back if you reconnect. It is not your name or email address'),
       p('If you list your room, everyone who has this page open can see its code, your room name and how many people are driving. The game does not save chat or matches from rooms on a server, but people in the room can copy or record what they see. Do not share private details.')),
     sec('The site that hosts this page', p('Like any web host, the site that hosts this page sees visits, and it has its own terms and privacy policy.'))]),
-    !SERVED && sec('Fonts', p('The page asks Google Fonts for its two typefaces. If your browser loads them, Google receives your IP address and browser details. ', out('https://developers.google.com/fonts/faq/privacy', 'Google Fonts and privacy'))),
+    !SERVED && sec('Fonts', p('The page asks Google Fonts for its typefaces. If your browser loads them, Google receives your IP address and browser details. ', out('https://developers.google.com/fonts/faq/privacy', 'Google Fonts and privacy'))),
     sec('Children', p('The game never asks for a real name, age, email address, photo or location. ' + (FRIENDS ? 'The two things you can type about yourself are a team number and a nickname for online rooms. Please do not put a full name in either.' : STATIC ? 'The only thing it asks about you is a team number, and that is optional.' : 'The two things you can type about yourself are a team number and a room name, and both are optional. Please do not put a child’s full name in either.')), p(SERVED || FRIENDS ? 'If you are a minor, ask a parent, guardian or teacher before you play online' + (SERVED ? ' here' : '') + '. If' : (STATIC ? '' : 'Online rooms are for people who meet the host’s age limit. ') + 'If you think a child has shared private details with us, contact us and we will delete anything we hold.')),
     sec('Selling data', p('We do not sell personal data, and we do not share it for advertising.')),
     sec('Questions', contact()),
@@ -139,6 +140,7 @@ const credits = go => [
   sec('Sound', p('The game makes every sound and the background music itself; nothing is a recording. When each match signal sounds follows the Competition Manual, but the signals are our own versions, not the ones played at official events. The bugle call at the start is ours too, in the manner of the old cavalry calls.')),
   sec('Fonts', p('Served by Google Fonts under the SIL Open Font License 1.1.'), h('ul', { class: 'lg-bots' },
     h('li', {}, h('b', {}, 'Gasoek One'), h('span', {}, '© 2022 The Gasoek Project Authors'), out('https://github.com/JAMO-TYPEFACE/Gasoek', 'Project page')),
+    h('li', {}, h('b', {}, 'Dela Gothic One'), h('span', {}, '© 2020 The Dela Gothic Project Authors, used in Vietnamese'), out('https://github.com/syakuzen/DelaGothic', 'Project page')),
     h('li', {}, h('b', {}, 'Barlow Semi Condensed'), h('span', {}, '© 2017 The Barlow Project Authors'), out('https://github.com/jpt/barlow', 'Project page'))), p(out('https://openfontlicense.org', 'Open Font License'))),
   sec('Full licence texts', licence('three.js: MIT License', LICENCES.three), licence('meshoptimizer: MIT License', LICENCES.meshopt), licence('Rapier: Apache License 2.0', LICENCES.rapier), licence('SDL_GameControllerDB: zlib License', LICENCES.sdl), allSpecs().some(s => s.id === 'mona-shores') && licence('Mona Shores repository: FTC SDK licence', LICENCES.ftcsdk)),
 ];
@@ -182,14 +184,14 @@ let APP; let css; const styles = () => css ||= new Promise(ok => { const l = h('
 /** Fill `root` with the pages, opened at `page` (an id from LEGAL_PAGES). onBack defaults to the menu. Returns {show(id), unmount()}. */
 export function mountLegal(root, app, page = 'terms', { onBack = () => app.go('menu') } = {}) {
   APP = app; styles(); root.classList.add('screen', 'legal');
-  const title = h('h2', { tabindex: '-1' }), date = h('p', { class: 'lg-date' }, 'Last changed ' + UPDATED), text = h('div', { class: 'lg-text' }), doc = h('div', { class: 'lg-doc scroll', tabindex: '0', role: 'region', 'aria-label': 'Page text' }, h('article', {}, date, text));
+  const title = h('h2', { tabindex: '-1' }), date = h('p', { class: 'lg-date' }, 'Last changed ' + UPDATED), text = h('div', { class: 'lg-text', translate: 'no', lang: 'en' }), doc = h('div', { class: 'lg-doc scroll', tabindex: '0', role: 'region', 'aria-label': 'Page text' }, h('article', {}, date, viet() && h('p', { class: 'lg-date' }, 'These pages are in English only, and the English text is the one that counts. Ask a parent or teacher about anything you do not understand.'), text));
   const nav = h('nav', { class: 'lg-nav', 'aria-label': 'Terms and credits' }, LEGAL_PAGES.map(x => h('button', { type: 'button', 'data-id': x.id, onclick: () => show(x.id) }, x.title)));
   const pick = h('select', { class: 'lg-pick', 'aria-label': 'Page', onchange: () => show(pick.value, false) }, LEGAL_PAGES.map(x => h('option', { value: x.id }, x.title)));
   const link = (id, label) => h('button', { type: 'button', class: 'lg-link', onclick: () => show(id) }, label);
   function show(id, focus = true) {
     const x = LEGAL_PAGES.find(q => q.id === id) || LEGAL_PAGES[0]; title.textContent = x.title; pick.value = x.id; doc.setAttribute('aria-label', x.title);
     for (const b of nav.children) b.dataset.id === x.id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
-    text.replaceChildren(...x.build(link).flat(3).filter(Boolean)); doc.scrollTop = 0; if (focus) title.focus({ preventScroll: true });
+    text.replaceChildren(...quiet(() => x.build(link)).flat(3).filter(Boolean)); doc.scrollTop = 0; if (focus) title.focus({ preventScroll: true });
   }
   const key = e => { if (e.key === 'Escape') { e.stopPropagation(); onBack(); } }; root.addEventListener('keydown', key);
   root.replaceChildren(h('header', { class: 'topbar' }, btn('Back', onBack, { ic: 'back', cls: 'flat' }), title), nav, pick, doc); show(page, false);

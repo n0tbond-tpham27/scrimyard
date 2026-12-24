@@ -10,6 +10,7 @@ import { STATIC } from './contact.js';
 import { sheet } from './screens.js';
 import { isPhone, canFull, isFull, viaHome, toggleFull } from './view.js';
 import { allSpecs, getSpec } from '../render/assets.js';
+import { LANGS, lang } from './lang.js';
 
 export const NOTE = (STATIC ? 'Open beta, so expect bugs. ' : '') + 'Unofficial fan-made simulator of the 2026-27 FTC game BIOBUZZ. Not affiliated with or endorsed by FIRST.';
 
@@ -29,8 +30,13 @@ function fullButton(app) {
   const b = h('button', { type: 'button', class: 'fullbtn', 'aria-label': 'Full screen', onclick: () => canFull() ? toggleFull() : app.notice('iPhone: tap Share, then Add to Home Screen. Opened from there, the game fills the screen.') }, icon('full', 24));
   b.sync = () => { b.hidden = !isPhone() || !(canFull() || viaHome()); b.setAttribute('aria-pressed', String(isFull())); }; b.sync(); return b;
 }
+/** English / Tiếng Việt. Each language is written in itself, and never translated. */
+function langs(app) {
+  const b = LANGS.map(([id, name]) => h('button', { type: 'button', lang: id, translate: 'no', onclick: () => app.language(id) }, name)), e = h('div', { class: 'langs', role: 'group', 'aria-label': 'Language' }, b);
+  e.sync = () => b.forEach((x, i) => x.setAttribute('aria-pressed', String(LANGS[i][0] === lang()))); e.sync(); return e;
+}
 export function home(app) {
-  const S = prefs.setup, s = app.mySpec(), line = h('span', {}), name = h('b', {}), team = h('span', {}), play = btn('Play', () => app.launch(), { ic: 'play', cls: 'go big' }), full = fullButton(app);
+  const S = prefs.setup, s = app.mySpec(), line = h('span', {}), name = h('b', {}), team = h('span', {}), play = btn('Play', () => app.launch(), { ic: 'play', cls: 'go big' }), full = fullButton(app), tongue = langs(app);
   const mode = segmented('Mode', [['match', 'Match'], ['practice', 'Practice']], S.mode, v => { S.mode = v; save(); draw(); });
   const draw = () => { mode.set(S.mode); line.textContent = summary(S); play.lastChild.textContent = S.mode === 'match' ? 'Play' : 'Practice'; lesson.classList.toggle('done', prefs.coached); };
   const lesson = h('button', { type: 'button', class: 'lesson', onclick: () => app.lesson() }, icon('wheel', 18), h('b', {}, 'Driving lesson'), h('span', {}, '40 seconds'));
@@ -38,13 +44,13 @@ export function home(app) {
   const setRobot = sp => { name.textContent = sp.name; const c = creditOf(sp), l = c.links[0]; team.replaceChildren(!l ? teamLine(sp) : h('a', { href: l[1], target: '_blank', rel: 'noopener noreferrer', 'aria-label': `${c.who}: ${l[0]} (opens a new tab)` }, c.who, icon('link', 16))); };
   const chev = (d, label) => h('button', { type: 'button', class: 'chev', 'aria-label': label, onclick: () => app.stepRobot(d) }, icon(d < 0 ? 'back' : 'next', 26));
   const root = h('main', { class: 'screen pass home' },
-    h('header', { class: 'brand' }, h('span', { class: 'mark', html: symbolSVG({ size: 120, variant: 'yard' }) }), h('h1', { html: wordmarkSVG({ height: 40, ball: '#fff', title: NAME }) }), h('p', {}, TAGLINE), full),
+    h('header', { class: 'brand' }, h('span', { class: 'mark', html: symbolSVG({ size: 120, variant: 'yard' }) }), h('h1', { html: wordmarkSVG({ height: 40, ball: '#fff', title: NAME }) }), h('p', {}, TAGLINE), full), tongue,
     h('div', { class: 'stagebox' }, h('div', { 'data-stage': '' }), chev(-1, 'Previous robot'), chev(1, 'Next robot')),
     h('div', { class: 'who' }, name, team),
     h('div', { class: 'deck' }, h('div', { class: 'thin' }, lesson, friends), mode,
       h('button', { type: 'button', class: 'sumline', onclick: () => app.openSetup() }, h('span', { class: 'tx' }, line), h('b', {}, 'Change')), play),
     h('p', { class: 'note2' }, NOTE), tabs(app, 'play'));
-  root.setRobot = setRobot; root.refresh = () => { draw(); full.sync(); }; if (s) setRobot(s); draw(); return root;
+  root.setRobot = setRobot; root.refresh = () => { draw(); full.sync(); tongue.sync(); }; if (s) setRobot(s); draw(); return root;
 }
 
 const rowBtn = (ic, name, line, onclick, status) => { const st = h('em', {}); if (status) st.textContent = status; const b = h('button', { type: 'button', class: 'row', onclick }, h('span', { class: 'hx' }, icon(ic, 26)), h('span', { class: 'tx' }, h('b', {}, name), h('span', {}, line)), st, icon('next', 20)); b.status = t => { st.textContent = t || ''; }; return b; };

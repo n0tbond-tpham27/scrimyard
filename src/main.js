@@ -4,7 +4,9 @@ import { mountMark, line, VOICE } from './ui/brand.js';
 import { prefs, save, isTouch, reducedMotion } from './ui/store.js';
 import { view, pt, rect, refresh, isPhone, goFull, toggleFull } from './ui/view.js';
 import { FrameClock, Pace } from './ui/clock.js';
+import { begin, choose, say } from './ui/lang.js';
 refresh(); // before the first frame of the loading screen
+const words = begin(prefs.lang); // Vietnamese, when that is the language: its sentences are on their way
 
 const $ = id => document.getElementById(id), boot = $('boot'), msg = $('boot-msg'), ui = $('ui'), canvas = $('gl');
 // Loading screen: the Chomp bot eats while real progress fills the tape strip. The first frame is static markup in index.html.
@@ -82,6 +84,8 @@ const app = {
   notice(t) { const e = h('p', { class: 'notice', role: 'status' }, t); ui.append(e); setTimeout(() => e.remove(), Math.max(4000, 55 * t.length)); },
   mute() { prefs.audio.mute = !prefs.audio.mute; save(); this.audio.applyVolume(); this.session?.hud.syncButtons(); },
   fullscreen() { toggleFull(); },
+  /** English or Vietnamese, at once and for the next visits. */
+  language(l) { prefs.lang = l; save(); return choose(l).then(() => { this.el?.refresh?.(); this.layout(); }); },
   applyPrefs() { this.audio.applyVolume(); if (this.qKey === prefs.quality + prefs.fpsCap) this.resize(); else this.setQuality(); const s = this.session; if (s) { s.hud.syncButtons(); s.touch?.place(); } this.el?.refresh?.(); },
   // ---- rendering
   /** level: set by adapt(). Without it the choice in the settings counts, and what adapt() has learned is forgotten. */
@@ -166,6 +170,7 @@ async function start() {
   try { (await import('./ui/progress/index.js')).install(app); } catch (e) { console.warn('progress', e); } // the game works without it
   try { (await import('./ui/analysis/index.js')).install(app); } catch (e) { console.warn('analysis', e); } // after progress: it adds to that results screen
   try { (await import('./ui/replay/index.js')).install(app); } catch (e) { console.warn('replay', e); } // last: it takes the log from the analysis
+  await Promise.race([words, some(5000)]); // late is not lost: then the page changes when it arrives
   app.go('menu'); app.up = true; hideBoot(); if (!flags.includes('test-noloop')) venue.then(() => setTimeout(() => (globalThis.requestIdleCallback || setTimeout)(() => app.warm()), 1500), () => {}); if (view.turned && prefs.turnHint && !app.testMode) { prefs.turnHint = false; save(); app.notice('Turn your phone sideways. To play upright: You > Settings > Touch > Follow the phone.'); } if (document.querySelector('meta[name=scrimyard-server]') || online()) import('./ui/online.js').then(m => m.boot(app)).catch(e => { console.error(e); app.notice('Online play did not load. Reload the page to try again.'); });
   const clock = app.clock = new FrameClock(); let ms = 0;
   const pace = app.pace = new Pace(); // first the sharpness, then the picture: the other way round the changed canvas would stay empty for one frame, and flicker

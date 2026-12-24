@@ -6,6 +6,7 @@ import { prefs, save } from './store.js';
 import { pt, rect, view } from './view.js';
 import { buttonName } from './flower.js';
 import { hasWheel } from './spin.js';
+import { put as write, say } from './lang.js';
 
 const LABEL = { ready: 'Shoot', wait: 'Shoot', empty: 'Empty', wrong: 'Wrong side', far: 'Too far', angle: 'Bad angle', tipping: 'Tipping', jam: 'Jammed', over: 'Shoot', nectar: 'No POLLEN', close: 'Too close', blocked: 'Blocked', moving: 'Shoot', turning: 'Shoot' }, FIRES = ['ready', 'wait', 'over', 'moving', 'turning'];
 const SPIN = { rest: 'Spin up', up: 'Spinning', ready: 'At speed' }; // what the button says about the flywheel
@@ -71,7 +72,7 @@ export function buildTouch(input, me = null) {
     if (T.burst && !FIRES.includes(why) && why !== 'empty' && !T.shot) { T.burst = 0; if (ctx.held) input.fire('refused', why); }
     flag(shoot, 'ready', why === 'ready'); flag(shoot, 'armed', FIRES.includes(why)); flag(shoot, 'burst', T.burst); const p = Math.max(0, Math.min(1, ctx.spin || 0)).toFixed(2); if (p !== shoot._p) shoot.style.setProperty('--p', shoot._p = p);
     flag(I, 'on', input.toggles.intake); flag(A, 'on', input.toggles.aim); I?.setAttribute('aria-pressed', input.toggles.intake); A?.setAttribute('aria-pressed', input.toggles.aim);
-    if (spin) { const w = ctx.wheel || 'rest', n = SPIN[w]; flag(spin, 'on', w === 'up'); flag(spin, 'ready', w === 'ready'); flag(spin, 'none', w === 'rest' && !ctx.held); const t = spin.querySelector('span'); if (t.textContent !== n) { if (w === 'ready' && t.textContent === SPIN.up) input.rumble(.3, 40); t.textContent = n; } if (p !== spin._p) spin.style.setProperty('--p', spin._p = p); }
-    flag(flower, 'hot', ctx.flower); flag(flower, 'busy', ctx.job); if (flower && ctx.drop !== undefined) { const n = ctx.drop || does === 'Drop NECTAR' ? 'Drop NECTAR' : 'Flower', t = flower.querySelector('span'); if (t.textContent !== n) t.textContent = n; } flag(nectar, 'hot', ctx.nectar); flag(nectar, 'none', !ctx.nectar); const n = String(ctx.nectarLeft ?? ''); if (badge.textContent !== n) badge.textContent = n;
+    if (spin) { const w = ctx.wheel || 'rest', n = SPIN[w]; flag(spin, 'on', w === 'up'); flag(spin, 'ready', w === 'ready'); flag(spin, 'none', w === 'rest' && !ctx.held); const t = spin.querySelector('span'), now = say(n); if (t.textContent !== now) { if (w === 'ready' && t.textContent === say(SPIN.up)) input.rumble(.3, 40); t.textContent = now; } if (p !== spin._p) spin.style.setProperty('--p', spin._p = p); }
+    flag(flower, 'hot', ctx.flower); flag(flower, 'busy', ctx.job); if (flower && ctx.drop !== undefined) { const n = ctx.drop || does === 'Drop NECTAR' ? 'Drop NECTAR' : 'Flower', t = flower.querySelector('span'); write(t, n); } flag(nectar, 'hot', ctx.nectar); flag(nectar, 'none', !ctx.nectar); const n = String(ctx.nectarLeft ?? ''); write(badge, n);
   } };
 }

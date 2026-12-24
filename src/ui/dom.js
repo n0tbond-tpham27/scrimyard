@@ -1,6 +1,7 @@
 // Small DOM helpers and the icon set (drawn here, stroke-based, 24px grid).
+import { say, mark, ATTRS } from './lang.js';
 export function h(tag, props = {}, ...kids) {
-  const e = document.createElement(tag);
+  const e = document.createElement(tag), tr = props?.translate === 'no' ? x => x : say; // say: the text in the language of the page (lang.js)
   for (const [k, v] of Object.entries(props || {})) {
     if (v == null || v === false) continue;
     if (k === 'class') e.className = v;
@@ -8,9 +9,9 @@ export function h(tag, props = {}, ...kids) {
     else if (k === 'html') e.innerHTML = v;
     else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
     else if (k in e && typeof v !== 'string') e[k] = v;
-    else e.setAttribute(k, v === true ? '' : v);
+    else e.setAttribute(k, v === true ? '' : ATTRS.includes(k) ? tr(v) : v);
   }
-  for (const c of kids.flat(3)) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+  for (const c of kids.flat(3)) if (c != null && c !== false) e.append(c.nodeType ? c : mark(document.createTextNode(tr(c)), c));
   return e;
 }
 const P = {

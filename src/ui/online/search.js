@@ -4,6 +4,7 @@ import { h, btn, icon } from '../dom.js';
 import { overlay } from './common.js';
 import { emblem, rankName, robotPic, robotName, place, comb, mmss, about, form } from './kit.js';
 import { after, askLeave } from './after.js';
+import { say } from '../lang.js';
 
 const ui = () => document.getElementById('ui'), QN = { ranked1: 'Ranked 1v1', ranked2: 'Ranked 2v2', casual1: 'Quick play 1v1', casual2: 'Quick play 2v2' };
 export const queueName = q => q.length > 1 ? 'Ranked, 1v1 or 2v2' : QN[q[0]] || 'Search';
@@ -33,7 +34,7 @@ export function search(app, S, { back }) {
   };
   const noAsk = () => { if (!ask) return; removeEventListener('keydown', ask.keydown, true); ask.remove(); ask = null; title(false); };
   const goOn = () => { const s = held; held = null; if (s && app.session === s && !app.overlay) { s.paused = false; app.input.active = true; } };
-  let was = null; const title = on => { if (on) { was ??= document.title; document.title = 'Match found'; } else if (was != null) { document.title = was; was = null; } };
+  let was = null; const title = on => { if (on) { was ??= document.title; document.title = say('Match found'); } else if (was != null) { document.title = was; was = null; } };
   // ---- who plays, over the loading screen, until the last three seconds
   const versus = g => {
     vs?.remove(); const rows = a => g.cfg.map((c, i) => ({ c, i })).filter(x => (x.c.seat < 2 ? 'red' : 'blue') === a).map(({ c }) => { const f = g.who.find(w => w.p === c.p), me = c.p === S.me; return h('div', { class: 'ro-face' + (me ? ' me' : '') }, robotPic(c.robot), h('div', {}, h('b', {}, f ? f.n : 'AI driver', me && h('em', {}, 'you')), h('span', {}, [robotName(c.robot), f?.team && `FTC ${f.team}`, f && place(f), f?.lag != null && `${f.lag} ms`].filter(Boolean).join(', ')), f && form(f.form)), f && g.kind === 'ranked' && h('div', { class: 'ro-r' }, h('span', { html: emblem(f.k, 58) }), h('small', {}, rankName(f.k)))); });

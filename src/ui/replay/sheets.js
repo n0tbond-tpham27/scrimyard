@@ -10,10 +10,11 @@ import { clockAt } from '../../analysis/analyse.js';
 import { prefs } from '../store.js';
 import { keyName } from '../input.js';
 import { glyph, stick } from '../pad/glyph.js';
+import { locale } from '../lang.js';
 
 /** A sheet of the viewer: it goes away together with it. */
 export function over(title, body, foot, close) { const done = sheet(title, body, foot, close); const v = [...document.querySelectorAll('#ui>.veil')].at(-1); v?.classList.add('rpv'); return done; }
-const day = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const day = t => new Date(t).toLocaleDateString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export function more(v) {
   const P = v.panel, I = v.app.input, B = v.buttons(), K = v.keys(), kn = (...l) => l.map(keyName).join(', '), g = i => glyph(i, I), pad = I.device === 'gamepad'; let done; const go = f => () => { done(); f(); }, key = (a, b) => h('div', {}, h('dt', {}, a), h('dd', {}, b));

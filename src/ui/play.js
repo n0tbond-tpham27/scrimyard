@@ -22,6 +22,7 @@ import { SpinUp, wheelState } from './spin.js';
 import { AutoLine } from './autoSays.js';
 import { FlowerAssist, OnePress, canEmpty, dropsNectar, flowerCommand, flowerPrompt, flowerWhy } from './flower.js';
 import { open as openAside } from '../aside/link.js';
+import { put, say } from './lang.js';
 
 let arena = null, fieldView = null, building = null; // built once, kept between matches
 const TQ = new THREE.Quaternion(), other = a => a === 'red' ? 'blue' : 'red', lerp = (a, b, t) => a + (b - a) * t;
@@ -169,7 +170,7 @@ export class Play {
       if (e.phase === 'auto') { sfx.start(); hud.say('Auto', this.cfg?.watch ? null : prefs.setup.driveAuto && this.solo ? 'You are driving' : this.touch ? null : 'Your routine is running, hands off'); }
       if (e.phase === 'transition') { sfx.autoEnd(); hud.say('Drivers ready', 'Teleop starts in 8 seconds', 2600); }
       if (e.phase === 'teleop') { sfx.teleop(); hud.say('Teleop', this.touch ? null : 'Two minutes. Go.', 1300); }
-      if (e.phase === 'settle') { sfx.end(); hud.say('Time', 'Waiting for everything to come to rest', 4000); }
+      if (e.phase === 'settle') { sfx.end(); hud.say(say('Time', 'over'), 'Waiting for everything to come to rest', 4000); }
     } else if (e.type === 'hiveTip') { sfx.tip(mine); this.app.input.rumble(mine ? .8 : .3, 260); hud.toast(`${name} HIVE tipped, +20`, e.alliance); if (mine) hud.say('+20', null, 900); }
     else if (e.type === 'foul') { sfx.foul(); const by = this.sim.robots[e.robot]; let near = null; if (by && /^G4(02|21)/.test(e.rule)) for (const r of this.sim.robots) { const d = Math.hypot(r.pos.x - by.pos.x, r.pos.z - by.pos.z); if (r.alliance !== by.alliance && d < .75 && (!near || d < near.d)) near = { d, r }; } hud.foul(by ? stationName(by) : name, near && stationName(near.r), e.alliance, e.rule, e.text || '', e.points); }
     else if (e.type === 'score') { if (mine) this.scoreFell(e); }
@@ -254,7 +255,7 @@ export class Play {
   autoBar() {
     const m = this.sim.match, on = ['auto', 'transition'].includes(m.phase) && !(prefs.setup.driveAuto && this.solo) && !this.cfg?.watch; if (!on) { this.bar?.remove(); this.bar = null; return; }
     if (!this.bar) { this.barT = h('p', {}); this.barW = h('p', { class: 'does', hidden: true }); this.autoLine = new AutoLine(); this.bar = h('div', { class: 'autobar' }, h('div', {}, this.barT, this.barW), this.solo && h('button', { type: 'button', onclick: () => this.skipAuto() }, 'Skip AUTO')); this.barK = null; this.hud.mid.append(this.bar); this.hud.fit(); }
-    const s = Math.ceil(m.clock + (m.phase === 'auto' ? 8 : 0)), t = `${this.cfg?.couch ? 'The robots drive themselves' : 'Your robot drives itself'}. You take over in ${s} s.`; if (this.barT.textContent !== t) this.barT.textContent = t; if (!this.cfg?.couch) { const w = m.phase === 'auto' ? this.autoLine.step(m.autos?.[this.me.index]?.goal, this.sim.time) : ''; if (this.barW.textContent !== w) { this.barW.textContent = w; this.barW.hidden = !w; } } const c = this.app.input, k = c.device === 'gamepad' && this.solo ? c.name(c.gp.skip) : ''; if (k !== this.barK) { this.barK = k; this.bar.querySelector('.gks')?.remove(); if (k) { const g = forAction('skip', c); if (g) this.bar.querySelector('button').append(g); } } const stick = c.device === 'gamepad' && (c.padAxes.x || c.padAxes.y) || this.touch && (c.touch.lx || c.touch.ly) || Object.keys(prefs.kb).slice(0, 6).some(k => c.held(k)); this.bar.classList.toggle('ask', !!stick);
+    const s = Math.ceil(m.clock + (m.phase === 'auto' ? 8 : 0)), t = `${this.cfg?.couch ? 'The robots drive themselves' : 'Your robot drives itself'}. You take over in ${s} s.`; put(this.barT, t); if (!this.cfg?.couch) { const w = m.phase === 'auto' ? this.autoLine.step(m.autos?.[this.me.index]?.goal, this.sim.time) : ''; if (this.barWas !== w) { this.barWas = w; this.barW.textContent = say(w); this.barW.hidden = !w; } } const c = this.app.input, k = c.device === 'gamepad' && this.solo ? c.name(c.gp.skip) : ''; if (k !== this.barK) { this.barK = k; this.bar.querySelector('.gks')?.remove(); if (k) { const g = forAction('skip', c); if (g) this.bar.querySelector('button').append(g); } } const stick = c.device === 'gamepad' && (c.padAxes.x || c.padAxes.y) || this.touch && (c.touch.lx || c.touch.ly) || Object.keys(prefs.kb).slice(0, 6).some(k => c.held(k)); this.bar.classList.toggle('ask', !!stick);
   }
   skipAuto() { const m = this.sim.match; if (!this.solo || !['auto', 'transition'].includes(m.phase)) return; this.skipped = true; if (m.skipAuto) return m.skipAuto(); /* in the worker */ m.scoring.assessAuto(); m.setPhase('teleop', MATCH.TELEOP); }
   preview() {

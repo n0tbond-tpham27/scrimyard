@@ -4,6 +4,7 @@ import { prefs } from './store.js';
 import { view } from './view.js';
 import { fmtClock, showClock } from './clock.js';
 import { has, hold, named } from './pad/glyph.js';
+import { put, say } from './lang.js';
 export { fmtClock };
 
 const HEX = 'M0-8L7-4V4L0 8L-7 4V-4Z';
@@ -61,7 +62,7 @@ export class Hud {
 
   /** Called every frame; slower parts are staggered. */
   update(sim, me, extra) {
-    const n = this.n++, m = sim.match, set = (e, t) => { if (e.textContent !== String(t)) e.textContent = t; };
+    const n = this.n++, m = sim.match, set = put;
     if (n % 6 === 0) {
       for (const a of ['red', 'blue']) { const s = m.score?.[a]; if (!s) continue; set(this[a].b, s.total); set(this[a].s, extra.words?.[a] || `${a === 'red' ? 'Red' : 'Blue'}, ${s.tips} tip${s.tips === 1 ? '' : 's'}`); this.hive(sim, a); }
       const P = { pre: 'Ready', auto: 'Auto', transition: 'Get ready', teleop: 'Teleop', settle: 'Counting', post: 'Final', practice: 'Practice' }; set(this.phase, extra.phase || P[m.phase] || m.phase);
@@ -87,7 +88,7 @@ export class Hud {
     const hv = sim.field.hives?.[a], g = this.g[a]; if (!hv) return; const inside = hv.contents(), tipping = hv.state === 'tipping', stop = hv.stop || .52, over = tipping ? Math.min(1, Math.max(0, .5 - hv.angle * (hv.stableSide ?? hv.upSide) / stop / 2)) : 0;
     inside.sort((x, y) => (x.kind === 'pollen') - (y.kind === 'pollen'));
     g.cells.forEach((c, i) => { const b = inside[i], k = b ? b.kind === 'pollen' ? 'p' : b.kind === 'nectarRed' ? 'r' : 'b' : ''; if (c.getAttribute('class') !== k) c.setAttribute('class', k); });
-    const need = morePollen(hv), txt = tipping ? 'Tipping' : need == null ? `${inside.length} in cell` : need <= 0 ? 'Tip coming' : `${need} to tip`; if (g.txt.textContent !== txt) g.txt.textContent = txt; g.root.classList.toggle('tip', tipping); g.root.classList.toggle('soon', !tipping && need != null && need <= 0); g.root.style.setProperty('--over', over.toFixed(3));
+    const need = morePollen(hv), txt = tipping ? 'Tipping' : need == null ? `${inside.length} in cell` : need <= 0 ? 'Tip coming' : `${need} to tip`; put(g.txt, txt); g.root.classList.toggle('tip', tipping); g.root.classList.toggle('soon', !tipping && need != null && need <= 0); g.root.style.setProperty('--over', over.toFixed(3));
     // The beam is drawn as seen from your own driver station.
     const right = this.alliance === 'red' ? 1 : -1; g.arm.setAttribute('transform', `rotate(${(-hv.angle * right * 180 / Math.PI * .8).toFixed(1)})`);
   }
@@ -104,7 +105,7 @@ export class Hud {
   drawTele(me, extra) {
     const t = me.telemetry || {}, f = (v, d = 1) => v == null || !isFinite(v) ? '-' : (+v).toFixed(d); const now = performance.now(), P = this.was || { v: t.speed || 0, at: now - 100, a: 0 }, gap = Math.max(.02, (now - P.at) / 1000), acc = P.a + (((t.speed || 0) - P.v) / gap - P.a) * Math.min(1, gap / .15); this.was = { v: t.speed || 0, at: now, a: acc }; this.hist.push([t.speed || 0, t.current || 0]); if (this.hist.length > 114) this.hist.shift();
     const rows = (t.wheels || []).map((w, i) => `<tr class=w><td>${esc(w.node?.replace(/_/g, ' ') || 'wheel ' + (i + 1))}</td><td>${f(Math.abs(w.slip || 0), 2)}</td><td>${f(w.load, 0)} N</td></tr>`).join('');
-    this.tele.innerHTML = `<table><tr><td>Speed</td><td colspan=2>${f(t.speed, 2)} m/s</td></tr><tr><td>Acceleration</td><td colspan=2>${f(Math.abs(acc) < .05 ? 0 : acc, 1)} m/s²</td></tr><tr><td>Turning</td><td colspan=2>${f(Math.abs((me.angvel?.y ?? me.w?.[1] ?? 0) * 57.3), 0)}°/s</td></tr><tr><td>Flywheel</td><td colspan=2>${f(t.flywheelRPM, 0)} rpm${t.targetRPM ? ' of ' + f(t.targetRPM, 0) : ''}</td></tr><tr><td>Battery</td><td colspan=2>${f(t.battery, 2)} V, ${f(t.current, 0)} A</td></tr><tr class=x><td>Hood, turret</td><td colspan=2>${f(t.hoodDeg, 0)}°, ${f(t.turretDeg, 0)}°</td></tr><tr class=x><td>Aim error</td><td colspan=2>${f((t.aim?.yawError || 0) * 57.3)}°</td></tr><tr class=x><td>Heading</td><td colspan=2>${f(me.yaw * 57.3, 0)}°</td></tr><tr><td>Worst slip</td><td colspan=2>${f(Math.max(0, ...(t.wheels || []).map(w => Math.abs(w.slip || 0))), 2)} m/s</td></tr><tr class=w><th>Wheel</th><th>Slip m/s</th><th>Load</th></tr>${rows}<tr><td>Frame rate</td><td colspan=2>${extra.fps || '-'} fps, sim ${f(extra.simMs, 1)} ms</td></tr></table>`;
+    this.tele.innerHTML = `<table><tr><td>Speed</td><td colspan=2>${f(t.speed, 2)} m/s</td></tr><tr><td>Acceleration</td><td colspan=2>${f(Math.abs(acc) < .05 ? 0 : acc, 1)} m/s²</td></tr><tr><td>Turning</td><td colspan=2>${f(Math.abs((me.angvel?.y ?? me.w?.[1] ?? 0) * 57.3), 0)}°/s</td></tr><tr><td>Flywheel</td><td colspan=2>${f(t.flywheelRPM, 0)} rpm${t.targetRPM ? ' of ' + f(t.targetRPM, 0) : ''}</td></tr><tr><td>Battery</td><td colspan=2>${f(t.battery, 2)} V, ${f(t.current, 0)} A</td></tr><tr class=x><td>Hood, turret</td><td colspan=2>${f(t.hoodDeg, 0)}°, ${f(t.turretDeg, 0)}°</td></tr><tr class=x><td>Aim error</td><td colspan=2>${f((t.aim?.yawError || 0) * 57.3)}°</td></tr><tr class=x><td>Heading</td><td colspan=2>${f(me.yaw * 57.3, 0)}°</td></tr><tr><td>Worst slip</td><td colspan=2>${f(Math.max(0, ...(t.wheels || []).map(w => Math.abs(w.slip || 0))), 2)} m/s</td></tr><tr class=w><th>Wheel</th><th>Slip m/s</th><th>${say('Load', 'wheel')}</th></tr>${rows}<tr><td>Frame rate</td><td colspan=2>${extra.fps || '-'} fps, sim ${f(extra.simMs, 1)} ms</td></tr></table>`;
     const g = this.graph.getContext('2d'); g.clearRect(0, 0, 456, 104); const line = (i, max, col) => { g.strokeStyle = col; g.lineWidth = 3; g.beginPath(); this.hist.forEach((p, x) => g.lineTo(x * 4, 100 - Math.min(1, p[i] / max) * 94)); g.stroke(); }; line(1, 60, '#ff9d5c'); line(0, 2.5, '#f7b718'); this.tele.append(this.graph, h('span', { class: 'leg', html: '<span style="color:#f7b718">Speed</span> and <span style="color:#ff9d5c">current</span>' }));
   }
 }
