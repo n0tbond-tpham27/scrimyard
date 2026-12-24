@@ -16,11 +16,15 @@ export const ALONE = ['race', 'full', ...DRILLS.map(d => d.id)];
 
 // ---- names ---------------------------------------------------------------------------------------------------------------
 /** A name as it is kept: one line, no invisible characters, at most 20 letters. It is only ever shown as text. */
-export const cleanName = s => [...String(s ?? '').slice(0, 400).normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ' ').replace(/(\p{M})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim()].slice(0, LETTERS).join('').trim();
+export const cleanName = s => cutName(String(s ?? '').slice(0, 400).normalize('NFC').replace(/\ue000/g, ' ').replace(JOINT, '\ue000').replace(/[^\P{C}\ue000]|[\p{Zl}\p{Zp}]/gu, ' ').replace(/\ue000/g, '\u200d').replace(/(\p{M}{3})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim());
+/** The invisible joint inside an emoji of several parts, and inside words of some Indian scripts, is part of the letter; anywhere else it goes like all that nobody sees. Three marks on a letter are enough for Thai, Hindi and Vietnamese. */
+const JOINT = /(?<=[\p{M}\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}])\u200d(?=[\p{L}\p{Extended_Pictographic}])/gu;
+/** At most 20 letters, and never half of one: a flag or an emoji of several parts stays whole or goes. */
+export function cutName(s, most = LETTERS) { let out = '', n = 0; for (const { segment: g } of typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter().segment(s) : [...s].map(segment => ({ segment }))) { n += [...g].length; if (n > most) break; out += g; } return out.trim(); }
 /** Names from a pasted list: one on each line, or with commas between. Numbers and dashes in front go. */
 export const namesIn = text => String(text ?? '').slice(0, 4000).split(/[\n\r,;\t]+/).map(l => cleanName(l.replace(/^\s*(?:\d{1,2}\s*[.):]\s*|[-*•–]\s+)/, ''))).filter(Boolean);
 /** The same name twice would not tell who plays: the second one gets a number. */
-export function freeName(name, taken) { const has = n => taken.some(x => x.toLocaleLowerCase() === n.toLocaleLowerCase()); if (!has(name)) return name; for (let k = 2; ; k++) { const n = `${[...name].slice(0, LETTERS - 3).join('').trim()} ${k}`; if (!has(n)) return n; } }
+export function freeName(name, taken) { const has = n => taken.some(x => x.toLocaleLowerCase() === n.toLocaleLowerCase()); if (!has(name)) return name; for (let k = 2; ; k++) { const n = `${cutName(name, LETTERS - 3)} ${k}`; if (!has(n)) return n; } }
 
 // ---- making one ----------------------------------------------------------------------------------------------------------
 /** Choices with their usual values. n: how many people. */
@@ -86,6 +90,15 @@ export function later(T, x) {
 }
 /** This one now. */
 export function sooner(T, x) { if (x.run) { const l = T.runs; l.splice(l.indexOf(x.run), 1); for (const r of l) delete r.first; x.run.first = true; const i = l.findIndex(r => !over(r)); l.splice(i < 0 ? l.length : i, 0, x.run); } else if (x.m) { const l = T.quals; l.splice(l.indexOf(x.m), 1); const i = l.findIndex(m => !over(m)); l.splice(i < 0 ? l.length : i, 0, x.m); } }
+/** The result goes, and it is played once more, now. False: somebody of that match has left, so the rest was drawn again, and the others get their match there. */
+export function again(T, x) { const it = x.run || x.m; it.res = null; delete it.off; if (x.m && humans(x.m).some(id => !T.teams[id].in)) { replan(T); return false; } sooner(T, x); return true; }
+/** A cancelled one counts again; when it was not played yet, as in again(). */
+export function count(T, x) { const it = x.run || x.m; if (x.m && !it.res) return again(T, x); delete it.off; return true; }
+/** The same run, match or series after T was read anew; null when it is not there any more or has a result. */
+export function same(T, x) {
+  const eq = (a, b) => String(a.red) === String(b.red) && String(a.blue) === String(b.blue); if (x.run) { const run = T.runs?.find(r => r.p === x.run.p && r.r === x.run.r); return run && !over(run) ? { run } : null; }
+  if (x.m) { const m = T.quals?.find(m => m.n === x.m.n && eq(m, x.m)); return m && !over(m) ? { m } : null; } const s = seriesToGo(T).find(s => s.id === x.s.id && eq(s, x.s) && s.games.length === x.s.games.length); return s ? { s } : null;
+}
 /** The number that decides the luck of a run or match. In a drive-off it is the same for everybody in a round. */
 export const luck = (T, k) => { const box = { rs: (T.seed ^ Math.imul(k + 1, 0x9E3779B1)) | 0 }; return Math.floor(rngFrom(box)() * 1e9); };
 

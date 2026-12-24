@@ -9,7 +9,8 @@ import { keysOf } from './keys.js';
 import { winLine, fieldMap, timeBar, among, spark, PARTS } from './charts.js';
 
 const TABS = [['sum', 'Summary'], ['line', 'Match'], ['shots', 'Shots'], ['cycle', 'Cycles'], ['drive', 'Driving'], ['vs', 'Compare']], f1 = v => v == null ? '-' : v.toFixed(1), pc = v => v == null ? '-' : Math.round(v * 100) + '%', LV = ['rookie', 'regional', 'worlds'];
-let css; const styles = () => css ||= new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./analysis.css', import.meta.url).href; l.onload = l.onerror = ok; document.body.append(l); });
+/** index.js brings the sheet along at the start. A second one here would come after the sheets of all pages opened since, and win against them. */
+let css; const styles = () => css ||= new Promise(ok => { const was = [...document.styleSheets].some(s => /\/analysis\.css$/.test(s.href || '')); if (was) return ok(); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./analysis.css', import.meta.url).href; l.onload = l.onerror = ok; document.body.append(l); });
 
 /** Opens the analysis. log: a finished log; names: robots as shown on screen; at: key of the stored match; back(): where "Back" goes. keepScene: the match stays behind the page and comes back with `back`. */
 export async function openAnalysis(app, { log, at = null, names, back, tab = 'sum', me, mount = null, keys = null /* names of the controls, when they are not those of the settings */ }) {
@@ -69,7 +70,7 @@ const VIEW = {
       sc('Every load', '', L.length ? h('ol', { class: 'anloads' }, L.map(l => h('li', {}, h('span', {}, `${l.made} / ${l.n}`), timeBar({ collect: l.collect, drive: l.drive, aim: Math.max(0, l.aim - l.wait), wait: l.wait, shoot: l.shoot }, { thin: true, all: big, keys: ['collect', 'drive', 'aim', 'wait', 'shoot'] }), h('b', {}, `${Math.round(l.collect + l.drive + l.aim + l.shoot)} s`), eye(c, l.from, 'Watch this load in the replay', '')))) : null, h('p', { class: 'hint' }, X.every)), nextStep()];
   },
   // ---- how you drove: loads with the tab -----------------------------------------------------------------------------------------------------------------------------------------
-  drive(o, c) { const box = h('div', { class: 'dr' }, h('p', { class: 'lead', role: 'status' }, 'Looking at how you drove')); import('../driving/part.js').then(m => m.fill(box, o, c)).catch(e => { console.warn('driving', e); box.replaceChildren(h('p', { class: 'lead' }, 'This part did not load. Try again in a moment.')); }); return [box]; },
+  drive(o, c) { const box = h('div', { class: 'drbox' }, h('p', { class: 'lead', role: 'status' }, 'Looking at how you drove')); import('../driving/part.js').then(m => m.fill(box, o, c)).catch(e => { console.warn('driving', e); box.replaceChildren(h('p', { class: 'lead' }, 'This part did not load. Try again in a moment.')); }); return [box]; },
   // ---- comparison ----------------------------------------------------------------------------------------------------------------------------------------------------------------
   vs(o, c) {
     const q = o.sum, b = LV.map(l => o.bench[l]), mine = o.story.mine, old = mine ? linesOf(o.bot, c.at) : [], has = b.some(Boolean), md = a => a ? a[1] : null, row = (k, v, f, l, less) => { return h('tr', {}, h('th', { scope: 'row' }, k), h('td', { class: 'mine' }, v == null ? '-' : f(v)), l.map(x => h('td', {}, x == null ? '-' : f(x)))); }, i0 = v => String(Math.round(v));

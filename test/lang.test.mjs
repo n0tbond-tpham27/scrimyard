@@ -21,6 +21,10 @@ test('sentences, placeholders, fallback', async () => {
   assert.equal(s(s('Play')), 'Chơi', 'Vietnamese is left alone'); assert.equal(s('constructor'), 'constructor');
   L.collect(true); L.missed.clear(); s('Something new'); assert.ok(L.missed.has('Something new')); L.collect(false);
 });
+test('a name with Vietnamese letters does not keep its sentence in English, and what is Vietnamese already is left alone', async () => {
+  L.use({ default: vi }); await L.choose('vi'); const s = L.say, is = (a, b) => assert.equal(s(a), b); is('Paused by Đức', 'Đức đã tạm dừng'); is('Paused by Đức and Hà', 'Đức và Hà đã tạm dừng'); is('Đức: controller gone', 'Đức: mất tay cầm'); is('Đức is in. The matches that are still open were drawn again.', 'Đức đã vào. Các trận chưa đấu đã được xếp lại.'); is('Nguyễn Thị Minh Khai', 'Nguyễn Thị Minh Khai');
+  const VI = /[àáâãèéêìíòóôõùúýăđĩũơưÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝĂĐĨŨƠƯ\u1ea0-\u1ef9]/, odd = []; for (const v of Object.values(vi)) for (const n of ['Đức', 'Minh', '7']) { const t = v.replace(/\{([a-z]\d*)\}/g, (_, k) => /^[nm]/.test(k) ? '3' : k[0] === 'k' ? 'Space' : n); if (VI.test(t) && s(t) !== t) odd.push(`${t} → ${s(t)}`); } assert.deepEqual(odd, []); L.use(small);
+});
 test('switching back gives English', async () => { assert.equal(await L.choose('en'), 'en'); assert.equal(L.say('Play'), 'Play'); assert.equal(L.locale(), undefined); });
 test('the dictionary: every placeholder exists, no button picture is lost, no empty entry', () => {
   assert.ok(Object.keys(vi).length > 3000); for (const [k, v] of Object.entries(vi)) { assert.ok(typeof v === 'string' && v.trim(), k); for (const p of v.match(NAMES) || []) assert.ok(k.includes(p), `${k}: ${p}`); assert.deepEqual([...(v.match(TOKENS) || [])].sort(), [...(k.match(TOKENS) || [])].sort(), k); assert.equal(v, v.normalize('NFC'), k); assert.ok(!/  /.test(v), k); }

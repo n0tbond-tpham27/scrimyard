@@ -34,8 +34,10 @@ export class Coach {
     if (this.steps[this.i][1]()) { this.i++; this.shots = this.play.stats.r[this.play.me.index].shots; this.play.app.input.device === 'touch' && this.play.app.input.rumble(.6, 80); this.play.app.audio.sfx.nectar(); if (this.i === this.steps.length) return this.end(false); }
     this.show();
   }
+  /** The language has changed: a sentence with buttons in it is made of pieces, so it is written anew. */
+  again() { if (this.over) this.last?.(); else { this.key = null; this.show(); } }
   end(skipped) {
     this.over = true; prefs.coached = true; save(); this.ring.remove(); const app = this.play.app; if (skipped) return this.root.remove();
-    this.root.replaceChildren(h('p', {}, tell(after(this.dev, this.play.me.spec), app.input, this.dev === 'touch')), h('button', { type: 'button', class: 'yes', onclick: () => { prefs.setup.mode = 'match'; save(); app.play(); } }, 'Play a match'), h('button', { type: 'button', onclick: () => this.root.remove() }, 'Stay here'));
+    (this.last = () => this.root.replaceChildren(h('p', {}, tell(after(this.dev, this.play.me.spec), app.input, this.dev === 'touch')), h('button', { type: 'button', class: 'yes', onclick: () => { prefs.setup.mode = 'match'; save(); app.play(); } }, 'Play a match'), h('button', { type: 'button', onclick: () => this.root.remove() }, 'Stay here')))();
   }
 }

@@ -10,12 +10,12 @@ export const humans = m => [...m.red, ...m.blue].filter(id => id !== AI);
 /**
  * people: [{ id, need, help? }] how many matches each one still has to get; help: they do not count for this person. size: people on a side, 1 or 2. past: matches that are over, in order [{ red, blue }].
  * Returns [{ red, blue, sur? }]. Nobody sits twice in one match. A seat that nobody needs goes to an AI driver when there are two on a side; one against one it goes to somebody
- * for whom the match does not count (`sur`, a SURROGATE in the manual), because a match against an AI driver would be an easier one.
+ * for whom the match does not count (`sur`, a SURROGATE in the manual), because a match against an AI driver would be an easier one. The same when a match for two on a side would have only one person in it.
  */
 export function plan(people, { size = 1, rng, past = [], tries = 30000 }) {
   people = people.filter(p => p.need > 0).map(p => ({ ...p })); const everybody = people.length; if (everybody < 2) return [];
   const per = 2 * size, n = p => p.need + (p.extra || 0), sum = () => people.reduce((s, p) => s + n(p), 0), most = Math.max(...people.map(p => p.need)), total = Math.max(Math.ceil(sum() / per), most), played = id => past.filter(m => humans(m).includes(id)).length;
-  if (size === 1) while (sum() < 2 * total) { const p = shuffle(people.filter(p => n(p) < total), rng).sort((a, b) => n(a) + played(a.id) - n(b) - played(b.id))[0]; p.extra = (p.extra || 0) + 1; }
+  while (sum() < 2 * total) { /* at least two people in every match */ const p = shuffle(people.filter(p => n(p) < total), rng).sort((a, b) => n(a) + played(a.id) - n(b) - played(b.id))[0]; p.extra = (p.extra || 0) + 1; }
   const order = []; for (let k = 0; k < total; k++) order.push(...shuffle(people.filter(p => n(p) > k), rng).map(p => p.id));
   const free = total * per - order.length; for (let k = 0; k < free; k++) order.splice(Math.round((k + .5) * total / free) * per - 1, 0, AI); order.length = total * per; for (const id of order.keys()) order[id] ??= AI;
   const ids = [...new Set([...people.map(p => p.id), ...past.flatMap(humans), AI])], at = new Map(ids.map((id, i) => [id, i])), N = ids.length, A = at.get(AI), slots = order.map(id => at.get(id));

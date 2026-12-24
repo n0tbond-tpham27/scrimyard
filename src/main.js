@@ -87,7 +87,7 @@ const app = {
   mute() { prefs.audio.mute = !prefs.audio.mute; save(); this.audio.applyVolume(); this.session?.hud.syncButtons(); },
   fullscreen() { toggleFull(); },
   /** English or Vietnamese, at once and for the next visits. */
-  language(l) { prefs.lang = l; save(); return choose(l).then(() => { this.el?.refresh?.(); this.layout(); }); },
+  language(l) { prefs.lang = l; save(); return choose(l).then(() => { this.session?.coach?.again(); this.el?.refresh?.(); this.layout(); }); },
   applyPrefs() { this.audio.applyVolume(); if (this.qKey === prefs.quality + prefs.fpsCap) this.resize(); else this.setQuality(); const s = this.session; if (s) { s.hud.syncButtons(); s.touch?.place(); } this.el?.refresh?.(); },
   // ---- rendering
   /** level: set by adapt(). Without it the choice in the settings counts, and what adapt() has learned is forgotten. */

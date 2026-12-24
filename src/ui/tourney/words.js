@@ -13,7 +13,7 @@ export const roundOf = s => s.round === 'Final' ? say('Final', 'bracket') : s.ro
 export const nms = (T, ids, by = ' + ') => ids.flatMap((id, i) => i ? [by, nm(T, id)] : [nm(T, id)]);
 export const robotName = id => getSpec(id)?.name.split(/[,(]/)[0].trim() || allSpecs()[0]?.name || id;
 export const specOf = id => getSpec(id) || allSpecs()[0];
-export const about = s => { const m = roundMinutes(s); return m === 1 ? 'about 1 minute' : `about ${m} minutes`; };
+export const about = s => { const m = roundMinutes(s); return m === 1 ? 'about 1 minute' : m < 90 ? `about ${m} minutes` : `about ${Math.round(m / 30) / 2} hours`; };
 /** 'Controller', or 'Controller 2' when there are several. */
 export const padName = (p, all) => { const l = all.filter(Boolean); return l.length < 2 ? p.name || 'Controller' : `Controller ${l.indexOf(p) + 1}`; };
 /** For the size of a big name: letters of its longest word, or half of the whole when that is more. */

@@ -20,7 +20,7 @@ A small driver tournament among the people in one room, on one device: 2 to 16 n
 ## Decisions
 - **Only results are stored.** Ranking, bracket, stage and awards are worked out from them each time. A corrected or cancelled result can therefore not leave anything wrong behind; games of the finals that lose their place go.
 - **Ranking** is `standings()` of modes/event.js (manual 13.6.3): averages, so people with fewer matches (late, or gone early) can be compared. RED CARD: 0 for that match. Yellow cards do not carry over: too much book-keeping for a friendly round.
-- **Schedule**: rest, then partners, opponents, sides, as in 13.6.2. Everybody plays equally often. One seat too many: 2 against 2 it goes to an AI driver, 1 against 1 to somebody for whom the match does not count (a SURROGATE), because beating an AI driver would be easier. The page offers only numbers of matches that come out even.
+- **Schedule**: rest, then partners, opponents, sides, as in 13.6.2. Everybody plays equally often. There are always at least two people in a match. One seat too many: 2 against 2 it goes to an AI driver, 1 against 1 to somebody for whom the match does not count (a SURROGATE), because beating an AI driver would be easier. The page offers only numbers of matches that come out even.
 - **Finals** are a list of series with wins needed by each side. The final is best of three. In the double elimination the side without a loss needs one win, the other two. With two on a side the best ones pick partners in the order of the ranking (13.7.1); nobody can decline, they stand next to each other.
 - **AUTO cannot be skipped** and a run or match cannot be restarted from the pause (`fixed`, `noRestart`). It can be stopped; the list of runs then says "started 2 times".
 - **Nothing counts for the owner of the device** (`guest`): no records, licence, "Your driving", rating or replays. Games of the finals are kept under You, Replays, without names.
@@ -30,7 +30,7 @@ A small driver tournament among the people in one room, on one device: 2 to 16 n
 - **Awards** come from the match log: TIPS belong to a side, so an AI partner can have helped. More than four people equal: no award.
 
 ## Real life
-Closing the page: the open tournament is the first thing shown again; a run or match that was going on is simply still to be played. Not here now: later. Late: Add on the page People. Has to go: the open matches are drawn again. Wrong result: Matches, tap it. A controller that goes in a match: COUCH.md. End it now: what was played counts, "Go on" takes it back.
+Closing the page: the open tournament is the first thing shown again; a run or match that was going on is simply still to be played. Not here now: later. Late: Add on the page People. Has to go: the open matches are drawn again. Wrong result: Matches, tap it. "Play it again" after somebody of that match has left: the open matches are drawn again. A controller that goes in a match: COUCH.md. End it now: what was played counts, "Go on" takes it back. Two tabs with the same tournament: each save has a number (`rev`), an open page follows the other tab, and a result is put into what is kept by then (`renew()` in store.js, `same()` in state.js).
 
 ## Tests
 `node --import ./test/loader.mjs --test test/tourney.test.mjs`; `APP=<copy>/app SIZES=desk,land,port,pad PART=solo,duel,pairs,glass,life node src/front/shot.mjs src/front/tourney.mjs`

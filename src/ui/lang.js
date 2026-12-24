@@ -20,12 +20,13 @@ export function use(d) {
   D = d?.default || null; css = d?.css || ''; memo.clear(); P = []; if (!D) return;
   // an entry of several sentences also serves for each of them alone, when both languages have the same number
   D = { ...D }; for (const [k, v] of Object.entries(D)) { const a = k.split(STOP), b = v.split(STOP); if (a.length > 1 && a.length === b.length) a.forEach((t, i) => { if (own(t) == null && /[A-Za-z]{3}/.test(t)) D[t] = b[i]; }); }
+  const both = new Set(Object.values(D).join(' ').toLowerCase().match(/(?<![\p{L}\p{M}])[a-z]{2,}(?![\p{L}\p{M}])/gu)); // words that Vietnamese sentences have too: online, camera, AI, trong
   for (const [k, v] of Object.entries(D)) { if (!k.includes('{')) continue; const names = [], bits = k.split(SLOT); let re = ''; bits.forEach((b, i) => { if (i % 2) { names.push(b); re += /^[nm]/.test(b) ? NUM : '(.*?)'; } else re += esc(b); });
-    const lit = bits.filter((_, i) => i % 2 === 0); P.push({ re: new RegExp(`^${re}$`, 's'), names, v, w: letters(lit.join('')), list: k.includes(', '), has: lit.reduce((a, b) => b.length > a.length ? b : a, '') }); }
+    const lit = bits.filter((_, i) => i % 2 === 0); P.push({ re: new RegExp(`^${re}$`, 's'), names, v, w: letters(lit.join('')), en: (lit.join(' ').toLowerCase().match(/[a-z]{2,}/g) || []).some(x => !both.has(x)), list: k.includes(', '), has: lit.reduce((a, b) => b.length > a.length ? b : a, '') }); }
   P.sort((a, b) => b.w - a.w); // the one that says most comes first
 }
 const date = s => s.replace(/tháng|lúc/g, '') /* in a date made by the browser */, bare = s => date(s).replace(/(?<![A-Za-z])(k?g|thg|[mck]m|ms|rpm|fps|deg|kB|MB|[NVAsm])(?![A-Za-z])/g, '') /* units */, words = s => (bare(s).match(/[A-Za-z]{2,}/g) || []).length, small = s => (bare(s).match(/(?<![A-Za-z])[a-z]{2,}(?![A-Za-z])/g) || []).length, up = s => s[0].toUpperCase() + s.slice(1), low = s => s[0].toLowerCase() + s.slice(1);
-/** Letters that only Vietnamese has here: such a text has been translated already. */
+/** Letters that only Vietnamese has here: such a text has been translated already, or a name with such letters stands in an English sentence. */
 const DONE = /[àáâãèéêìíòóôõùúýăđĩũơưÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝĂĐĨŨƠƯ\u1ea0-\u1ef9]/;
 /** Something that stood in a placeholder, or one of several pieces. → [text, how many words stay English] */
 function part(s, deep) {
@@ -47,12 +48,18 @@ function find(s, deep = 0) {
   for (const by of [' · ', ' | ', ', ', ' / ']) { const c = s.split(by); if (c.length > 1 && all(c, o => o.join(by))) return best; }
   return best;
 }
+/** An English sentence with something in it that has Vietnamese letters, mostly a name: 'Paused by Đức'. Only patterns with a word that no Vietnamese sentence has. → the Vietnamese, or null */
+function around(t) {
+  const one = s => { for (const p of P) { if (!p.en || !s.includes(p.has)) continue; const m = p.re.exec(s); if (!m) continue; const got = {}; let bad = false; p.names.forEach((k, i) => { const g = m[i + 1], v = k[0] === 'k' && PAD.test(g) ? g : part(g, 1)[0]; got[k] = v; if (!DONE.test(v) && small(v) > 1) bad = true; }); if (bad) continue; const v = p.v.replace(SLOT, (_, k) => got[k] ?? ''); return p.v[0] === '{' && s[0] !== s[0].toLowerCase() ? up(v) : v; } return null; };
+  const v = one(t); if (v) return v; for (const by of [STOP, /(?<=[:;])\s+(?=\S)/]) { const l = t.split(by); if (l.length < 2) continue; let any = false; const o = l.map(x => { const v = DONE.test(x) ? one(x) : null; if (v) any = true; return v ?? (DONE.test(x) ? x : null); }); if (any) return o.map((x, i) => x ?? part(l[i], 1)[0]).join(' '); } return null;
+}
 /** Runs f() with the translation off: for pages that stay in English. */
 export const quiet = f => { hush++; try { return f(); } finally { hush--; } }; let hush = 0;
 /** The text to show for an English text. Anything that is not text comes back as it is. */
 export function say(s, which) {
   if (!D || now === 'en' || hush || typeof s !== 'string') return s; if (which && own(`${s}%${which}`)) { const v = own(`${s}%${which}`); back.set(v, s); return v; } const m = memo.get(s); if (m !== undefined) return m;
   const t = s.trim(); let out = s; if (/[A-Za-z]/.test(t) && !/^\d[\d.]* s$/.test(t) /* '7.5 s' alone, in small places: understood everywhere */ && !back.has(t) && !DONE.test(date(t))) { const [v, left] = part(t, 0); if (v !== t) { out = s.replace(t, () => v); back.set(v, t); } if (collecting && (left ? /[A-Za-z]{3}/.test(t) : false)) missed.add(v === t ? t : `${t}  →  ${v}`); }
+  else if (t && !back.has(t) && DONE.test(date(t))) { const v = around(t); if (v && v !== t) { out = s.replace(t, () => v); back.set(v, t); } }
   if (memo.size > 4000) memo.clear(); memo.set(s, out); if (out !== s) memo.set(out, out); return out;
 }
 /** Is there a translation of all of it? For the tools; {a} in the text may be anything. */
@@ -64,8 +71,8 @@ export const put = (e, t) => { t = say(String(t)); if (e.textContent !== t) e.te
 const off = e => e?.closest?.('[translate=no]');
 /** A text node or attribute that say() has just filled: remembered, so that the way back to English is exact. */
 export const mark = (n, en) => { if (now !== 'en' && n.data !== en) nodes.set(n, [en, n.data]); return n; };
-const other = (v, was) => now === 'en' ? was && was[1] === v ? was[0] : back.get(v.trim()) != null ? v.replace(v.trim(), () => back.get(v.trim())) : v : say(v);
-function text(n) { const v = n.data; if (!v || !v.trim() || off(n.parentElement)) return; const p = n.parentNode?.nodeName; if (p === 'STYLE' || p === 'SCRIPT' || p === 'TEXTAREA') return; const t = other(v, nodes.get(n)); if (t !== v) { n.data = t; if (now !== 'en') nodes.set(n, [v, t]); } }
+const other = (v, was) => now !== 'en' && was && was[0] === v && was[1] !== v ? was[1] /* as it was before: one word can have two meanings */ : now === 'en' ? was && was[1] === v ? was[0] : back.get(v.trim()) != null ? v.replace(v.trim(), () => back.get(v.trim())) : v : say(v);
+function text(n) { const v = n.data; if (!v || !v.trim() || off(n.parentElement)) return; const p = n.parentNode?.nodeName; if (p === 'STYLE' || p === 'SCRIPT' || p === 'TEXTAREA') return; const t = other(v, nodes.get(n)); if (t !== v) { n.data = t; nodes.set(n, now !== 'en' ? [v, t] : [t, v]); } }
 function attr(e, k) { const v = e.getAttribute(k); if (!v || off(e)) return; const a = attrs.get(e) || {}, t = other(v, a[k]); if (t !== v) { e.setAttribute(k, t); if (now !== 'en') attrs.set(e, { ...a, [k]: [v, t] }); } }
 function walk(n) { if (n.nodeType === 3) return text(n); if (n.nodeType !== 1) return; const w = document.createTreeWalker(n, 5 /* elements and texts */); for (let x = n; x; x = w.nextNode()) if (x.nodeType === 3) text(x); else for (const k of ATTRS) if (x.hasAttribute(k)) attr(x, k); }
 function watch() { if (watching || typeof MutationObserver === 'undefined') return; watching = new MutationObserver(l => { for (const r of l) if (r.type === 'childList') r.addedNodes.forEach(walk); else if (r.type === 'attributes') attr(r.target, r.attributeName); else text(r.target); }); watching.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS }); }

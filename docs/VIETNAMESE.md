@@ -12,8 +12,9 @@ English is what the code says. Vietnamese is laid over it, only for players who 
 2. `node src/viet-list.mjs --all` (private tree, from its root) lists every sentence without Vietnamese. Add it to the file of its part in `src/ui/vi/`: `'English': 'Tiếng Việt',`.
 3. Placeholders: `'{a} fouled {b}': '{a} phạm lỗi với {b}'`. `{n}` and `{m}` match numbers only, `{k}` a key or button, every other letter anything. What a placeholder catches is translated as well. The Vietnamese may use them in another order, or leave them out. `{shoot}`, `{flower}` and other whole words are button pictures: keep them.
 4. English glues an "s" to words (`${n} ball${n === 1 ? '' : 's'}`). Write one entry for each form: `'{n} ball'` and `'{n} balls'`.
-5. A bare number of seconds ("7.5 s") stays as it is, in sentences it is "7.5 giây". One word, two meanings: `say('Load', 'wheel')` in the code, `'Load%wheel'` in the dictionary.
-6. Tests: `test/lang.test.mjs`, `test/lang-made.test.mjs` (sentences the analysis, Your driving and the lab put together), `src/front/viet.mjs` (all pages in the browser: cut text, missing sentences, switching).
+5. Text with Vietnamese letters counts as translated already. The exception are sentences with a name in them ("Paused by Đức"): they are found by patterns that have a word which no Vietnamese sentence has. So a pattern with a placeholder for a name needs at least one such word ("{a} online" would not do).
+6. A bare number of seconds ("7.5 s") stays as it is, in sentences it is "7.5 giây". One word, two meanings: `say('Load', 'wheel')` in the code, `'Load%wheel'` in the dictionary.
+7. Tests: `test/lang.test.mjs`, `test/lang-made.test.mjs` (sentences the analysis, Your driving and the lab put together), `src/front/viet.mjs` (all pages in the browser: cut text, missing sentences, switching).
 
 Fonts: Barlow Semi Condensed has all Vietnamese letters. Gasoek One, the headline font, has not (no ă, ơ, ư, no tone marks), so headlines use Dela Gothic One in Vietnamese: as heavy, same feeling, SIL Open Font License, loaded from Google Fonts only then. Headlines get a line height of 1.22, so that marks above and below (Ế, Ộ) are not cut.
 

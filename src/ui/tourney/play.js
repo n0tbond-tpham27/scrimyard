@@ -21,6 +21,8 @@ import { runText } from '../../tourney/text.js';
 import { nm, nms, roundOf, specOf } from './words.js';
 
 const { AI } = S, spec = id => withVariant(specOf(id), prefs.variant[specOf(id).id]), tell = (app, T) => { if (!Store.save(T)) app.notice('This browser does not let the game save anything. The tournament lasts until you close the page.'); };
+/** At the end of a run or match: x again, if another tab has changed the tournament meanwhile. Null: there is no place for this result any more. */
+const place = (app, T, x) => { if (!Store.renew(T)) return x; const y = S.same(T, x); if (!y) app.notice('This tournament was changed in another tab meanwhile. The result does not fit in any more.'); return y; };
 /** The first TIP after the drivers took over, in seconds. from: when that was */
 const firstTip = (m, a, from) => { const l = m.log.find(e => e.type === 'tip' && e.alliance === a && !e.auto && e.t >= from); return l ? Math.round((l.t - from) * 100) / 100 : null; };
 const teleop = m => m.log.find(e => e.type === 'phase' && e.phase === 'teleop')?.t ?? 0, digest = st => st ? [st.shots, Math.min(st.makes, st.shots), st.got, st.fouls] : null;
@@ -28,12 +30,12 @@ const teleop = m => m.log.find(e => e.type === 'phase' && e.phase === 'teleop')?
 /** When the race was over: the time of the last TIP that was needed, exact to one step of the physics. */
 const thirdTip = m => m.log.filter(e => e.type === 'tip' && e.alliance === 'red')[S.TIPS - 1]?.t ?? null;
 /** x: next(T). who: Map id → device. go: { home(tab), next() } */
-export const start = (app, T, x, who, go) => x.run ? alone(app, T, x.run, go) : together(app, T, x, who, go);
+export const start = (app, T, x, who, go) => { if (Store.renew(T)) return go.home(); /* another tab has gone on and nobody told this page, as after the browser's Back button: first show how things stand */ return x.run ? alone(app, T, x.run, go) : together(app, T, x, who, go); };
 
 // ---- one person alone ------------------------------------------------------------------------------------------------------
 function alone(app, T, run, go) {
   const w = T.opts.what, me = spec(S.robotOf(T, run.p)), seed = S.luck(T, run.r), base = { guest: true, title: 'Tournament', noRestart: true, seed, leaveLabel: 'Stop this run', onLeave: () => go.home() }; run.starts = (run.starts || 0) + 1; tell(app, T);
-  const end = res => { S.addRun(T, run, { ...res, at: Date.now() }); tell(app, T); return soloResult(app, T, run, go); };
+  const end = res => { const x = place(app, T, { run }); if (!x) return void go.home(); run = x.run; S.addRun(T, run, { ...res, at: Date.now() }); tell(app, T); return soloResult(app, T, run, go); };
   if (w === 'race' || w === 'full') return app.play({ ...base, mode: 'match', robots: [{ spec: me, alliance: 'red', slot: 1, controller: 'player' }], options: { hiveCalibration: 'official', driverAuto: false, ...(w === 'race' ? { race: { alliance: 'red', tips: S.TIPS } } : { playerAuto: prefs.setup.auto || 'preloads-leave' }) }, onReady: p => { if (w === 'race') raceClock(p, S.TIPS, () => thirdTip(p.sim.match) ?? (p.sim.match.phase === 'post' ? p.sim.match.elapsed : null)); },
     onEnd: p => { const m = p.sim.match, s = m.score.red, gave = m.score.blue.foulsFor, d = digest(p.stats.r[0]), card = redCard(p.sim, p.me), from = teleop(m), tips = s.tips, third = thirdTip(m), ft = firstTip(m, 'red', from);
       if (w === 'full') return end({ v: card ? 0 : Math.max(0, s.total - gave), ok: !card, t: 120, tips: s.tips, gave, card, d, ft }); const t = Math.round((third ?? m.elapsed) * 100) / 100, ok = third != null && !card; return end({ v: t + gave, ok, t, tips, gave, card, d, ft }); } }); // every point given away costs a second, as on the leaderboard
@@ -63,7 +65,7 @@ const together = (app, T, x, who, go) => {
 function finished(app, T, x, s, ids, go) {
   const m = s.sim.match, sc = compactMatch(s.sim), R = s.race?.result, from = R ? m.elapsed - R.time : teleop(m), res = { red: sc.red, blue: sc.blue, at: Date.now(), d: Object.fromEntries(ids.map((id, i) => [id, digest(s.stats.r[i])])), ft: { red: firstTip(m, 'red', from), blue: firstTip(m, 'blue', from) } };
   if (R) { for (const a of ['red', 'blue']) Object.assign(res[a], { total: R.n[a], tips: R.n[a], fouls: 0, auto: 0, swarm: 0, p1: 0, p2: 0 }); res.t = R.time; S.points(res); } else { const dq = ids.filter((_, i) => redCard(s.sim, s.sim.robots[i])); if (dq.length) res.dq = dq; }
-  const L = S.lineup(T, x), title = titleOf(T, x); if (x.m) S.addMatch(T, x.m, res); else S.addGame(T, x.s, res); tell(app, T); return duelResult(app, T, x, res, L, title, s, go);
+  const L = S.lineup(T, x); x = place(app, T, x); if (!x) return void go.home(); const title = titleOf(T, x); if (x.m) S.addMatch(T, x.m, res); else S.addGame(T, x.s, res); tell(app, T); return duelResult(app, T, x, res, L, title, s, go);
 }
 /** 'Match 4', 'Semifinal 1', 'Final, game 2' */
 export const titleOf = (T, x) => x.m ? `Match ${x.m.n}` : x.s.need.red + x.s.need.blue > 2 ? `${x.s.round}, game ${x.s.games.length + 1}` : roundOf(x.s);

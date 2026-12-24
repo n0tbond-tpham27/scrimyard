@@ -18,7 +18,7 @@ const ext = (label, href, cls = 'tlink', who = '') => h('a', { class: cls, href,
 export const creditCard = s => { const c = creditOf(s); return h('div', { class: 'credit' }, h('p', {}, 'Original design by ', h('b', {}, c.who)), h('div', { class: 'tlinks' }, c.links.map(([l, u]) => ext(l, u, 'tlink', c.who)))); };
 
 // ---- teams ----------------------------------------------------------------------------------------------------------
-const page = (app, title, body, back = () => app.go('you')) => h('main', { class: 'screen opaque teams' }, h('header', { class: 'topbar' }, h('button', { type: 'button', class: 'round', 'aria-label': 'Back', onclick: back }, icon('back')), h('h2', { tabindex: '-1' }, title)), body);
+const page = (app, title, body, back = () => app.go('you')) => h('main', { class: 'screen opaque teams' }, h('header', { class: 'topbar' }, btn('Back', back, { ic: 'back', cls: 'flat' }), h('h2', { tabindex: '-1' }, title)), body);
 export function openTeams(app) {
   const by = new Map(); for (const s of allSpecs()) { const w = creditOf(s).who; if (!by.has(w)) by.set(w, []); by.get(w).push(s); }
   const cards = [...by].map(([who, l]) => { const seen = new Set();
