@@ -145,7 +145,7 @@ export class Play {
   }
   /** The first time on a phone without the lesson: drive, collect, shoot, one line each until it is done. Then never again. */
   firstTip() {
-    if (prefs.coached || prefs.drove || !this.touch || this.coach || !this.solo || this.cfg?.couch || this.app.input.device !== 'touch') return ''; const { me } = this, r = this.stats.r[me.index], F = this.first ||= { x: me.pos.x, z: me.pos.z, got: r.got, shots: r.shots, step: 0 };
+    if (prefs.coached || prefs.drove || prefs.swapSticks || !this.touch || this.coach || !this.solo || this.cfg?.couch || this.app.input.device !== 'touch') return ''; const { me } = this, r = this.stats.r[me.index], F = this.first ||= { x: me.pos.x, z: me.pos.z, got: r.got, shots: r.shots, step: 0 };
     if (!F.step && Math.hypot(me.pos.x - F.x, me.pos.z - F.z) > .4) F.step = 1; if (F.step === 1 && (r.got - F.got >= 2 || me.held.length >= 2)) F.step = 2; if (F.step === 2 && r.shots > F.shots) { F.step = 3; prefs.drove = true; save(); }
     if (!F.step && !F.ring) this.hud.root.append(F.ring = h('div', { class: 'pulse atL', 'aria-hidden': 'true' })); else if (F.step && F.ring) { F.ring.remove(); F.ring = null; }
     return ['Drag on the left. Your robot turns to where it drives.', 'Drive over the yellow balls (POLLEN). Your robot picks them up by itself.', this.hud.why === 'wrong' ? 'Only the upper box of your HIVE is open. Drive to the side it faces.' : ['ready', 'wait', 'moving', 'turning'].includes(this.hud.why) ? 'Press {shoot}: your robot aims at your HIVE by itself.' : ''][F.step] || '';

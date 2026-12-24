@@ -38,6 +38,8 @@ const DEF = {
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 export const prefs = mend(read(), DEF); // a copy: changing a setting must not change the defaults that Restore goes back to
 let t, base = structuredClone(prefs); // base: what this tab had when it last read or saved. Another tab may have saved since, so only what changed here is written over it.
-export function save() { clearTimeout(t); t = setTimeout(() => { const now = structuredClone(prefs), there = read(), all = isObj(there) ? merge3(base, now, mend(there, DEF)) : now; base = now; try { localStorage.setItem(KEY, JSON.stringify(all)); } catch {} }, 200); }
+const write = () => { clearTimeout(t); t = 0; const now = structuredClone(prefs), there = read(), all = isObj(there) ? merge3(base, now, mend(there, DEF)) : now; base = now; try { localStorage.setItem(KEY, JSON.stringify(all)); } catch {} };
+export function save() { clearTimeout(t); t = setTimeout(write, 200); }
+globalThis.addEventListener?.('pagehide', () => { if (t) write(); }); // closed or loaded again right after a change
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const isTouch = () => matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1 && innerWidth < 1100 && matchMedia('(any-pointer: coarse)').matches; // LibreWolf claims 5 touch points on every computer

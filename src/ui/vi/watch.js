@@ -50,7 +50,7 @@ export default {
   'Your device ran the match at {a} of real speed. The logbook says so.': 'Máy của bạn chạy trận ở {a} tốc độ thật. Nhật ký có ghi lại.',
   'This browser does not let the page save. The rating is gone when you close it.': 'Trình duyệt này không cho trang lưu dữ liệu. Đóng trang là mất điểm trình độ.',
   'with {b}, against {c}': 'cùng {b}, đấu với {c}',
-  'This device ran the match at {a} of real speed. Slow motion makes driving easier, so a match below 60 % is not rated. Set Graphics to Low in the settings, or close other programs.': 'Máy này chạy trận ở {a} tốc độ thật. Chạy chậm thì dễ lái hơn, nên trận dưới 60 % không được tính điểm. Hãy đặt Đồ họa ở mức Nhanh trong cài đặt, hoặc đóng bớt chương trình khác.',
+  'This device ran the match at {a} of real speed. Slow motion makes driving easier, so a match below 60 % is not rated. Set Graphics to Fast in the settings, or close other programs.': 'Máy này chạy trận ở {a} tốc độ thật. Chạy chậm thì dễ lái hơn, nên trận dưới 60 % không được tính điểm. Hãy đặt Đồ họa ở mức Nhanh trong cài đặt, hoặc đóng bớt chương trình khác.',
   'Your Climb logbook was deleted while this match was running, in another tab or on the Privacy page. So the result is not rated. The next match counts again.': 'Nhật ký Leo hạng của bạn đã bị xóa trong lúc trận này đang chạy, ở tab khác hoặc ở trang Quyền riêng tư. Vì vậy kết quả không được tính điểm. Trận sau sẽ tính lại.',
   'Another tab has already finished or closed this match, and only the first result counts. Play the Climb in one tab at a time.': 'Một tab khác đã kết thúc hoặc đóng trận này, và chỉ kết quả đầu tiên được tính. Hãy chơi Leo hạng ở một tab thôi.',
   'Scrimyard Climb, {a}': 'Scrimyard Leo hạng, {a}',

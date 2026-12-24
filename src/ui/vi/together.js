@@ -174,6 +174,7 @@ export default {
   ', both on GitHub.': ', đều ở trên GitHub.',
   'Start again': 'Bắt đầu lại',
   'Leave the run': 'Bỏ lượt này',
+  'A run with a pause does not count. Go back once more to pause.': 'Lượt có tạm dừng sẽ không được tính. Bấm quay lại lần nữa để tạm dừng.',
   'You paused, so this run does not count for the leaderboard. You can finish it, or pause and press Start again.': 'Bạn đã tạm dừng, nên lượt này không tính vào bảng xếp hạng. Bạn có thể chơi hết, hoặc tạm dừng và bấm Bắt đầu lại.',
   'Go': 'Đi!',
   '{a} TIPS, as fast as you can': '{a} TIP, càng nhanh càng tốt',

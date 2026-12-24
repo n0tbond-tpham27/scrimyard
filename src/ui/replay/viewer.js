@@ -27,7 +27,7 @@ const other = a => a === 'red' ? 'blue' : 'red', V = new THREE.Vector3();
 export async function openViewer(app, film, { t = null, follow = null, show = false, back = null, ghost = null } = {}) {
   const was = { el: app.el, session: app.session, screen: app.screen, dark: document.body.classList.contains('dark'), overlay: app.overlay, active: app.input.active }, specs = film.head.robots.map(r => { const s = getSpec(r.id); if (!s) throw new Error(`This game does not have the robot of that match: ${r.name || r.id}`); return withVariant(s, r.variant); });
   app.replay = true; let v; const wait = document.createElement('p'); wait.className = 'notice'; wait.setAttribute('role', 'status'); wait.textContent = 'Loading the replay'; const slow = setTimeout(() => document.getElementById('ui').append(wait), 300);
-  try { await Promise.all([modeStyles(), buildVenue(app.renderer, app.fieldData, app.mobile)]); v = new Viewer(app, film, specs, was, back); await v.load(); if (app.el !== was.el || app.busy) { v.dispose(); app.replay = false; return null; } v.enter(); } catch (e) { v?.dispose(); app.replay = false; throw e; } finally { clearTimeout(slow); wait.remove(); }
+  try { await Promise.all([modeStyles(), buildVenue(app.renderer, app.fieldData, app.mobile)]); v = new Viewer(app, film, specs, was, back); await v.load(); if (app.el !== was.el || app.busy) { v.dispose(true); app.replay = false; return null; } v.enter(); } catch (e) { v?.dispose(true) /* only itself: the match behind the results stays */; app.replay = false; throw e; } finally { clearTimeout(slow); wait.remove(); }
   if (follow != null) v.select(follow); v.seek(t ?? 0); if (ghost) v.race(ghost); if (show) v.startShow(); else v.play(t == null || true); return v;
 }
 
@@ -52,7 +52,7 @@ export class Viewer {
   enter() {
     const { app, was, arena } = this; this.park(true); this.stands = { red: arena.stand.red.visible, blue: arena.stand.blue.visible }; for (const v of this.views) this.scene.add(v.group); dress(this.scene); this.scene.add(this.ring, this.ring2);
     this.hud = new Hud({ alliance: you(this.film) < 0 ? '' : this.side, practice: false, tank: false, touch: false, actions: {} }); this.hud.root.classList.add('rphud'); this.hud.drawMap = this.hud.drawTele = () => {}; this.panel = new Panel(this); this.panel.root.prepend(this.hud.root);
-    was.el?.remove(); if (was.overlay) was.overlay.hidden = true; app.overlay = null; app.el = this.panel.root; document.getElementById('ui').append(app.el); document.body.classList.add('dark'); app.session = this; app.screen = 'replay'; app.input.active = false; app.audio.hush(); document.activeElement?.blur?.();
+    was.el?.remove(); if (was.overlay) was.overlay.hidden = true; app.overlay = null; app.el = this.panel.root; document.getElementById('ui').append(app.el); document.body.classList.add('dark'); app.session = this; app.lend(true); app.screen = 'replay'; app.input.active = false; app.audio.hush(); document.activeElement?.blur?.();
     const c = app.renderer.domElement, on = (e, t, f, o) => { e.addEventListener(t, f, o); (this.off ||= []).push(() => e.removeEventListener(t, f, o)); }; on(window, 'keydown', e => this.key(e), true); on(document, 'visibilitychange', () => { if (document.hidden) this.play(false); }); on(c, 'contextmenu', e => e.preventDefault());
     const P = this.fingers = new Map(); let down = null; on(c, 'pointerdown', e => { const p = pt(e); P.set(e.pointerId, p); this.rig.panning = e.button === 2; if (P.size === 1) down = { ...p, at: performance.now() }; else { down = null; this.rig.pinch = this.span(); } }, true);
     on(c, 'pointermove', e => { if (!P.has(e.pointerId)) return; P.set(e.pointerId, pt(e)); if (P.size !== 2) return; const a = this.rig.pinch, b = this.span(); if (!a || !b) return; this.rig.pinch = null; this.rig.zoomOrbit(a.d / Math.max(20, b.d)); if (Math.hypot(b.x - a.x, b.y - a.y) > .5) this.rig.pan(b.x - a.x, b.y - a.y); this.rig.pinch = b; }, true);
@@ -61,7 +61,7 @@ export class Viewer {
   }
   span() { const [a, b] = [...this.fingers.values()]; return b ? { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : null; }
   close() {
-    if (this.closed) return; const { app, was, arena } = this; this.dispose(true); app.session = was.session; app.screen = was.screen; this.park(false); Object.assign(arena.stand.red, { visible: this.stands.red }); Object.assign(arena.stand.blue, { visible: this.stands.blue }); arena.cone.visible = true; this.scene.fog.near = 10; this.scene.fog.far = 24;
+    if (this.closed) return; const { app, was, arena } = this; this.dispose(true); app.session = was.session; app.lend(false); app.screen = was.screen; this.park(false); Object.assign(arena.stand.red, { visible: this.stands.red }); Object.assign(arena.stand.blue, { visible: this.stands.blue }); arena.cone.visible = true; this.scene.fog.near = 10; this.scene.fog.far = 24;
     app.el = was.el; if (was.el) document.getElementById('ui').append(was.el); document.body.classList.toggle('dark', was.dark); if (was.overlay) { was.overlay.hidden = false; app.overlay = was.overlay; } app.layout(); if (this.back) this.back(); app.renderer.shadowMap.needsUpdate = true;
   }
   /** Also when the game goes somewhere else by itself: then the match behind it goes too. */

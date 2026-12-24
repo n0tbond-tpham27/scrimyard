@@ -51,7 +51,7 @@ export function renew(v) {
 }
 
 /** What quality.js has written: all of it, or nothing. */
-const pace = v => isObj(v) && ['of', 'ql', 'tries'].every(k => Number.isInteger(v[k]) && v[k] >= 0 && v[k] <= 4) && ['dpr', 'at'].every(k => typeof v[k] === 'number' && v[k] >= 0) && list(v.slow, 5, n => Number.isInteger(n) && n >= 0) ? { of: v.of, dpr: v.dpr, ql: v.ql, steady: v.steady === true, tries: v.tries, slow: v.slow, good: v.good === true, at: v.at } : null;
+const pace = v => isObj(v) && ['of', 'ql', 'tries'].every(k => Number.isInteger(v[k]) && v[k] >= 0 && v[k] <= 4) && ['dpr', 'at'].every(k => typeof v[k] === 'number' && v[k] >= 0) && list(v.slow, 5, n => Number.isInteger(n) && n >= 0) ? { of: v.of, dpr: v.dpr, ql: v.ql, steady: v.steady === true, tries: v.tries, slow: v.slow, good: v.good === true || typeof v.good === 'number' && v.good >= 0 && v.good < 1e9 && v.good, at: v.at } : null;
 const id = str(ID), level = one('rookie', 'regional', 'worlds'), who = k => k.length > 0 && k.length < 200;
 const RULES = shape({
   keys: one(2), lang: one('', 'en', 'vi'),

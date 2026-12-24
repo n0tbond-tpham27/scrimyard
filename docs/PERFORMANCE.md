@@ -20,11 +20,11 @@ Meant: a cheap Android phone of 2019 to 2021 (eight small cores, 3 GB, a graphic
 | 3 | 1.25 | the plain picture; "Fast" in the settings |
 | 4 | 0.8 | the plain picture |
 
-- **First match on a device:** four pictures are drawn behind the loading screen and waited for. More than 26 ms each: the level that should bring it under 20, measured again; level 4 when the plain picture needs more than 30.
-- **While driving:** the mean of one second counts, without its slowest picture. Far too slow: a change after 1.4 s; a little too slow: after 2.4 s. A step goes straight to the level that should be enough. A phone that cannot hold 60 on level 3 gets an even 30, also when our script is what takes the time.
-- **Up again** only at the start of a match, one step, after a match of 45 s or more without one slow second, and not to a level that was too slow twice.
-- **Remembered** in `prefs.pace` for the next visit. After two weeks a level that was too much gets another chance. Several players on one screen, replays and tests teach it nothing.
-- A browser that holds 30 by itself (Safari saving power) is recognised: even the plain picture does not make it quicker, so the sharp one comes back.
+- **First match on a device:** four pictures are drawn behind the loading screen and waited for, a few more (0.4 s at most) when the card seems slow, because one that has slept needs a moment. More than 26 ms each: the level that should bring it under 20, measured again; level 4 when the plain picture needs more than 30.
+- **While driving:** the mean of one second counts, without its slowest picture. Far too slow: a change after 1.4 s; a little too slow: after 2.4 s; on a device that ran well for 30 s until now: after 3.4 s, so that a message on the phone or another short hitch changes nothing. The first 1.5 s of a match and 0.7 s after a pause or a new size do not count. A step goes straight to the level that should be enough. A phone that cannot hold 60 on level 3 gets an even 30, also when our script is what takes the time.
+- **Up again** only at the start of a match, and **always again some day**: a cold start, a hot afternoon or a call look just like a weak phone, and nobody with a good one may be left with the plain picture. It needs time without trouble: 45 s for the first two tries, then 10, 20 and 40 minutes. The better level is measured behind the loading screen first (20 ms at most): a clear yes goes up all the way at once, a no goes back before anybody sees it. After 90 good seconds on a level its old troubles are forgotten.
+- **Remembered** in `prefs.pace` for the next visit (`good`: ms without trouble; `slow`, `tries`: how often a level or 60 a second was too much; `at`: the last trouble, two weeks later one old trouble counts at most). Several players on one screen and replays work with a copy (`app.lend`) and teach it nothing, tests neither.
+- A browser that holds 30 by itself (Safari saving power) is recognised: even the plain picture does not make it quicker, so the sharp one comes back, and nothing is held against the levels in between.
 - The garage in the menu has its own rule and only changes its sharpness.
 
 ## The plain picture (`src/render/plain.js`)

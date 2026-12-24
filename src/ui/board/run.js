@@ -18,10 +18,10 @@ export const robotOf = id => getSpec(id), autoOf = app => app.autos?.some(a => a
 export function play(app, board, go) {
   const cfg = makeCfg(board, prefs.robot, autoOf(app), Store.get().season), { robots, seed, options } = setup(cfg, app.fieldData, robotOf), R = { cfg, id: newId(), real: 0, paused: 0, begun: false, ended: false }, again = () => play(app, board, go);
   return app.play({ mode: 'match', robots: robots.map(({ start, ...r }) => r), seed, options, title: 'board', noRestart: true, more: () => [btn('Start again', again, { ic: 'reset' })], leaveLabel: 'Leave the run',
-    onReady: p => attach(app, p, R), onPause: () => { if (R.begun && !R.ended) R.paused++; }, onEnd: p => go.over(finish(app, p, R), p, again), onLeave: () => { R.ended = true; go.back(); } });
+    onReady: p => attach(app, p, R), frail: () => R.begun && !R.ended && !R.paused && !R.over(), onPause: () => { if (R.begun && !R.ended && !R.over() /* the second and a half between the end and the results is no driving time any more */) R.paused++; }, onEnd: p => go.over(finish(app, p, R), p, again), onLeave: () => { R.ended = true; go.back(); } });
 }
 function attach(app, p, R) {
-  R.rec = p.far ? p.far.record(R.cfg) : new Recorder(p.sim, R.cfg, () => p.manual || p.cmd); const race = R.cfg.board === 'race', step = p.step.bind(p), m = p.sim.match; let last = 0, simAt = 0, was = 0;
+  R.rec = p.far ? p.far.record(R.cfg) : new Recorder(p.sim, R.cfg, () => p.manual || p.cmd); const race = R.cfg.board === 'race', step = p.step.bind(p), m = p.sim.match; let last = 0, simAt = 0, was = 0; R.over = () => m.phase === 'post';
   // How long TELEOP takes on the clock of this device. A break in it (a pause, a page in the background) is not driving time, but it is counted as a pause.
   p.step = dt => { const t = performance.now(), d = (t - last) / 1000, live = m.phase === 'teleop'; last = t; step(dt); if (live) { R.begun = true; if (d < 1) R.real += d; else if (was) R.real += p.sim.time - simAt; } simAt = p.sim.time; was = live; if (R.paused && !R.told && live) { R.told = true; p.hud.toast('You paused, so this run does not count for the leaderboard. You can finish it, or pause and press Start again.', '', 7000); } };
   if (race) raceClock(p, TIPS, () => R.ended ? R.time : null);
