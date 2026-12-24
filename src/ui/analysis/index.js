@@ -9,7 +9,7 @@ import { keysOf } from './keys.js';
 const quiet = f => (...a) => { try { return f(...a); } catch (e) { console.warn('analysis', e); } };
 /** Watches one session. Practice and drills have no analysis. */
 export function attach(app, play) {
-  if (play.analysis || play.practice || play.cfg?.online && !play.sim?.match) return null; const me = play.cfg?.watch || play.cfg?.couch ? -1 : 0, rec = new Recorder(play.sim, { me, balance: play.sim.options?.hiveCalibration || 'official' }), A = play.analysis = { rec, off: false, log: null, at: null }, { event, step } = play;
+  if (play.analysis || play.practice || play.cfg?.online && !play.sim?.match || play.cfg?.guest && !play.cfg.couch /* somebody else drives */) return null; const me = play.cfg?.watch || play.cfg?.couch ? -1 : 0, rec = new Recorder(play.sim, { me, balance: play.sim.options?.hiveCalibration || 'official' }), A = play.analysis = { rec, off: false, log: null, at: null }, { event, step } = play;
   const safe = f => (...a) => { if (!A.off) try { f(...a); } catch (e) { A.off = true; console.warn('analysis', e); } }, ev = safe(e => rec.event(e)), sm = safe(() => rec.sample()); play.event = e => { event.call(play, e); ev(e); }; play.step = dt => { step.call(play, dt); sm(); };
   A.finish = () => { if (A.log || A.off || rec.S.length < 20 || play.sim.joined > 3 /* loaded again in the middle of an online match: half a match would be read wrongly */) return A.log; try { A.log = rec.finish(); } catch (e) { A.off = true; console.warn('analysis', e); } return A.log; }; if (play.cfg?.watch && prefs.view.odds) import('./live.js').then(m => m.bar(play, rec)).catch(e => console.warn(e)); return A;
 }
@@ -25,7 +25,7 @@ function card(app, play, el) {
 }
 /** For the sheet of a stored match in Records: a button, or null when its log is not kept any more. */
 export function recordButton(app, entry, back) { const f = Store.find(entry); if (!f) return null; return btn('Analysis', async () => { const { openAnalysis } = await import('./screen.js'); document.querySelector('.veil')?.remove(); const log = f.log; if (!log) return app.notice('This match cannot be read any more.'); openAnalysis(app, { log, at: f.at, names: f.names, back }); }, { ic: 'chart', cls: 'go' }); }
-let css; const styles = () => css ||= Object.assign(document.head.appendChild(document.createElement('link')), { rel: 'stylesheet', href: new URL('./analysis.css', import.meta.url).href });
+let css; const styles = () => css ||= Object.assign(document.body.appendChild(document.createElement('link')), { rel: 'stylesheet', href: new URL('./analysis.css', import.meta.url).href });
 export function install(app) {
   if (app.analysisOn) return; app.analysisOn = true; styles(); app.analysisCard = quiet((play, el) => card(app, play, el)); /* for result screens of other modes */ const { Play } = app.playMod, create = Play.create, results = app.screens.results;
   Play.create = async (...a) => { const p = await create.apply(Play, a); quiet(attach)(app, p); return p; };

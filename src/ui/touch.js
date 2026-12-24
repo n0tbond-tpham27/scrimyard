@@ -11,6 +11,7 @@ import { put as write, say } from './lang.js';
 const LABEL = { ready: 'Shoot', wait: 'Shoot', empty: 'Empty', wrong: 'Wrong side', far: 'Too far', angle: 'Bad angle', tipping: 'Tipping', jam: 'Jammed', over: 'Shoot', nectar: 'No POLLEN', close: 'Too close', blocked: 'Blocked', moving: 'Shoot', turning: 'Shoot' }, FIRES = ['ready', 'wait', 'over', 'moving', 'turning'];
 const SPIN = { rest: 'Spin up', up: 'Spinning', ready: 'At speed' }; // what the button says about the flywheel
 const TAP = 260, DRAG = 20, CANCEL = 15; // ms, px, px
+/** me: { spec, own: false when the player's own places of the buttons do not apply, on a part of the screen } */
 export function buildTouch(input, me = null) {
   const T = input.touch; Object.assign(T, { lx: 0, ly: 0, rx: 0, ry: 0, fx: 0, fy: 0, hold: {}, burst: 0, aim: null });
   const free = (el, down, move, up) => { let id = null; const end = e => { if (e.pointerId === id) { id = null; up(e, e.type === 'pointerup'); } };
@@ -38,18 +39,18 @@ export function buildTouch(input, me = null) {
 
   const spec = me?.spec, spin = !me || hasWheel(spec) ? hold('e6', 'spin', 'Spin up', 'spin') : null, all = prefs.allButtons, does = !me ? 'FLOWER' : buttonName(spec), flower = does ? hold('e4', 'flower', 'Flower', 'flower') : null, nectar = tap('e5', 'nectar', 'Nectar', 'nectar'), badge = h('em', { 'aria-hidden': 'true' }); nectar.append(badge);
   const drive = (x, y) => { T.lx = x; T.ly = y; }, turn = (x, y) => { T.fx = x; T.fy = y; };
-  const root = h('div', { class: 'touch' + (prefs.swapSticks ? ' swap' : '') + (prefs.oldPlaces ? ' old' : '') + (spin ? '' : ' nospin') }, zone('L', 'Move: drag here', drive), zone('R', 'Turn: drag here', turn),
+  const root = h('div', { class: 'touch' + (prefs.swapSticks ? ' swap' : '') + (prefs.oldPlaces && me?.own !== false ? ' old' : '') + (spin ? '' : ' nospin') }, zone('L', 'Move: drag here', drive), zone('R', 'Turn: drag here', turn),
     all && tap('e1', 'intake', 'Intake', 'intake'), all && tap('e3', 'aim', 'Aim', 'aim'), hold('e2', 'reverse', 'Reverse', 'reverse'), flower, nectar, spin, shoot); spin?.prepend(h('div', { class: 'ring', 'aria-hidden': 'true' }));
   flower?.setAttribute('aria-label', does); root.addEventListener('contextmenu', e => e.preventDefault()); for (const t of ['touchstart', 'touchmove']) root.addEventListener(t, e => { if (e.cancelable && !e.target.closest('.padbar')) e.preventDefault(); }, { passive: false });
   const q = a => root.querySelector(`[data-act=${a}]`), I = q('intake'), A = q('aim'), flag = (b, c, v) => { if (b && b.classList.contains(c) !== !!v) b.classList.toggle(c, !!v); };
 
   // ---- your own layout: every control can be dragged where your thumbs are
-  const items = [...root.querySelectorAll('[data-key]')], where = k => prefs.layout[k] || aside[k] || null, put = b => { const p = where(b.dataset.key); b.style.translate = p ? `${p[0] * view.W}px ${p[1] * view.H}px` : ''; };
+  const items = [...root.querySelectorAll('[data-key]')], where = k => me?.own === false ? null : prefs.layout[k] || aside[k] || null, put = b => { const p = where(b.dataset.key); b.style.translate = p ? `${p[0] * view.W}px ${p[1] * view.H}px` : ''; };
   const top = root.querySelectorAll('.e1,.e3'), old = root.classList.contains('old') && spin, news = [old, ...top].filter(Boolean);
   const place = () => {
     root.style.setProperty('--k', prefs.stickSize); root.parentNode?.style.setProperty('--k', prefs.stickSize); // the display around it reckons with the stick too
-    for (const b of top) b.classList.toggle('was', prefs.oldTop.includes(b.dataset.key) && !!prefs.layout[b.dataset.key]); root.classList.toggle('moved', top.length > 0 && [...top].every(b => prefs.layout[b.dataset.key]));
-    if (!root.classList.contains('editing')) aside = {}; items.forEach(put); if (root.isConnected && Object.keys(prefs.layout).length) for (const b of news) { const k = b.dataset.key; if (!aside[k] && !prefs.layout[k] && (k !== 'e6' || root.classList.contains('old')) && (aside[k] = room(b))) put(b); }
+    for (const b of top) b.classList.toggle('was', me?.own !== false && prefs.oldTop.includes(b.dataset.key) && !!prefs.layout[b.dataset.key]); root.classList.toggle('moved', top.length > 0 && [...top].every(b => prefs.layout[b.dataset.key]));
+    if (!root.classList.contains('editing')) aside = {}; items.forEach(put); if (root.isConnected && me?.own !== false && Object.keys(prefs.layout).length) for (const b of news) { const k = b.dataset.key; if (!aside[k] && !prefs.layout[k] && (k !== 'e6' || root.classList.contains('old')) && (aside[k] = room(b))) put(b); }
   };
   /** Whoever moved buttons may have put one where a newer one stands now (Spin up; Intake and Aim, which stood at the top left before). Then the newer one goes to the nearest place that is free, on its own half and not up at the scoreboard. null: it can stay. */
   let aside = {}, seen = false; function room(spin) {

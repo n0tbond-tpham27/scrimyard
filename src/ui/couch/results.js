@@ -6,12 +6,14 @@ import { stationName, redCard } from '../stats.js';
 import { mountMark, line, VOICE } from '../brand.js';
 import { keysOf } from '../analysis/keys.js';
 import * as Store from './store.js';
+import { badge } from './hud.js';
 
-const COL = { red: 'Red', blue: 'Blue' }, badge = p => h('b', { class: 'cpn', style: { '--pc': p.colour } }, p.name), num = t => parseFloat(t);
+const COL = { red: 'Red', blue: 'Blue' }, num = t => parseFloat(t);
 /** Rows of DriverStats that are worth comparing: more is better (1), less is better (-1), or neither (0). */
 const ROWS = { 'In the CELL': 1, Collected: 1, 'Average cycle': -1, 'Best cycle': -1, Driven: 0, 'Top speed': 0, Fouls: -1 };
 
-function table(s, cards) {
+/** Everybody's numbers side by side. */
+export function table(s, cards) {
   const names = Object.keys(ROWS), of = c => new Map(c.rows), best = k => { if (!ROWS[k] || cards.length < 2) return -1; const v = cards.map(c => { const x = num(of(c).get(k)); return isNaN(x) ? ROWS[k] * -1e9 : x; }), m = ROWS[k] > 0 ? Math.max(...v) : Math.min(...v); return v.filter(x => x === m).length === 1 ? v.indexOf(m) : -1; };
   return h('table', { class: 'tbl cptbl' }, h('thead', {}, h('tr', {}, h('td', {}), s.seats.map(x => h('th', { scope: 'col', class: x.me.alliance }, h('span', {}, x.crew.players.map(badge)), h('small', {}, `${robotName(x.me.spec.id).split(/[,(]/)[0]}, ${stationName(x.me)}`))))),
     h('tbody', {}, names.map(k => { const b = best(k); return h('tr', {}, h('th', { scope: 'row' }, k), cards.map((c, i) => h('td', { class: i === b ? 'top' : '' }, of(c).get(k)))); })));
@@ -31,7 +33,7 @@ export function results(app, s, { again, back, count }) {
   if (!race) setTimeout(() => watchCard(app, s, el), 80); return el;
 }
 /** Everybody gets an analysis of his own robot, in his own words. */
-async function analyse(app, s, seat, el) {
+export async function analyse(app, s, seat, el) {
   const log = s.analysis?.finish(); if (!log) return app.notice('This match is too short for an analysis.'); const { openAnalysis } = await import('../analysis/screen.js'), me = seat.me.index; let page = null;
   openAnalysis(app, { log: { ...log, me }, names: s.sim.robots.map(r => r.spec.name), keys: keysOf({ input: seat.parts.at(-1) }), back: () => { page.replaceWith(el); app.el = el; document.body.classList.add('dark'); app.layout(); }, mount: x => { page = x; el.replaceWith(x); app.el = x; document.body.classList.remove('dark'); } });
 }

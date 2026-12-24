@@ -31,19 +31,22 @@ function list(app) {
 }
 
 function play(app, d) {
-  const S = prefs.setup, a = S.alliance, robots = [{ spec: mySpec(), alliance: a, slot: 1 }]; let run, last = null;
+  const S = prefs.setup, a = S.alliance, robots = [{ spec: mySpec(), alliance: a, slot: 1 }]; let last = null;
   if (needsOpponent(d)) robots.push({ spec: getSpec('gobilda-mecanum') || mySpec(), alliance: other(a), slot: 1, bot: { level: d.defender ? 'worlds' : 'regional', style: 'defense' } });
   launch(app, { mode: 'practice', robots: seats(robots), seed: Math.random() * 1e9 | 0, options: { stage: false }, title: d.name, noReset: true, onLeave: () => list(app), onEnd: s => result(app, d, last, s),
-    onReady: s => {
-      const big = h('b'), sub = h('span'), pips = h('span', { class: 'pips' }, [...Array(d.rounds)].map(() => h('i'))), time = h('b', { class: 'time' }), hud = s.hud;
-      hud.root.classList.add('drilling'); hud.root.append(h('div', { class: 'strip', role: 'timer' }, h('div', {}, big, sub), pips, h('div', { class: 'r' }, time, h('span', {}, d.mode === 'count' ? 'left' : 'total'))));
-      run = new DrillRun(s.sim, d, { onRound: (k, ok) => { pips.children[k - 1].className = ok ? 'ok' : 'no'; if (k < d.rounds) { app.audio.sfx.tick(); hud.say(ok ? 'Next' : 'Time', `Round ${k + 1} of ${d.rounds}`, 800); } app.input.rumble(ok ? .5 : .2, 120); s.placed?.(); }, onDone: r => { last = r; app.audio.sfx.done(); hud.say('Done', null, 0); setTimeout(() => app.session === s && app.finish(), app.testMode ? 0 : 900); } }); s.drill = run; s.placed?.();
-      const set = put, step = s.step.bind(s);
-      const draw = () => { set(big, run.state === 'lead' ? `Round ${Math.min(d.rounds, run.k + 1)}` : run.note || d.name); set(sub, `${d.name}, ${Math.min(d.rounds, run.k + 1)} of ${d.rounds}`); set(time, d.mode === 'count' ? run.left.toFixed(1) : (run.time + (run.state === 'done' ? 0 : run.t)).toFixed(1)); time.classList.toggle('low', run.state === 'go' && run.left < 3); };
-      const mark = d.mark && markZone(s, d.mark, 'LOADING ZONE'), dispose = s.dispose.bind(s); if (mark) s.dispose = () => { mark.dispose(); dispose(); };
-      s.step = dt => { step(dt); draw(); mark?.update(); }; draw(); if (app.testMode) return run.go();
-      hud.say(d.name, d.goal, 0); setTimeout(function tick(n = 3) { if (app.session !== s) return; if (s.paused) return setTimeout(() => tick(n), 300); if (!n) return run.go(); hud.say(String(n), null, 760); app.audio.sfx.tick(); setTimeout(() => tick(n - 1), 760); }, 1700);
-    } });
+    onReady: s => { stage(app, s, d, r => { last = r; }); } });
+}
+/** Puts drill `d` on the FIELD of session `s`: its rounds, the strip at the top, the countdown. done(result) comes just before the session ends. */
+export function stage(app, s, d, done) {
+  let run;
+  const big = h('b'), sub = h('span'), pips = h('span', { class: 'pips' }, [...Array(d.rounds)].map(() => h('i'))), time = h('b', { class: 'time' }), hud = s.hud;
+  hud.root.classList.add('drilling'); hud.root.append(h('div', { class: 'strip', role: 'timer' }, h('div', {}, big, sub), pips, h('div', { class: 'r' }, time, h('span', {}, d.mode === 'count' ? 'left' : 'total'))));
+  run = new DrillRun(s.sim, d, { onRound: (k, ok) => { pips.children[k - 1].className = ok ? 'ok' : 'no'; if (k < d.rounds) { app.audio.sfx.tick(); hud.say(ok ? 'Next' : 'Time', `Round ${k + 1} of ${d.rounds}`, 800); } app.input.rumble(ok ? .5 : .2, 120); s.placed?.(); }, onDone: r => { done(r); app.audio.sfx.done(); hud.say('Done', null, 0); setTimeout(() => app.session === s && app.finish(), app.testMode ? 0 : 900); } }); s.drill = run; s.placed?.();
+  const set = put, step = s.step.bind(s);
+  const draw = () => { set(big, run.state === 'lead' ? `Round ${Math.min(d.rounds, run.k + 1)}` : run.note || d.name); set(sub, `${d.name}, ${Math.min(d.rounds, run.k + 1)} of ${d.rounds}`); set(time, d.mode === 'count' ? run.left.toFixed(1) : (run.time + (run.state === 'done' ? 0 : run.t)).toFixed(1)); time.classList.toggle('low', run.state === 'go' && run.left < 3); };
+  const mark = d.mark && markZone(s, d.mark, 'LOADING ZONE'), dispose = s.dispose.bind(s); if (mark) s.dispose = () => { mark.dispose(); dispose(); };
+  s.step = dt => { step(dt); draw(); mark?.update(); }; draw(); if (app.testMode) return run.go();
+  hud.say(d.name, d.goal, 0); setTimeout(function tick(n = 3) { if (app.session !== s) return; if (s.paused) return setTimeout(() => tick(n), 300); if (!n) return run.go(); hud.say(String(n), null, 760); app.audio.sfx.tick(); setTimeout(() => tick(n - 1), 760); }, 1700);
 }
 function result(app, d, r, s) {
   const before = Rec.drillBest(d.id), isBest = (r.splits.some(x => x.ok) || d.mode === 'count' && r.value > 0) && Rec.addDrill(d.id, prefs.robot, r, better(d)), next = MEDALS[(r.medal ? MEDALS.indexOf(r.medal) : 3) - 1];

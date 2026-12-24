@@ -48,6 +48,7 @@ Tone: simple, friendly, for students of 13 to 18. The player is "bạn". AI driv
 | placement match | trận phân hạng |
 | Leaderboard / Records | Bảng xếp hạng / Kỷ lục |
 | Event / Cup | Giải đấu / Cúp |
+| Tournament (own team, one device) / drive-off | Giải nội bộ / Thi lái lần lượt |
 | Drills / Driving lesson | Bài tập / Bài học lái |
 | Licence, class / Feats | Bằng lái, hạng / Thành tích |
 | Replay | Xem lại, bản xem lại |
@@ -97,3 +98,4 @@ For a native speaker. These are the choices we are least sure of; the first ones
 33. "Zip-tying the last thing" → "Đang rút dây zip-tie cuối cùng"; "3 mm hex key" → "lục giác 3 mm"
 34. "These pages are in English only, and the English text is the one that counts." → "Các trang này chỉ có bản tiếng Anh, và bản tiếng Anh là bản có hiệu lực."
 35. "Wait for me" (quick phrase in a room) → "Chờ mình với"; "I tip, you feed" → "Mình lật, bạn đưa bóng"
+36. "Tournament" → "Giải nội bộ" (so that it differs from Event, "Giải đấu"); "Drive-off" → "Thi lái lần lượt"; "Has to go" → "Phải về"

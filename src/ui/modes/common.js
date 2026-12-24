@@ -6,7 +6,8 @@ import { other } from '../../modes/summary.js';
 export { h, btn, icon, segmented, prefs, allSpecs, getSpec };
 
 let css; // the stylesheet loads with the first mode screen
-export const styles = () => css ||= new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./modes.css', import.meta.url).href; l.onload = l.onerror = ok; document.head.append(l); });
+// The style sheet of a page goes to the end of the body: on the published page style.css stands there too, and of two equal rules the later one counts.
+export const styles = () => css ||= new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./modes.css', import.meta.url).href; l.onload = l.onerror = ok; document.body.append(l); });
 /** Put a full-screen page up. */
 export async function show(app, el, dark = false) { await styles(); app.leave(); app.screen = 'mode'; app.input.active = false; app.mount(el, dark); return el; }
 export const page = (title, back, body, foot, cls = '') => h('main', { class: 'screen opaque mode ' + cls }, h('header', { class: 'topbar' }, back && btn('Back', back, { ic: 'back', cls: 'flat' }), h('h2', {}, title)), body, foot && h('div', { class: 'foot' }, foot));

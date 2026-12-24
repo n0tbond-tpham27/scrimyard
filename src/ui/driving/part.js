@@ -7,7 +7,7 @@ import { put } from '../../driving/keep.js';
 import { among } from '../analysis/charts.js';
 import { base, paths, pairs, balls, spots } from './map.js';
 
-let css; export const styles = () => css ||= new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./driving.css', import.meta.url).href; l.onload = l.onerror = ok; document.head.append(l); });
+let css; export const styles = () => css ||= new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./driving.css', import.meta.url).href; l.onload = l.onerror = ok; document.body.append(l); });
 const pc = v => v == null ? '-' : Math.round(v * 100) + '%', f1 = v => v == null ? '-' : v.toFixed(1), big = t => t[0].toUpperCase() + t.slice(1), sec = (t, cls, ...k) => h('section', { class: 'anpanel ' + cls }, t && h('h3', {}, t), ...k), more = (t, ...k) => h('details', { class: 'anhow drmore' }, h('summary', {}, t), h('div', {}, ...k));
 export const points = (p, small = 'points') => h('b', { class: 'pts' }, h('small', {}, 'about'), String(Math.round(p)), h('small', {}, small));
 /** Watch a moment. t: second of the log. */

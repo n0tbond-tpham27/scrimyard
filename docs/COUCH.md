@@ -22,7 +22,8 @@ Two to four people, one screen, no network. Any mix of controllers; the keyboard
 - Sound: match sounds once; the motors of each driven robot from its own side. Rumble only for the one it concerns.
 - A controller that goes: pause. The same one or any free one takes its place with a button press.
 - The simulation is untouched and runs on the page, never in a worker (`near: true`): the worker takes one command only.
-- Not for touch: there are no touch controls in this mode.
+- Not for touch on the join page. A tournament (TOURNAMENT.md) may give two people at a tablet half of the glass each: `dev: { kind: 'touch' }`, always split screen.
+- `cfg.fixed`: AUTO cannot be skipped. A player's `name` may be a real name: it is shown as typed (`badge` in hud.js).
 
 ## Cost of a split screen
 Shadows are drawn once. Owner's laptop (RTX 5060, live version, two half pictures drawn by hand in the page, 23 December 2026), milliseconds per picture:

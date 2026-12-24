@@ -20,7 +20,7 @@ export function refresh() {
   if (on !== view.turned) { view.turned = on; sheets(on); }
   view.W = on ? h : w; view.H = on ? w : h; return view;
 }
-document.head.addEventListener('load', e => { if (view.turned && e.target.rel === 'stylesheet') sheets(true); }, true); // screens bring their own styles later
+document.addEventListener('load', e => { if (view.turned && e.target.rel === 'stylesheet') sheets(true); }, true); // screens bring their own styles later
 
 // ---- full screen ------------------------------------------------------------------------------------------------------------
 const root = document.documentElement, ask = root.requestFullscreen || root.webkitRequestFullscreen;

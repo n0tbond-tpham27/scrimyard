@@ -24,6 +24,7 @@ Modes start a session with `app.play(cfg)`; `app.play()` without one is an ordin
 | seed, options | passed to createSim (options is merged over the defaults) |
 | watch | nobody drives: input must not write robot.cmd, broadcast camera, `.watching` on the HUD |
 | noReset | the field reset button and key do nothing (drills) |
+| guest | somebody else than the owner of the device drives: nothing goes into records, licence, analysis, "Your driving" or replays (with `couch`: the analysis is there, nothing is kept) |
 | make(app, cfg) | makes the session itself, a class that extends Play (COUCH.md) |
 | more(app) | extra buttons for the pause sheet |
 | onReady(play) | after the scene is built, before the countdown. In practice the mode runs its own countdown |

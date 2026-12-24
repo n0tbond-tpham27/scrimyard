@@ -8,7 +8,7 @@ import { told } from '../../ranked/book.js';
 import { locale } from '../lang.js';
 export { h, btn, icon, segmented, select, page, sheet, robotName, robotPic, getSpec, allSpecs, prefs, savePrefs, scoreCard, TIERS, tierText, band };
 
-let css; export const styles = () => css ||= Promise.all([modeStyles(), new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./ranked.css', import.meta.url).href; l.onload = l.onerror = ok; document.head.append(l); })]);
+let css; export const styles = () => css ||= Promise.all([modeStyles(), new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./ranked.css', import.meta.url).href; l.onload = l.onerror = ok; document.body.append(l); })]);
 export async function show(app, el, dark = false) { await styles(); return showMode(app, el, dark); }
 export const signed = v => v > 0 ? `+${v}` : v < 0 ? `\u2212${-v}` : '\u00b10', pct = p => `${Math.round(p * 100)} %`, day = (t, o = { day: 'numeric', month: 'short' }) => new Date(t).toLocaleDateString(locale(), o);
 export const badge = (i, size) => h('span', { class: 'rk-badge', html: tierBadge(i ?? 0, size, 'biobuzz') });

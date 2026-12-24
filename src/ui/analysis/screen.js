@@ -9,7 +9,7 @@ import { keysOf } from './keys.js';
 import { winLine, fieldMap, timeBar, among, spark, PARTS } from './charts.js';
 
 const TABS = [['sum', 'Summary'], ['line', 'Match'], ['shots', 'Shots'], ['cycle', 'Cycles'], ['drive', 'Driving'], ['vs', 'Compare']], f1 = v => v == null ? '-' : v.toFixed(1), pc = v => v == null ? '-' : Math.round(v * 100) + '%', LV = ['rookie', 'regional', 'worlds'];
-let css; const styles = () => css ||= new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./analysis.css', import.meta.url).href; l.onload = l.onerror = ok; document.head.append(l); });
+let css; const styles = () => css ||= new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./analysis.css', import.meta.url).href; l.onload = l.onerror = ok; document.body.append(l); });
 
 /** Opens the analysis. log: a finished log; names: robots as shown on screen; at: key of the stored match; back(): where "Back" goes. keepScene: the match stays behind the page and comes back with `back`. */
 export async function openAnalysis(app, { log, at = null, names, back, tab = 'sum', me, mount = null, keys = null /* names of the controls, when they are not those of the settings */ }) {

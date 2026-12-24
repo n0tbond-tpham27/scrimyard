@@ -7,7 +7,8 @@ import driving from './vi/driving.js';
 import together from './vi/together.js';
 import lab from './vi/lab.js';
 import online from './vi/online.js';
-export default { ...home, ...modes, ...watch, ...analysis, ...driving, ...together, ...lab, ...online };
+import tourney from './vi/tourney.js';
+export default { ...home, ...modes, ...watch, ...analysis, ...driving, ...together, ...lab, ...online, ...tourney };
 /** Styles that only Vietnamese needs. The headline font of the game knows no Vietnamese letters: another heavy one takes its place. Lines of capitals with marks above and below (Ế, Ộ) need a little more height. */
 export const css = `html[lang=vi]{--disp:"Dela Gothic One","Barlow Semi Condensed","Arial Black",sans-serif}
 html[lang=vi] :is(h1,h2,h3,.disp){line-height:1.22}

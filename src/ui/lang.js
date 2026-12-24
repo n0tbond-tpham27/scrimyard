@@ -83,7 +83,7 @@ let asked = 0;
 export async function choose(l) {
   const me = ++asked; if (l === 'vi' && !D) { const d = await import('./vi.js').catch(e => { console.warn('vi', e); return null; }); if (me !== asked) return now; if (!d) return now; use(d); }
   l = l === 'vi' ? 'vi' : 'en'; if (l === now) return now; now = l; memo.clear(); if (typeof document === 'undefined') return now; document.documentElement.lang = l;
-  if (l === 'vi') { if (!sheet) { sheet = document.createElement('style'); sheet.textContent = css; const f = document.createElement('link'); f.rel = 'stylesheet'; f.href = FONT; document.head.append(sheet, f); } sheet.disabled = false; }
+  if (l === 'vi') { if (!sheet) { sheet = document.createElement('style'); sheet.textContent = css; const f = document.createElement('link'); f.rel = 'stylesheet'; f.href = FONT; document.body.append(sheet, f); } sheet.disabled = false; }
   walk(document.body); watch(); return now;
 }
 /** At the start: what was chosen before, otherwise guess(). */

@@ -9,10 +9,12 @@ import { AutoLine } from '../autoSays.js';
 import { put } from '../lang.js';
 
 const LAMP = { ready: 'Shoot', wait: 'Aiming', spin: 'Spinning up', idle: null, empty: 'Collect POLLEN', nectar: 'NECTAR only: drop it', wrong: 'Go round the HIVE', far: 'Too far', close: 'Too close', blocked: 'HIVE in the way', angle: 'Bad angle', moving: 'Drive slower', turning: 'Turn slower', tipping: 'HIVE tipping', auto: 'AUTO', fires: 'Shooting', next: 'Get ready' };
+/** Number or name of a player in his colour. Names (tournament) are shown as they were typed. */
+export const badge = p => h('b', { class: /^P\d$/.test(p.name) ? 'cpn' : 'cpn nm', translate: 'no', style: { '--pc': p.colour } }, p.name);
 export class SeatHud {
   /** big: the display that everybody shares; names: ['P1'] or ['P1', 'P2'] with their colours */
   constructor({ big, crew, station, drop }) {
-    this.clock = big.clock; this.phase = big.phase; this.drop = false; this.n = 0; const badge = p => h('b', { class: 'cpn', style: { '--pc': p.colour } }, p.name);
+    this.clock = big.clock; this.phase = big.phase; this.drop = false; this.n = 0;
     this.slots = [0, 1, 2, 3].map(() => h('i', { class: 'slot' })); this.lamp = h('div', { class: 'lamp' }); this.chips = h('div', { class: 'cpchips' }); this.toastBox = h('div', { class: 'cptoasts', role: 'status', 'aria-live': 'polite' }); this.banner = h('div', { class: 'cpsay', hidden: true });
     this.own = h('div', { class: 'cpown' }, h('div', { class: 'cpwho' }, crew.map(badge)), h('div', { class: 'slots' }, this.slots), this.lamp);
     this.root = h('section', { class: 'cseat', 'aria-label': `${crew.map(p => p.name).join(' and ')}, ${station}`, style: { '--pc': crew[0].colour } }, this.banner, h('div', { class: 'cpfoot' }, this.toastBox, this.legend = h('div', { class: 'cplegend', hidden: true }), this.tip = h('div', { class: 'fprompt', role: 'status', hidden: true }), this.chips, this.own));

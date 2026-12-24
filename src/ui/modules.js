@@ -5,6 +5,7 @@ export const MODULES = [
   { id: 'ranked', tab: 'compete', name: 'Climb', ic: 'chart', line: 'Against AI drivers, whenever you like: a rating of your own', load: () => import('./ranked/index.js') },
   { id: 'board', tab: 'compete', name: 'Leaderboard', ic: 'podium', line: 'One for each robot: full match alone, or the race to 3 TIPS', load: () => import('./board/index.js') },
   { id: 'together', tab: 'compete', name: 'Play together', ic: 'link2', line: 'With and against friends: on this device or online', load: () => import('./together.js') },
+  { id: 'tourney', tab: 'compete', name: 'Tournament', ic: 'bracket', line: 'For your team at one device: who drives best?', load: () => import('./tourney/index.js') },
   { id: 'online', tab: '' /* reached through Play together */, name: 'Online', ic: 'link2', line: 'Drive with and against people in a room', load: () => import('./online.js') },
   { id: 'event', tab: 'compete', name: 'Event', ic: 'cup', line: 'Qualification matches, alliance selection, playoffs', load: () => import('./modes/event.js') },
   { id: 'draft', tab: 'compete', name: 'Draft', ic: 'draft', line: 'Pick the robots, then play the match', load: () => import('./modes/draft.js') },

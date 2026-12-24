@@ -12,7 +12,7 @@ export const openToday = async app => (await import('./today.js')).open(app), op
 export const status = async () => { const [t, l] = await Promise.all([import('./today.js'), import('./licence.js')]); return { today: t.status(), licence: l.status() }; };
 
 /** Start watching a session right after it was built. Safe to call for every session; returns the Run or null. */
-export function attach(app, play) { if (play.progress) return play.progress; if (play.cfg?.watch || play.cfg?.couch /* nothing counts there */ || !play.me) return null; try { return play.progress = new Run(app, play); } catch (e) { console.warn('progress', e); return null; } }
+export function attach(app, play) { if (play.progress) return play.progress; if (play.cfg?.watch || play.cfg?.couch || play.cfg?.guest /* nothing counts there */ || !play.me) return null; try { return play.progress = new Run(app, play); } catch (e) { console.warn('progress', e); return null; } }
 
 /** The screen after a session. full() must return the game's detailed results element. Knows ordinary matches, rematches, modes, drills and online rooms. */
 export function results(app, play, full) {

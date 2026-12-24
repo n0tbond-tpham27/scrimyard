@@ -81,7 +81,9 @@ const app = {
   walkHud() { this.overlay?.remove(); this.overlay = null; this.session?.hideHud(false); this.pad.nav.hud = true; }, leaveHud() { this.pad.nav.hud = false; this.resume(); },
   hudButtons() { return [...this.session?.hud.root.querySelectorAll('button') || []].filter(b => !b.closest('.touch,.corner') && b.getClientRects().length); },
   async openModule(m) { if (this.busy) return; try { const x = await m.load(); await x.open(this); } catch (e) { console.error(e); this.notice(`${m.name} did not load. Check your connection and try again.`); } },
-  notice(t) { const e = h('p', { class: 'notice', role: 'status' }, t); ui.append(e); setTimeout(() => e.remove(), Math.max(4000, 55 * t.length)); },
+  notice(t) { const e = h('p', { class: 'notice', role: 'status' }, t), was = [...ui.querySelectorAll('.notice.said')]; e.classList.add('said'); for (const x of [...was]) if (x.textContent === e.textContent) { x.remove(); was.splice(was.indexOf(x), 1); } ui.append(e);
+    const up = e.offsetHeight + 8; was.slice(0, -2).forEach(x => x.remove()); for (const x of was.slice(-2)) { x.up = (x.up || 0) + up; x.style.marginBottom = x.up + 'px'; } // the older ones move up, three at most
+    setTimeout(() => e.remove(), Math.max(4000, 55 * t.length)); },
   mute() { prefs.audio.mute = !prefs.audio.mute; save(); this.audio.applyVolume(); this.session?.hud.syncButtons(); },
   fullscreen() { toggleFull(); },
   /** English or Vietnamese, at once and for the next visits. */

@@ -5,11 +5,11 @@ import { Hands } from '../../driving/hands.js';
 import { h, btn, icon } from '../dom.js';
 
 const quiet = f => (...a) => { try { return f(...a); } catch (e) { console.warn('replay', e); } };
-let css; export const styles = () => css ||= new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./replay.css', import.meta.url).href; l.onload = l.onerror = ok; document.head.append(l); });
+let css; export const styles = () => css ||= new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./replay.css', import.meta.url).href; l.onload = l.onerror = ok; document.body.append(l); });
 const newId = () => 'f' + Date.now().toString(36) + (crypto.getRandomValues(new Uint32Array(1))[0] % 46656).toString(36);
 
 /** Film one session. Practice and drills are not matches. */
-export function attach(app, play) { if (play.film || play.practice || play.sim?.mode !== 'match' || !play.analysis) return; const f = play.film = { cam: film(play.sim), done: null }; if (play.cfg?.watch || play.cfg?.couch) return; const H = f.hands = new Hands(), { step } = play; play.step = dt => { step.call(play, dt); if (play.sent) H.add(Math.floor(play.sim.steps / 4), play.sent, play.me.yaw); }; }
+export function attach(app, play) { if (play.film || play.practice || play.sim?.mode !== 'match' || !play.analysis || play.cfg?.guest) return; const f = play.film = { cam: film(play.sim), done: null }; if (play.cfg?.watch || play.cfg?.couch) return; const H = f.hands = new Hands(), { step } = play; play.step = dt => { step.call(play, dt); if (play.sent) H.add(Math.floor(play.sim.steps / 4), play.sent, play.me.yaw); }; }
 /** The finished film of the match on screen, or null. The first call also stores it. */
 function finished(play) {
   const f = play.film; if (!f || f.done) return f?.done || null; const log = play.analysis?.finish(), m = play.sim.match; if (!log?.done || f.cam.broken || play.aborted) return null;
