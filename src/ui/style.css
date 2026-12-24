@@ -500,3 +500,4 @@ textarea{border:0;border-radius:0;padding:11px 13px;background:var(--wax);color:
 .langs{position:absolute;right:calc(var(--pad) + var(--sar) + 54px);top:calc(12px + var(--sat));display:flex;align-items:center;z-index:2;pointer-events:auto}.langs button{min-height:44px;min-width:44px;padding:0 9px;font-weight:600;font-size:16px;white-space:nowrap}.langs button+button::before{content:"/";margin:0 9px 0 -12px;font-weight:500;display:inline-block;text-decoration:none}.langs [aria-pressed=true]{font-weight:700}.langs [aria-pressed=true]:first-child,.langs [aria-pressed=true]{text-decoration:underline 2.5px;text-underline-offset:5px}
 @media (orientation:portrait){.langs{right:calc(var(--pad) + var(--sar) - 9px);top:calc(100px + var(--sat))}}
 @media (orientation:landscape) and (min-height:521px){.langs{right:calc(var(--pad) + var(--sar) - 9px);color:var(--wax);z-index:21}}
+@media (max-width:560px) and (orientation:portrait){.garage .bars dd{white-space:normal}}

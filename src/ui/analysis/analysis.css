@@ -47,3 +47,4 @@
   .anlive{width:200px;top:calc(70px + var(--sat));font-size:14px;padding:1px 8px}
 }
 @media (max-width:560px){.anadv{grid-template-columns:62px minmax(0,1fr)}.anadv .btn{grid-column:2;justify-self:start}}
+@media (max-width:380px) and (orientation:portrait){.an .topbar .seg button{padding:0 2px;font-size:15px}}

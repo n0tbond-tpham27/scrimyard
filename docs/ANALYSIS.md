@@ -42,71 +42,70 @@ Order: `gen` -> `export.mjs` -> `train.py` (writes model.js and test/analysis-sa
 - **Shot:** logistic, per robot distance, angle, speed and steadiness; common terms for load, defender, turning. Silent (null) outside the distances that were tried and for robots without data.
 - **Next action:** change of the expected margin per second during orders given at random, with 90 % intervals over orders. No model, a table.
 
-Numbers of 23 December 2026, with the AI drivers and the aiming of that day: 877 matches (282 plain, 167 explore, 148 mixed, 280 flaw; 780 in Chrome, 97 in Node), 140,183 seconds, 106,990 shots in matches and 5,400 volleys on the firing range. 703 matches for training, 174 for the test, split by match.
+Numbers of 24 December 2026, with the AI drivers of SIM 6: 1,233 matches (295 plain, 163 mixed, 523 explore, 252 flaw; all in Node, `test/ranked/night.mjs`), 197,125 seconds, 159,025 shots in matches and 5,400 volleys on the firing range (of 23 December; aiming has not changed since). 979 matches for training, 254 for the test, split by match. Four of ten are explore matches, because the table "Next action" had too few; train and test have the same mix.
 
-**Is that enough? The model before had 2,386 matches.** Both on the same new matches, in five parts, each tried on the part it was not trained on (`compare.py`):
+**Old and new model on the same new matches,** in five parts, each tried on the part it was not trained on (`compare.py`; "old" = 877 matches of the drivers of 23 December):
 
 | | chance to win: log loss | in TELEOP | points still to come: RMSE | in TELEOP | average error |
 |---|---|---|---|---|---|
-| score and time only | 0.365 | 0.298 | | | |
-| old model, 2,386 matches of the old drivers | 0.302 | 0.236 | 29.1 | 20.6 | -12.6 |
-| **new, about 700 matches of the new drivers** | **0.303** | **0.238** | **23.6** | **16.7** | **-0.1** |
-| old and new matches together | 0.302 | 0.237 | 26.5 | 18.5 | -8.8 |
+| score and time only | 0.328 | 0.264 | | | |
+| old model | 0.270 | 0.213 | 25.2 | 18.3 | +3.6 |
+| **new** | **0.270** | **0.213** | **24.1** | **16.7** | **-0.1** |
+| old and new matches together | 0.270 | 0.213 | 24.2 | 16.8 | +1.0 |
 
-- The chance to win is as good as before (difference -0.003 to +0.001, 95 % over matches). Expected points are clearly better: the old model expected 12.6 points too few, because the drivers now score more.
-- Trained on 150, 300, 450, 600, 701 matches: log loss 0.308, 0.304, 0.304, 0.304, 0.303, RMSE 24.3, 23.8, 23.8, 23.7, 23.6. More matches would bring next to nothing here.
-- Too few for "Next action": 3,592 orders instead of 10,973, so its intervals are about 1.7 times as wide, and five of 35 cells are empty. As narrow as before needs about 350 more explore matches: `gen.mjs --from=700 --to=2100 --kind=explore`, about 3 h of one core on a quiet machine.
+- The chance to win is as good as before (difference -0.0005 to +0.0008, 95 % over matches). Points still to come fit the new drivers better.
+- Trained on 150, 300, 450, 600, 986 matches: log loss 0.275, 0.271, 0.271, 0.271, 0.270, RMSE 24.8, 24.4, 24.3, 24.2, 24.1. More matches would bring next to nothing here.
+- "Next action" now rests on 10,932 orders (before 3,592), all 34 cells that can be judged are filled (before 30), and the intervals of cells that were there before are about 0.6 times as wide. A FLOWER is still the least certain: 39 to 163 orders per cell, because it is full only once.
 
-Tried on the 174 test matches. Compare the lines of a table with each other, not with older numbers: the mix of matches is another one.
+Tried on the 254 test matches. Compare the lines of a table with each other, not with older numbers: the mix of matches is another one.
 
 | chance to win, test matches | log loss | Brier | in TELEOP: log loss | Brier |
 |---|---|---|---|---|
 | always 50 % | 0.693 | 0.247 | 0.693 | 0.247 |
-| score difference and time only | 0.377 | 0.123 | 0.311 | 0.099 |
-| **this model** | **0.304** | **0.098** | **0.236** | **0.073** |
-| boosted trees, not used | 0.315 | 0.100 | 0.248 | 0.075 |
-| this model on its training matches | 0.306 | 0.099 | | |
+| score difference and time only | 0.363 | 0.119 | 0.304 | 0.097 |
+| **this model** | **0.309** | **0.101** | **0.252** | **0.081** |
+| boosted trees, not used | 0.316 | 0.102 | 0.262 | 0.082 |
+| this model on its training matches | 0.258 | 0.084 | | |
 
-Better than score and time by 0.062 to 0.085 log loss (95 %, drawn over matches). Said and happened, in tenths: 1.6/0.9, 15/13, 25/22, 35/31, 45/41, 54/57, 65/69, 75/78, 85/87, 98/99 %. Mean gap 1.9 points of percentage.
-Weak: the first minute (log loss 0.52 with more than 120 s left, score and time 0.59), because it has to find out who is strong; mixed teams (0.35).
+Better than score and time by 0.044 to 0.066 log loss (95 %, drawn over matches). That the training matches look so much easier is the luck of this split: score and time alone also do worse on these test matches (0.363 against 0.328 on all), and in five parts tried and trained matches come out alike (0.270). Said and happened, in tenths: 1.3/1.7, 15/20, 25/28, 35/37, 45/45, 54/54, 65/63, 75/72, 85/80, 99/98 %. Mean gap 1.3 points of percentage.
+Weak: the first minute (log loss 0.49 with more than 120 s left, score and time 0.55), because it has to find out who is strong.
 
 | points still to come | typical error (RMSE) | in TELEOP |
 |---|---|---|
-| time left only | 37.4 | 30.7 |
-| own pace times time left | 50.9 | 40.4 |
-| **this model** | **24.5** (23.1 on training matches) | **17.1** |
-| boosted trees, not used | 22.9 | 16.4 |
+| time left only | 38.8 | 31.0 |
+| own pace times time left | 47.7 | 35.6 |
+| **this model** | **24.3** (23.9 on training matches) | **16.7** |
+| boosted trees, not used | 22.0 | 15.4 |
 
 | shot goes in | log loss | Brier |
 |---|---|---|
-| always 91 % | 0.299 | 0.080 |
-| robot and steadiness | 0.257 | 0.071 |
-| **this model** | **0.230** | **0.064** |
-| boosted trees, not used | 0.221 | 0.061 |
+| always 91 % | 0.300 | 0.081 |
+| robot and steadiness | 0.242 | 0.067 |
+| **this model** | **0.217** | **0.060** |
+| boosted trees, not used | 0.209 | 0.057 |
 
-On the 21,535 shots of the test matches, without the range: 90.8 % went in, this model says 90.4 % (log loss 0.234), the old one 88.6 % (0.239).
+**Shots on the move**, test matches and range: 0.4 to 0.8 m/s 92 % went in and the model says 94 % (707 shots), above that 92 and 94 % (301). Before 23 December only 118 shots above 0.4 m/s were in the match data, and 46 % of them went in (ROBOT_PHYSICS.md, "On the move").
 
-**Shots on the move** were the weak spot: before 23 December only 118 shots above 0.4 m/s were in the match data, and 46 % of them went in. The cause was in the aiming (ROBOT_PHYSICS.md, "On the move"). Now there are 1,669, nearly all by Hard drivers, 94 % went in and the model says 94 % (the old one 89 %). On the firing range, where half of the volleys change direction while firing: 95 % standing, 93 % above 0.4 m/s (before, without changes of direction: 94 and 89 %).
-
-Next action, more than 30 s left, points of margin per 10 s against what the bot would have done: shoot with 1 ball -4.6 (-6.9 to -2.7), with 2 -0.4 (-2.4 to 1.8), with 3 or 4 +6.3 (3.8 to 9.5); collect with 2 on board +2.6 (-1.1 to 6.1); defend -4 to -7; park -8 to -9; go to a FLOWER with an empty robot -7.7 (-14 to -1), with 1 ball too close to call. 90 % intervals; in a table of 30 cells some lie outside by luck. Of the signs that were clear before, all but one are the same: defending with an empty robot in the last 30 s was -1.7 and is now 0.1 (-1.5 to 1.7).
+Next action, more than 30 s left, points of margin per 10 s against what the bot would have done: shoot with 1 ball -4.5 (-5.9 to -3.2), with 2 -0.8 (-2.2 to 0.8), with 3 or 4 +7.4 (5.9 to 8.9); collect with 1 or 2 on board +1.3 and +1.1, too close to call; defend -5 to -7; park -8 to -10; go to a FLOWER with an empty robot **+7.6 (1.7 to 12.9)**, with balls on board too close to call. 90 % intervals; in a table of 34 cells some lie outside by luck. One clear sign turned round: the FLOWER with an empty robot was -7.7 (-14 to -1) with the drivers that stood beside it; now that they line up at once it is worth the trip. Collecting with an empty robot (+2.0 before) is now +0.3 (-0.7 to 1.2), nothing against what the bot does anyway. All other signs that were clear before are the same.
 
 ## Is the advice true?
-Matches 10000 to 10279 with the new drivers: 1,120 Medium bots, half of them with one weakness by lot (78 to 108 robots per weakness, 90 % intervals). The factors of the rules were set earlier, on other matches with other drivers; only the Medium numbers and the models they compare with come partly from these matches. "Cost" = balls they really made less than bots without it, times 2.6 points.
+Matches 10000 to 10252 with the drivers of SIM 6: 1,008 Medium bots, half of them with one weakness by lot (71 to 98 robots per weakness, 90 % intervals). The factors of the rules were set earlier, on other matches with other drivers; only the Medium numbers and the models they compare with come partly from these matches. "Cost" = balls they really made less than bots without it, times 2.6 points.
 
 | weakness | really cost | rule says, on average | right rule on top | among the advice |
 |---|---|---|---|---|
-| 1 ball a load | 29 +- 2 | 22 | 96 % | 100 % |
-| 2 balls a load | 9 +- 2 | 9 | 84 % | 100 % |
-| 3 s of extra aiming | 35 +- 2 | 29 | 100 % | 100 % |
-| shaky aim | 21 +- 3 | 21 | 89 % | 90 % |
-| 42 % of full speed | 21 +- 2 | 18 | 94 % | 100 % |
-| long pauses | 34 +- 2 | 25 | 83 % | 100 % |
+| 1 ball a load | 32 +- 2 | 22 | 100 % | 100 % |
+| 2 balls a load | 13 +- 2 | 9 | 83 % | 100 % |
+| 3 s of extra aiming | 38 +- 2 | 34 | 99 % | 99 % |
+| shaky aim | 22 +- 3 | 21 | 95 % | 97 % |
+| 42 % of full speed | 21 +- 2 | 20 | 99 % | 100 % |
+| long pauses | 34 +- 2 | 30 | 89 % | 100 % |
 
-So the rules still find the right habit and promise about what it is worth or less; for single balls, slow aiming and pauses they are a quarter too careful.
-Bots without a weakness are told "slow collecting" in 11 %, "small loads" 12 %, "a long way" 9 %, "misses" 7 % of matches. These robots really had 16, 11, 8 and 7 points less than the others and were told 20, 11, 6 and 8: mostly a bad match, not a false alarm.
-Second check, mixed matches with a load limit by lot (`check_advice.py`): limit 1 cost 14 (weak) and 30 (strong), told 16 and 24; limit 2 cost 6 and 12, told 4 and 7; limit 3 cost 0 and 5, told 0 and 1.
+So the rules still find the right habit and promise what it is worth or less; for small loads they are a third too careful.
+Bots without a weakness are told "slow collecting" in 11 %, "small loads" 9 %, "a long way" 8 %, "misses" 4 % of matches. These robots really had 15, 10, 11 and 10 points less than the others and were told 16, 12, 8 and 7: mostly a bad match, not a false alarm.
+Second check, mixed matches with a load limit by lot (`check_advice.py`): limit 1 cost 16 (weak) and 35 (strong), told 18 and 23; limit 2 cost 6 and 14, told 3 and 8; limit 3 cost 2 and 6, told 0.
+Medium bots stand still less than before (Chilicola v2 9 s a match instead of 13), because they no longer wait beside FLOWERS. So with Chilicola v2 "standing still" is said from about 14 s on instead of 19.
 A robot counts as defending (`guard`) when it was next to opponents for 32 s, drove more metres towards them than they towards it, and brought fewer than 6 loads. Tried on 3 bot matches only: defenders 1.1 to 2.2 times as many metres, others at the same time in contact 0.5 to 0.9.
-Defence: each opposing defender cost a robot 4.0 points (2.1 to 5.8, 817 robots in plain matches; with the old drivers 4.9). Not tested by lot: waiting for a TIP, bad places, stopping early, leftovers.
+Defence, measured on 23 December (817 robots in plain matches): each opposing defender cost a robot 4.0 points (2.1 to 5.8). Not tested by lot: waiting for a TIP, bad places, stopping early, leftovers.
 The first version of the small-load rule claimed several times too much. Never add a rule without such a check.
 
 ## Limits

@@ -13,5 +13,4 @@ export const css = `html[lang=vi]{--disp:"Dela Gothic One","Barlow Semi Condense
 html[lang=vi] :is(h1,h2,h3,.disp){line-height:1.22}
 html[lang=vi] :is(h1,h2,h3,.disp,.banner,.foulcard b,.who b){word-spacing:.12em}
 html[lang=vi] :is(.side.me>span)::after{content:"Bạn"}
-html[lang=vi] .garage .bars dd{white-space:normal}
 @media (max-height:520px) and (orientation:landscape){html[lang=vi] .bdmine>:not(.bdrow){grid-column:1/-1}html[lang=vi] .bdmine:has(>.bdrow)>:not(.bdrow){grid-column:1}html[lang=vi] .bdmine>b.none{font-size:19px}}`;

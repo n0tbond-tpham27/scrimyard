@@ -109,7 +109,7 @@ function warm(p) {
   if (s?.rpm || a?.ok) p.rpm = s?.rpm || a.rpm; if (p.cmd.spin && !p.cmd.shoot && p.rpm && p.robot.telemetry.flywheelRPM > 1.01 * p.rpm) p.cmd.spin = false;
 }
 function* plan(p) {
-  p.speed = Math.min(1, p.speed / 0.85); p.spot = null; p.exact = true; p.settle = Math.min(p.settle, 0.08); p.K = { ...p.K, push: 1, tol: 0.04 }; p.outV = 0.9; p.fullFor = p.tipFor = 0; p.pace = 0.14; p.outAt = -9;
+  p.speed = Math.min(1, p.speed / 0.85); p.spot = null; p.exact = p.places = true; p.settle = Math.min(p.settle, 0.08); p.K = { ...p.K, push: 1, tol: 0.04 }; p.outV = 0.9; p.fullFor = p.tipFor = 0; p.pace = 0.14; p.outAt = -9;
   for (;;) {
     const a = decide(p); if (a.do === 'park') break;
     if (a.do === 'shoot') {

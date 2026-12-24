@@ -50,18 +50,19 @@ Drive = from one event (pickup, last shot of a load) to the next. "Longer" = sho
 
 A habit stands out when it is 1.2 times as far from the middle bot as the worst of ten bots (`REF`) and costs 3 points, or 1.3 times that far. Each needs a number of cases (`few`); a very clear one (2.4 times) six tenths of them. Only a habit with a price can be the headline.
 
-## How well it names habits (23 December 2026)
-Bots were given one habit each (`src/driving/habits.mjs`), 98 matches (`gen.mjs --from --to --habits`, films in the folder that `check.mjs` names). `src/driving/score.mjs` takes yardstick and prices from one half of the matches and judges the other half, then the other way round, so nothing is judged by itself. Matches before number 500 hold a first form of five habits; those robots are left out.
+## How well it names habits (24 December 2026, SIM 6)
+Bots were given one habit each (`src/driving/habits.mjs`), 144 matches with the AI drivers of SIM 6 (`gen.mjs --from=1000 --to=1144`; `FILMS=<folder>/` tells `check.mjs` and `score.mjs` where the films are). `src/driving/score.mjs` takes yardstick and prices from one half of the matches and judges the other half, then the other way round, so nothing is judged by itself.
 
-| | one match | six matches |
-|---|---|---|
-| the right habit is named (244 robots, 18 habits) | 77 % | 89 % comes back, 74 % first |
-| other habits beside it | 0.9 | 0.4 |
-| robots without a habit: told nothing | 53 % (0.67 habits each) | 95 % |
+| | one match | six matches | before (98 matches, older bots) |
+|---|---|---|---|
+| the right habit is named (370 robots, 18 habits) | 83 % | 95 % comes back, 85 % first | 77 %; 89 %, 74 % |
+| other habits beside it | 1.0 | 0.35 | 0.9; 0.4 |
+| robots without a habit: told nothing | 65 % (0.45 habits each) | 98 % | 53 %; 95 % |
 
-Best (92 to 100 %): zigzag, slow start, stopping to turn, far places, watching the TIP, late trigger, jitter, never sideways. Middle (67 to 89 %): creeping, early braking, half speed, stops, wrong ball, turning back. Weak: leaving with room 58 %, hitting walls 50 %, driving past the place 44 %, cutting corners over the bars 20 %. Always the same lane and "slow when defended" are seldom certain in one match.
-Points told against points really missing: 15 and 15 (zigzag), 9 and 10 (slow start), 21 and 23 (far places), 24 and 27 (half speed), 13 and 15 (turning back), 19 and 22 (creeping), 12 and 15 (early braking), 16 and 25 (wrong ball); each really +- 4 to 8.
-Hits: 77 % of those that are said were a collision in the physics (0.5 m/s gone within 0.05 s); of pushes into a wall 41 % are seen, slow ones look like braking. Of the drives back 30 % are seen, of the drives past the place 49 %; the others were too short, or an opponent was near.
+Best (100 %): zigzag, slow start, half speed, late trigger, jitter, never sideways, watching the TIP. Middle (80 to 86 %): stopping to turn, wrong ball, stops, early braking, leaving with room, hitting walls. Weak: turning back 70 %, cutting corners over the bars 67 %, creeping 62 %, far places 60 %, driving past the place 45 %. Always the same lane and "slow when defended" are seldom certain in one match.
+Points told against points really missing: 14 and 15 (zigzag), 17 and 16 (slow start), 8 and 12 (far places), 24 and 23 (half speed), 11 and 16 (turning back), 9 and 23 (creeping), 12 and 14 (early braking), 33 and 40 (wrong ball), 6 and 14 (stops), 10 and 13 (leaving with room), 11 and 14 (hitting walls); each really +- 4 to 7. Turning first and driving then cost nothing that could be measured (-2 +- 6), so it has no price any more; standing still, leaving with room, hitting things, never sideways and turning to and fro have one now.
+What changed for the player: bots stand still less (1.7 s a match instead of 2.9) and leave with a fuller robot, so these two habits stand out sooner. Prices are shares of the points of a robot; most are lower than before, because the measurement is a different, larger one (range of the old and new prices overlap for 8 of 11).
+Hits: 72 % of those that are said were a collision in the physics (0.5 m/s gone within 0.05 s); of pushes into a wall 42 % are seen, slow ones look like braking. Of the drives back 30 % are seen, of the drives past the place 35 %; the others were too short, or an opponent was near.
 "Six matches" are drawn from different robots with the same habit, several times from the same few, so take them as a rough number. Bots are not people: no film of a real driver has been judged yet.
 **New measure or changed bots:** run `check.mjs 0 999 --ref`, `score.mjs`, both tests. After new bots in master the matches have to be played again before the yardstick is made again.
 **Cost:** 50 to 140 ms of processor time a match on the server; in Chrome 0.5 to 1.2 s beside other work, 1.1 to 4.6 s with a sixth of the processor.
