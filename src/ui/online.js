@@ -26,6 +26,8 @@ const OFFLINE = ['solo', 'robots', 'you', 'compete'];
 /** Where the Play tab (lobbyTab) and Back out of another page (menuTab) lead */
 const tabShown = (app, tab) => { if (['solo', 'play'].includes(tab)) app.lobbyTab = tab; app.menuTab = OFFLINE.includes(tab) ? tab : 'play'; };
 let session = null, beat = null, mounted = null, lastWhy = '', stopSearch = null;
+/** The code of an invite link until somebody is logged in. Not in the address: ui/back.js keeps several entries of that. The tab remembers it, for a reload during sign-up. */
+let code = null; const invited = v => { try { if (v === undefined) return code ?? sessionStorage.getItem('scrimyard.join'); if (v === null) sessionStorage.removeItem('scrimyard.join'); else sessionStorage.setItem('scrimyard.join', v); } catch {} return code = v ?? (v === undefined ? code : null); };
 const ranked = () => session && !session.closed && session.transport === 'server';
 const p2p = () => !serverBuild() && friendsOn();
 export const currentSession = () => session;
@@ -38,9 +40,10 @@ export function open(app, options = {}) {
   const { friend = '', back = null, server: at = null, authenticate = false } = options;
   let { join = null, note = '', tab = '' } = options;
   if (PUBLIC_MULTIPLAYER) {
-    const invite = new URL(location.href).searchParams.get('join');
-    if (invite !== null) {
-      const code = cleanCode(invite);
+    const url = new URL(location.href);
+    if (url.searchParams.has('join')) { invited(url.searchParams.get('join')); url.searchParams.delete('join'); history.replaceState(history.state, '', url); }
+    if (invited() !== null) {
+      const code = cleanCode(invited());
       if (code.length === 4) join = code;
       else note = 'That room code is incomplete. Ask for the link again, or type the code.';
     }
@@ -78,7 +81,7 @@ export function boot(app) {
     return true;
   }
   const code = cleanCode(url.searchParams.get('join'));
-  if (code.length === 4) { url.searchParams.delete('join'); history.replaceState(null, '', url); }
+  if (code.length === 4) { url.searchParams.delete('join'); history.replaceState(history.state, '', url); }
   else if (!wasPlaying()) return false;
   open(app, { join: code.length === 4 ? code : null });
   return true;
@@ -86,7 +89,7 @@ export function boot(app) {
 
 /** A link #join=CODE or #friend=..., or this page was reloaded while it was in a room. */
 function bootFriends(app) {
-  const take = () => { const m = /[#&](join|friend)=([\w-]+)/.exec(location.hash); if (!m) return null; const rest = location.hash.replace(m[0], '').replace(/^&/, '#'); history.replaceState(null, '', location.pathname + location.search + (rest === '#' ? '' : rest)); return m[1] === 'friend' ? { friend: m[2] } : cleanRoomCode(m[2]).length === CODE_LENGTH ? { join: cleanRoomCode(m[2]) } : { note: 'That link is not complete. Ask for it again, or type the code.' }; };
+  const take = () => { const m = /[#&](join|friend)=([\w-]+)/.exec(location.hash); if (!m) return null; const rest = location.hash.replace(m[0], '').replace(/^&/, '#'); history.replaceState(history.state, '', location.pathname + location.search + (rest === '#' ? '' : rest)); return m[1] === 'friend' ? { friend: m[2] } : cleanRoomCode(m[2]).length === CODE_LENGTH ? { join: cleanRoomCode(m[2]) } : { note: 'That link is not complete. Ask for it again, or type the code.' }; };
   const l = take(); if (session && !session.closed) { if (l) leaveOnline().then(() => open(app, l)); return !!l; } const back = wasIn(); if (!l && !back) return false; open(app, l && !(back && l.join === back.code) ? l : { back }); return true;
 }
 /** One session between browsers: what has to go on whatever screen is up. */
@@ -229,13 +232,7 @@ function atServer(root, { app, at, tab, join, note, authenticate, onStart, show,
   });
   const enter = () => {
     if (gone() || !root.isConnected || !S.up) return;
-    if (PUBLIC_MULTIPLAYER) {
-      const url = new URL(location.href);
-      if (url.searchParams.has('join')) {
-        url.searchParams.delete('join');
-        history.replaceState(null, '', url);
-      }
-    }
+    invited(null);
     if (join) { if (PUBLIC_MULTIPLAYER) S.inLobby('join', { code: join }); else S.join(join); join = null; } else if (app.wantMode && S.self) S.inLobby('mode', app.wantMode);
     app.wantMode = null;
   };

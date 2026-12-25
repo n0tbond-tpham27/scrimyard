@@ -25,18 +25,21 @@ export const ACTIONS = {
 };
 const DEF = {
   keys: 2, /* which set of default keys and buttons these settings were made with (saved.js, renew) */ oldPlaces: false, oldTop: [], /* which of e1 and e3 (Intake, Aim) had been moved while they stood at the top left: those are measured from there */ /* touch buttons were moved while there were three beside Shoot: those stay where they are */
+  lang: '', /* the language that was chosen: en or vi; empty: not chosen (lang.js) */
   robot: 'lambdabot', variant: {}, garageFilter: 'all',
   setup: { mode: 'match', practiceBots: false, alliance: 'red', slot: 1, start: null, turn: 0, auto: '', driveAuto: false, partner: 'auto', partnerLevel: 'regional', opp1: 'auto', opp2: 'auto', oppLevel: 'regional', defence: 'none', calibration: 'official' },
   view: { camera: 'driver', centric: 'field', map: !(matchMedia('(pointer: coarse)').matches || innerWidth < 760), telemetry: false, path: true, fov: 66, seat: 'auto', fps: false, odds: false },
   replay: { camera: 'broadcast', jump: 'main', slow: true },
   audio: { volume: 0.6, mute: false, music: true, musicVolume: 0.5 },
-  flowerAssist: true, autoSpin: true, keyHints: true, coached: false, quality: 'auto', aside: 'auto', stepMs: 0, /* physics in a worker: auto, on, off (aside/link.js) */ fpsCap: matchMedia('(pointer: coarse)').matches ? 60 : 0, /* a 120 Hz phone would only get hot */ flipAB: false, flipXY: false, number: '', expo: 0.35, deadzone: 0.08, rumble: true, turnRate: 0.8, stickSize: 1, swapSticks: false,
+  flowerAssist: true, autoSpin: true, keyHints: true, coached: false, drove: false, /* has driven, collected and shot once on a phone without the lesson (firstTip in play.js) */ quality: 'auto', pace: null, /* what the game has learned about this device's graphics card (quality.js) */ aside: 'auto', stepMs: 0, /* physics in a worker: auto, on, off (aside/link.js) */ fpsCap: matchMedia('(pointer: coarse)').matches ? 60 : 0, /* a 120 Hz phone would only get hot */ flipAB: false, flipXY: false, number: '', expo: 0.35, deadzone: 0.08, rumble: true, turnRate: 0.8, stickSize: 1, swapSticks: false,
   screen: 'landscape', autoFull: true, autoFace: true, stopFull: true, allButtons: false, turnHint: true, layout: {}, // phones
   kb: KB_DEFAULT, gp: GP_DEFAULT, pad: PAD_DEFAULT,
 };
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 export const prefs = mend(read(), DEF); // a copy: changing a setting must not change the defaults that Restore goes back to
 let t, base = structuredClone(prefs); // base: what this tab had when it last read or saved. Another tab may have saved since, so only what changed here is written over it.
-export function save() { clearTimeout(t); t = setTimeout(() => { const now = structuredClone(prefs), there = read(), all = isObj(there) ? merge3(base, now, mend(there, DEF)) : now; base = now; try { localStorage.setItem(KEY, JSON.stringify(all)); } catch {} }, 200); }
+const write = () => { clearTimeout(t); t = 0; const now = structuredClone(prefs), there = read(), all = isObj(there) ? merge3(base, now, mend(there, DEF)) : now; base = now; try { localStorage.setItem(KEY, JSON.stringify(all)); } catch {} };
+export function save() { clearTimeout(t); t = setTimeout(write, 200); }
+globalThis.addEventListener?.('pagehide', () => { if (t) write(); }); // closed or loaded again right after a change
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const isTouch = () => matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1 && innerWidth < 1100 && matchMedia('(any-pointer: coarse)').matches; // LibreWolf claims 5 touch points on every computer

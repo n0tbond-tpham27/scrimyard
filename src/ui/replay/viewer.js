@@ -11,6 +11,7 @@ import { ghostRobot } from './ghostRobot.js';
 import { styles as modeStyles } from '../modes/common.js';
 import { pieces, cells, buildVenue } from '../play.js';
 import { Hud } from '../hud.js';
+import { dress } from '../../render/plain.js';
 import { sfx } from '../audio.js';
 import { prefs, save, reducedMotion } from '../store.js';
 import { menuButtons } from '../pad/glyph.js';
@@ -26,7 +27,7 @@ const other = a => a === 'red' ? 'blue' : 'red', V = new THREE.Vector3();
 export async function openViewer(app, film, { t = null, follow = null, show = false, back = null, ghost = null } = {}) {
   const was = { el: app.el, session: app.session, screen: app.screen, dark: document.body.classList.contains('dark'), overlay: app.overlay, active: app.input.active }, specs = film.head.robots.map(r => { const s = getSpec(r.id); if (!s) throw new Error(`This game does not have the robot of that match: ${r.name || r.id}`); return withVariant(s, r.variant); });
   app.replay = true; let v; const wait = document.createElement('p'); wait.className = 'notice'; wait.setAttribute('role', 'status'); wait.textContent = 'Loading the replay'; const slow = setTimeout(() => document.getElementById('ui').append(wait), 300);
-  try { await Promise.all([modeStyles(), buildVenue(app.renderer, app.fieldData, app.mobile)]); v = new Viewer(app, film, specs, was, back); await v.load(); if (app.el !== was.el || app.busy) { v.dispose(); app.replay = false; return null; } v.enter(); } catch (e) { v?.dispose(); app.replay = false; throw e; } finally { clearTimeout(slow); wait.remove(); }
+  try { await Promise.all([modeStyles(), buildVenue(app.renderer, app.fieldData, app.mobile)]); v = new Viewer(app, film, specs, was, back); await v.load(); if (app.el !== was.el || app.busy) { v.dispose(true); app.replay = false; return null; } v.enter(); } catch (e) { v?.dispose(true) /* only itself: the match behind the results stays */; app.replay = false; throw e; } finally { clearTimeout(slow); wait.remove(); }
   if (follow != null) v.select(follow); v.seek(t ?? 0); if (ghost) v.race(ghost); if (show) v.startShow(); else v.play(t == null || true); return v;
 }
 
@@ -49,9 +50,9 @@ export class Viewer {
   /** The match on the FIELD (behind a results screen) steps aside. */
   park(on) { const s = this.was.session; if (!s?.views) return; for (const g of [...s.views.map(v => v.group), s.ring, s.mark, s.dots]) if (g) { if (on) { g.userData.shown = g.visible; g.visible = false; } else g.visible = g.userData.shown ?? true; } }
   enter() {
-    const { app, was, arena } = this; this.park(true); this.stands = { red: arena.stand.red.visible, blue: arena.stand.blue.visible }; for (const v of this.views) this.scene.add(v.group); this.scene.add(this.ring, this.ring2);
+    const { app, was, arena } = this; this.park(true); this.stands = { red: arena.stand.red.visible, blue: arena.stand.blue.visible }; for (const v of this.views) this.scene.add(v.group); dress(this.scene); this.scene.add(this.ring, this.ring2);
     this.hud = new Hud({ alliance: you(this.film) < 0 ? '' : this.side, practice: false, tank: false, touch: false, actions: {} }); this.hud.root.classList.add('rphud'); this.hud.drawMap = this.hud.drawTele = () => {}; this.panel = new Panel(this); this.panel.root.prepend(this.hud.root);
-    was.el?.remove(); if (was.overlay) was.overlay.hidden = true; app.overlay = null; app.el = this.panel.root; document.getElementById('ui').append(app.el); document.body.classList.add('dark'); app.session = this; app.screen = 'replay'; app.input.active = false; app.audio.hush(); document.activeElement?.blur?.();
+    was.el?.remove(); if (was.overlay) was.overlay.hidden = true; app.overlay = null; app.el = this.panel.root; document.getElementById('ui').append(app.el); document.body.classList.add('dark'); app.session = this; app.lend(true); app.screen = 'replay'; app.input.active = false; app.audio.hush(); document.activeElement?.blur?.();
     const c = app.renderer.domElement, on = (e, t, f, o) => { e.addEventListener(t, f, o); (this.off ||= []).push(() => e.removeEventListener(t, f, o)); }; on(window, 'keydown', e => this.key(e), true); on(document, 'visibilitychange', () => { if (document.hidden) this.play(false); }); on(c, 'contextmenu', e => e.preventDefault());
     const P = this.fingers = new Map(); let down = null; on(c, 'pointerdown', e => { const p = pt(e); P.set(e.pointerId, p); this.rig.panning = e.button === 2; if (P.size === 1) down = { ...p, at: performance.now() }; else { down = null; this.rig.pinch = this.span(); } }, true);
     on(c, 'pointermove', e => { if (!P.has(e.pointerId)) return; P.set(e.pointerId, pt(e)); if (P.size !== 2) return; const a = this.rig.pinch, b = this.span(); if (!a || !b) return; this.rig.pinch = null; this.rig.zoomOrbit(a.d / Math.max(20, b.d)); if (Math.hypot(b.x - a.x, b.y - a.y) > .5) this.rig.pan(b.x - a.x, b.y - a.y); this.rig.pinch = b; }, true);
@@ -60,7 +61,7 @@ export class Viewer {
   }
   span() { const [a, b] = [...this.fingers.values()]; return b ? { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } : null; }
   close() {
-    if (this.closed) return; const { app, was, arena } = this; this.dispose(true); app.session = was.session; app.screen = was.screen; this.park(false); Object.assign(arena.stand.red, { visible: this.stands.red }); Object.assign(arena.stand.blue, { visible: this.stands.blue }); arena.cone.visible = true; this.scene.fog.near = 10; this.scene.fog.far = 24;
+    if (this.closed) return; const { app, was, arena } = this; this.dispose(true); app.session = was.session; app.lend(false); app.screen = was.screen; this.park(false); Object.assign(arena.stand.red, { visible: this.stands.red }); Object.assign(arena.stand.blue, { visible: this.stands.blue }); arena.cone.visible = true; this.scene.fog.near = 10; this.scene.fog.far = 24;
     app.el = was.el; if (was.el) document.getElementById('ui').append(was.el); document.body.classList.toggle('dark', was.dark); if (was.overlay) { was.overlay.hidden = false; app.overlay = was.overlay; } app.layout(); if (this.back) this.back(); app.renderer.shadowMap.needsUpdate = true;
   }
   /** Also when the game goes somewhere else by itself: then the match behind it goes too. */
@@ -129,9 +130,9 @@ export class Viewer {
   /** Buttons: yes and back as in the menus, the camera where the player has it. */
   buttons() { const [play, back] = menuButtons(this.app.input), own = +(/^b(\d+)$/.exec(this.app.input.gp.camera || '')?.[1] ?? -1), free = [8, 3, 2, 10, 11, 0, 1].filter(i => i !== play && i !== back), camera = free.includes(own) ? own : 8, [robot, show] = [3, 2, 8, 0, 1].filter(i => free.includes(i) && i !== camera); return { play, back, camera, robot, show }; }
   key(e) {
-    if (document.querySelector('#ui>.veil') || e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code, box = e.target.closest?.('select,input,textarea'), b = e.target.closest?.('button'); if (box && c !== 'Escape' || b && (c === 'Enter' || c === 'Space')) return;
-    const K = this.keys(), f = K.camera.includes(c) ? () => this.nextCamera() : K.play.includes(c) ? () => this.play() : { ArrowLeft: () => this.seek(this.t - (e.shiftKey ? 10 : 2)), ArrowRight: () => this.seek(this.t + (e.shiftKey ? 10 : 2)), Comma: () => this.stepBy(-STEP), Period: () => this.stepBy(STEP), ArrowUp: () => this.faster(1), ArrowDown: () => this.faster(-1), KeyN: () => this.hop(1), KeyB: () => this.hop(-1), KeyH: () => this.show ? this.endShow() : this.startShow(), KeyM: () => this.panel.more(), KeyG: () => this.panel.compare(), KeyS: () => this.panel.share(), Home: () => this.seek(0), End: () => this.seek(this.T), Escape: () => this.close() }[c] || (/^Digit[1-8]$/.test(c) ? () => this.select(+c[5] - 1) : null);
-    if (!f) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat && /^(Space|Key|Escape|Digit)/.test(c)) return; f();
+    if (document.querySelector('#ui>.veil') || e.ctrlKey || e.metaKey || e.altKey) return; const c = e.code, box = e.target.closest?.('select,input,textarea'), b = e.target.closest?.('button'); if (box || b && (c === 'Enter' || c === 'Space')) return;
+    const K = this.keys(), f = K.camera.includes(c) ? () => this.nextCamera() : K.play.includes(c) ? () => this.play() : { ArrowLeft: () => this.seek(this.t - (e.shiftKey ? 10 : 2)), ArrowRight: () => this.seek(this.t + (e.shiftKey ? 10 : 2)), Comma: () => this.stepBy(-STEP), Period: () => this.stepBy(STEP), ArrowUp: () => this.faster(1), ArrowDown: () => this.faster(-1), KeyN: () => this.hop(1), KeyB: () => this.hop(-1), KeyH: () => this.show ? this.endShow() : this.startShow(), KeyM: () => this.panel.more(), KeyG: () => this.panel.compare(), KeyS: () => this.panel.share(), Home: () => this.seek(0), End: () => this.seek(this.T) }[c] || (/^Digit[1-8]$/.test(c) ? () => this.select(+c[5] - 1) : null);
+    if (!f) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat && /^(Space|Key|Digit)/.test(c)) return; f();
   }
   /** See buttons(); bumpers: events, d-pad: steps and speed, Start: more. */
   pad(i, on) { if (i === 14 || i === 15) { if (on) { this.held = { d: i === 15 ? STEP : -STEP, at: performance.now() + 350 }; this.stepBy(this.held.d); } else this.held = null; return; } if (!on) return; const B = this.buttons(), f = { [B.play]: () => this.play(), [B.back]: () => this.close(), [B.show]: () => this.show ? this.endShow() : this.startShow(), [B.camera]: () => this.nextCamera(), [B.robot]: () => this.select((this.who + 1) % this.stage.robots.length), 4: () => this.hop(-1), 5: () => this.hop(1), 9: () => this.panel.more(), 12: () => this.faster(1), 13: () => this.faster(-1) }[i]; f?.(); }

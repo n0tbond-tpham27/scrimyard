@@ -4,7 +4,7 @@ import { save as savePrefs } from '../store.js';
 export { h, btn, icon, page, sheet, robotName, robotPic, getSpec, allSpecs, prefs, mySpec, savePrefs };
 
 let css;
-export const styles = () => css ||= Promise.all([modeStyles(), new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./progress.css', import.meta.url).href; l.onload = l.onerror = ok; document.head.append(l); })]);
+export const styles = () => css ||= Promise.all([modeStyles(), new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./progress.css', import.meta.url).href; l.onload = l.onerror = ok; document.body.append(l); })]);
 export async function show(app, el, dark = false) { await styles(); return showMode(app, el, dark); }
 
 /** Copy text, with a visible fallback when the browser refuses. */

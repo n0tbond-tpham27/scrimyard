@@ -5,12 +5,10 @@ import { view, rect } from '../view.js';
 import { UP, DOWN, LEFT, RIGHT, START } from './layouts.js';
 import { glyph, padStyle, menuButtons } from './glyph.js';
 import { openList, openKeys, openLink } from './pop.js';
+import { box, shown, typing, called } from '../back.js';
 
 const SEL = 'button,a[href],select,summary,textarea,input:not([type=hidden]):not([type=file]),[role=slider][tabindex]', WAIT = 380, AGAIN = 105, PUSH = .55, REST = .35;
-const text = e => (e.textContent || '').trim().replace(/\s+/g, ' '), typing = e => e.matches('textarea') || e.matches('input') && !/checkbox|radio|range|button|submit|color/.test(e.type);
-/** What the ring goes around: a switch is drawn by its label. */
-const box = e => e.matches('input[type=checkbox],input[type=radio],input[type=range]') ? e.closest('label') || e : e;
-const shown = e => { const b = box(e); return !e.disabled && (b.checkVisibility ? b.checkVisibility({ visibilityProperty: true, checkVisibilityCSS: true }) : !!b.getClientRects().length); };
+const text = e => (e.textContent || '').trim().replace(/\s+/g, ' ');
 const scrolls = (e, y = true) => { const s = getComputedStyle(e); return y ? e.scrollHeight > e.clientHeight + 3 && /auto|scroll/.test(s.overflowY) : e.scrollWidth > e.clientWidth + 3 && /auto|scroll/.test(s.overflowX); };
 const scroller = (e, top, flat) => { let any = null; for (let p = e.parentElement; p && p !== top.parentElement; p = p.parentElement) { if (scrolls(p)) return p; if (scrolls(p, false)) { if (flat) return p; any ||= p; } } return any; };
 const active = () => navigator.userActivation?.isActive ?? false;
@@ -24,12 +22,9 @@ export class Nav {
     addEventListener('mousemove', e => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 3 && !this.driving) other('keyboard'); }, true);
     this.input.on('device', d => { if (d !== 'gamepad') this.hide(); }); this.input.on('pad', () => { this.tagKey = ''; });
   }
-  get driving() { return this.app.screen === 'play' && this.input.active; }
-  /** The part of the page that has the word now: the top sheet, a replay, the match display, or the screen itself. */
-  scope() {
-    const ui = document.getElementById('ui'); let last = null; for (const e of ui.children) if (e.matches('.veil,.pgreplay') && !e.hidden) last = e; if (last) return last;
-    const bar = document.querySelector('.touch.editing .padbar'); if (bar) return bar; const find = document.querySelector('.on-find:not([hidden])'); return find || (this.driving ? null : this.app.el) || null;
-  }
+  get driving() { return this.app.back.driving; }
+  /** The part of the page that has the word now (back.js); null while somebody drives. */
+  scope() { return this.app.back.top(); }
   /** Invitations lie over the screen but belong to it. */
   has(e) { return this.top.contains(e) || this.top === this.app.el && !!e.closest('.lb-asks'); }
   list(top = this.top) { return !top ? [] : [...top.querySelectorAll(SEL), ...(top === this.app.el ? document.querySelectorAll('.lb-asks button') : [])].filter(e => shown(e) && (!this.hud || !e.closest('.touch'))); }
@@ -58,7 +53,7 @@ export class Nav {
   }
   first(l) {
     const T = this.top, now = document.activeElement, q = s => l.find(e => e.matches(s)); if (T.matches('.veil') && l.includes(now) && !typing(now) && !T.querySelector('.tabbed1')) return now;
-    return q('.tabbed1>.field:first-child [aria-checked=true]') || q('.wall [aria-pressed=true]') || q('.home .deck .go,.pgmain .go,.small .go,.rank .foot .go') || q('.tabbed .rows .row') || q('.veil .body :is(button,select,input)') || l.find(e => !e.closest('.topbar,.tabs,.on-nav')) || l[0] || null;
+    return q('.tabbed1>.field:first-child [aria-checked=true]') || q('.wall [aria-pressed=true]') || q('.home .deck .go,.pgmain .go,.small .go,.rank .foot .go,.tn .foot .go,.tnend .go') || q('.tabbed .rows .row') || q('.veil .body :is(button,select,input)') || l.find(e => !e.closest('.topbar,.tabs,.on-nav')) || l[0] || null;
   }
   /** Screens redraw themselves after a choice: find the same control again, or the one that took its place. */
   keep() {
@@ -108,7 +103,7 @@ export class Nav {
 
   // ---- buttons ----------------------------------------------------------------------------------------------------------
   press(i, on) {
-    if (on && this.app.wayOut && i === menuButtons(this.input)[1]) return this.app.wayOut(); // the loading screen takes long
+    if (on && this.app.wayOut && i === menuButtons(this.input)[1]) return this.app.back.step('pad'); // the loading screen takes long
     if (!on || this.app.busy || !this.top && !this.scope()) return; const [yes, no] = menuButtons(this.input); if (this.scope() !== this.top) this.enter(this.scope());
     if (i === yes) { if (!this.shown_ || !this.cur) { this.show(); return; } this.go(this.cur); } else if (i === no) this.back(); else if (i === 4 || i === 5) this.tab(i === 5 ? 1 : -1); else if (i === 6 || i === 7) this.page(i === 7 ? 1 : -1); else if (i === START) this.start(); else if (this.top.padKey) this.top.padKey(i);
   }
@@ -116,21 +111,14 @@ export class Nav {
     if (!e.isConnected || e.disabled) return; if (this.grabbed) { this.grabbed = null; return; }
     if (e.matches('select')) return openList(e, this); if (typing(e)) { if (!e.readOnly) openKeys(e, this); return; } if (e.matches('input[type=range]')) return; if (e.getAttribute('role') === 'slider') { this.grabbed = e; return; }
     if (e.matches('a[href]') && e.target === '_blank' && !active()) return openLink(e, this); // some browsers open new pages only for a click or a key
-    if ((e.matches('.fullbtn') || text(e) === 'Full screen') && !active()) return this.app.notice('This browser fills the screen only after a tap, a click or a key.');
+    if ((e.matches('.fullbtn') || called(e, 'Full screen')) && !active()) return this.app.notice('This browser fills the screen only after a tap, a click or a key.');
     if (this.hud && !e.closest('.on-over')) this.app.leaveHud(); const files = document.querySelectorAll('input[type=file]').length; e.click(); if (document.querySelectorAll('input[type=file]').length > files) this.app.notice('Choosing a file needs a mouse, a finger or the keyboard.');
   }
-  /** The way back of the screen that is up. */
-  backButton(T = this.top) {
-    const b = [...T.querySelectorAll('button')].filter(shown), named = (...n) => { for (const t of n) { const x = b.find(e => text(e) === t || e.getAttribute('aria-label') === t); if (x) return x; } return null; };
-    if (T.matches('.veil')) return named('Close', 'Not now', 'Cancel', 'Decline', 'Done', 'Skip') || null; return named('Skip', 'Done', 'Cancel') && !T.matches('.screen') ? named('Skip', 'Done', 'Cancel') : b.find(e => e.closest('.topbar') && (text(e) === 'Back' || e.getAttribute('aria-label') === 'Back')) || (T.matches('.results') ? named('Back', 'Menu', 'Back to the event', 'Back to the room') || b.find(e => e.closest('.bar') && /^(Back|All|Menu)/.test(text(e))) : null);
-  }
-  back() {
-    const T = this.top, A = this.app; if (this.grabbed) { this.grabbed = null; return; } if (!this.shown_) this.show(); if (T.padBack) return T.padBack(); if (this.hud) return A.leaveHud(); if (T === A.overlay) return A.resume();
-    const b = this.backButton(); if (b) return b.click(); if (T.matches('.tabbed,.garage')) A.go('play');
-  }
+  /** The way back is the same for Escape and for Back in the browser: back.js. */
+  back() { if (this.grabbed) { this.grabbed = null; return; } if (!this.shown_) this.show(); this.app.back.step('pad'); }
   start() { const T = this.top, A = this.app; if (this.hud) return A.leaveHud(); if (T === A.overlay) return A.resume(); if (T.padStart) return T.padStart(); if (T.matches('.pgreplay')) return this.back(); if (T.matches('.home')) { this.show(); T.querySelector('.deck .go')?.click(); } }
   /** The row that the bumpers walk through: the main tabs, or the first choice called Show. */
-  tabs(T = this.top) { if (!T) return null; const s = [...T.querySelectorAll('.tabbed1>.field:first-child .seg')][0]; if (s) return s; if (!T.matches('.veil')) { const n = [...T.querySelectorAll('.tabs,.on-nav,.lg-nav,.lb-nav')].find(shown); if (n) return n; } for (const g of T.querySelectorAll('.seg')) if (shown(g) && /^Show$/.test(text(g.previousElementSibling || g))) return g; return null; }
+  tabs(T = this.top) { if (!T) return null; const s = [...T.querySelectorAll('.tabbed1>.field:first-child .seg')][0]; if (s) return s; if (!T.matches('.veil')) { const n = [...T.querySelectorAll('.tabs,.on-nav,.lg-nav,.lb-nav')].find(shown); if (n) return n; } for (const g of T.querySelectorAll('.seg')) if (shown(g) && called(g.previousElementSibling || g, 'Show')) return g; return null; }
   tab(d) { const g = this.tabs(); if (!g) return; const b = [...g.querySelectorAll('button')].filter(shown), i = b.findIndex(x => x.getAttribute('aria-current') && x.getAttribute('aria-current') !== 'false' || x.getAttribute('aria-checked') === 'true' || x.getAttribute('aria-selected') === 'true'), n = b[(i + d + b.length) % b.length]; if (!n) return; this.show(); const inside = g.matches('.seg'); if (inside) this.set(n, false); n.click(); }
   page(d) { const T = this.top; let y = null; for (let p = this.cur; p && p !== T.parentElement; p = p.parentElement) if (scrolls(p)) { y = p; break; } this.scroll(0, d * (y ? y.clientHeight * .8 : 260)); }
 
@@ -139,7 +127,7 @@ export class Nav {
     if (!this.shown_) return this.lay.parentElement && (this.ring.hidden = true); const e = this.cur, r = e && this.seen(e), R = this.ring; if (this.lay.nextSibling) this.lay.parentElement.append(this.lay);
     R.hidden = !r; if (r) { this.note(e); const g = 5, k = `${(r.x - g).toFixed(1)},${(r.y - g).toFixed(1)},${(r.width + 2 * g).toFixed(1)},${(r.height + 2 * g).toFixed(1)}`; if (k !== this.rk) { this.rk = k; const [x, y, w, H] = k.split(','); R.style.transform = `translate(${x}px,${y}px)`; R.style.width = w + 'px'; R.style.height = H + 'px'; } R.classList.toggle('hold', !!this.grabbed); }
     const [brand] = padStyle(this.input), [yes, no] = menuButtons(this.input), key = brand + yes; if (key !== this.tagKey) { this.tagKey = key; [yes, Math.max(0, no), 4, 5].forEach((b, i) => this.tags[i].replaceChildren(glyph(b, this.input))); }
-    const range = e?.matches('input[type=range],[role=slider]'); this.pin(0, r && !range ? r : null, 1, 0); const b = this.backButton(); this.pin(1, b && b !== e ? this.seen(b) : null, 0, 0); const g = this.input.pads.cur.have[5] && this.tabs(), v = g && g.closest('.wall') !== g ? this.seen(g) : null, l = v && [...g.querySelectorAll('button')].filter(shown); this.pin(2, l?.length > 1 ? this.seen(l[0]) : null, 0, 0); this.pin(3, l?.length > 1 ? this.seen(l.at(-1)) : null, 1, 0);
+    const range = e?.matches('input[type=range],[role=slider]'); this.pin(0, r && !range ? r : null, 1, 0); const b = this.app.back.button(this.top); this.pin(1, b && b !== e ? this.seen(b) : null, 0, 0); const g = this.input.pads.cur.have[5] && this.tabs(), v = g && g.closest('.wall') !== g ? this.seen(g) : null, l = v && [...g.querySelectorAll('button')].filter(shown); this.pin(2, l?.length > 1 ? this.seen(l[0]) : null, 0, 0); this.pin(3, l?.length > 1 ? this.seen(l.at(-1)) : null, 1, 0);
   }
   /** A small button picture on a corner of a control. fx: 0 left, 1 right. */
   pin(i, r, fx, fy) { const t = this.tags[i]; if (t.hidden !== !r) t.hidden = !r; if (!r) return; const x = Math.max(2, Math.min(view.W - 30, r.x + fx * r.width - 14)), y = Math.max(2, Math.min(view.H - 30, r.y + fy * r.height - 14)), k = x.toFixed(0) + ',' + y.toFixed(0); if (t._k !== k) { t._k = k; t.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`; } }

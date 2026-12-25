@@ -2,12 +2,14 @@
 // play legal defence, park. Everything goes through robot.cmd, so a bot has exactly the robot a human would have.
 import { Pilot, canExtract, feel } from './pilot.js';
 import { clamp, dist2, yawTo, sideOf, isNectar, nectarAlliance, footprint, polyGap, within } from './geom.js';
+import { FlowerVisit } from './maxtips.js';
 import { habits, nearest, form, FORM } from './strength.js';
 
 export const LEVELS = {
   // speed: share of top speed used; settle: s of steady aim before firing; think: s between decisions; margin: s kept for parking
   // hands: how fluently it takes balls (feel() in pilot.js), fly: launches while driving
   // pause: hesitation after a change of plan, fumble: after each ball; flowers: knows how to empty FLOWERS; plan: looks ahead to the next CELL
+  // only for tests: visit: false = the FLOWER steps, places: false = the shooting places of before SIM 6
   rookie:   { speed: 0.33, settle: 1.40, aimNoise: 2.2, aimTol: 0.045, think: 1.80, margin: 4.5, pause: 5.0, fumble: 4.0, cap: 2, autos: ['leave', 'leave', 'leave', 'preloads-leave'], plan: false, flowers: false, hands: 0, fly: 0 }, // tuned to 20-60 alliance points, also with the best robots
   regional: { speed: 0.75, settle: 0.20, aimNoise: 0.2, aimTol: 0.032, think: 0.35, margin: 2.5, pause: 0.35, fumble: 0.25, cap: 4, autos: ['preloads-park', 'preloads-garden'], plan: true, flowers: true, hands: 0.35, fly: 0 },
   worlds:   { speed: 1.00, settle: 0.05, aimNoise: 0, aimTol: 0.024, think: 0.20, margin: 1.2, pause: 0, fumble: 0, cap: 4, autos: ['max-tips'], plan: true, flowers: true, hands: 1, fly: 1 },
@@ -20,7 +22,7 @@ export class BotDriver {
   /** strength (0 to 4, strength.js) instead of a level: a driver in between the three. */
   constructor(sim, robot, { level = 'regional', style = 'offense', strength = null, spread = FORM, but, own } = {}, match) {
     const fine = Number.isFinite(strength); if (fine) level = nearest(strength);
-    this._mates = null; this.want = this.fl = this.pl = this.leaveT = this.backFrom = this.asideTo = this.markT = this.parked = undefined;
+    this._mates = null; this.want = this.fl = this.visit = this.pl = this.leaveT = this.backFrom = this.asideTo = this.markT = this.parked = undefined;
     this.sim = sim; this.robot = robot; this.match = match; this.level = LEVELS[level] ? level : 'regional'; this.style = style;
     this.L = this.base = fine ? habits(strength + spread * form(sim.rng), but) : LEVELS[this.level]; if (own) this.L = this.base = { ...this.base, ...own };
     robot.bot = { ...(robot.bot || {}), level: this.level, style, goal: 'Ready' };
@@ -28,7 +30,7 @@ export class BotDriver {
   }
   reset() {
     const { speed, settle, aimTol, aimNoise, cap } = this.L, K = this.feel();
-    this.p = new Pilot(this.sim, this.robot, { speed, settle, aimTol, aimNoise, K }); this.p.capMax = Math.min(this.p.capMax, cap); this.robot.pilot = this.p;
+    this.p = new Pilot(this.sim, this.robot, { speed, settle, aimTol, aimNoise, K }); this.p.capMax = Math.min(this.p.capMax, cap); this.p.places = this.L.places !== false; this.robot.pilot = this.p;
     this.mode = 'collect'; this.t = 0; this.next = 0; this.pause = 0; this.up = null; this.upWant = 0; this.upT = -9; this.stable = 0; this.touch = 0; this.backOff = 0; this.leave = null; this.mark = null; this.restT = 0; this.aside = 0;
     this.trip();
   }
@@ -58,7 +60,7 @@ export class BotDriver {
     if (this.pause > 0) { this.pause -= dt; if (this.leave || this.match.rules.pins.some(x => x.pinner === this.robot && x.count > 0.8)) this.keepLegal(dt); return; }      // a slow driver thinks for a while, but not while an opponent is stuck behind the robot
     if (this.keepLegal(dt)) return;
     if (this.people.length && this.L.polite !== false && this.giveWay(dt)) return;
-    if ((this.next -= dt) <= 0) { this.next = this.L.think; const m = this.decide(); if (m !== this.mode) { if (this.mode === 'shoot') this.trip(); this.mode = m; this.pause = this.L.pause * this.sim.rng(); this.p.target = null; } }
+    if ((this.next -= dt) <= 0) { this.next = this.L.think; const m = this.decide(); if (m !== this.mode) { if (this.mode === 'shoot') this.trip(); if (this.visit) { this.visit = null; this.p.flowerId = null; } /* left before it was empty: the FLOWER is free for the partner */ this.mode = m; this.pause = this.L.pause * this.sim.rng(); this.p.target = null; } }
     this[this.mode](); const p = this.p, K = p.K, c = p.cmd;
     if (!c.shoot && p.held && this.mode !== 'shoot') { if (K.fly && (this.mode === 'collect' || this.mode === 'flower') && p.held >= K.flyMin) p.snap(); if (p.held >= K.warm) c.spin = true; }
   }
@@ -173,6 +175,7 @@ export class BotDriver {
   }
   flower() {
     const p = this.p, f = this.fl; this.goal = `Empty FLOWER (${p.held}/4)`;
+    if (f && this.L.visit !== false) { if (this.visit?.f !== f || p.flowerId !== f.id) this.visit = new FlowerVisit(p, f); if (this.visit.tick()) return; this.visit = null; this.fl = null; this.next = 0; this.mode = 'collect'; return; }
     if (!f || p.held >= p.cap || !p.extract(f)) { p.flowerId = null; this.fl = null; this.next = 0; this.mode = 'collect'; }
   }
 

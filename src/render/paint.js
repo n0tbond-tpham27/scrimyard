@@ -3,14 +3,14 @@
 // tables in the shader. The picture is the same as with one mesh per part and material, for a tenth of the work on the processor.
 import * as THREE from 'three';
 
-const PARTS = 32, PAINTS = 24;                      // sizes of the tables. One size for all models, so that one shader is compiled for all. Fits the 256 vectors every WebGL 2 device has.
+export const PARTS = 32, PAINTS = 24;                      // sizes of the tables. One size for all models, so that one shader is compiled for all. Fits the 256 vectors every WebGL 2 device has.
 const M = new THREE.Matrix4(), I = new THREE.Matrix4(), N = new THREE.Matrix3(), V = new THREE.Vector3();
 export const SHADOW_LAYER = 1;                      // only shadow cameras look at this layer (and at the ordinary one): what casts a shadow may be simpler than what is seen
 
-const HEAD = `attribute float tag;\nuniform vec4 uPart[${PARTS * 3}];\nuniform vec4 uBox;\n`;
-const FIND = `int paintId = int(tag) & 63, part3 = (int(tag) >> 6) * 3; vec4 pA = uPart[part3], pB = uPart[part3 + 1], pC = uPart[part3 + 2];\n`;
-const PLACE = `vec4 pAt = vec4(position * uBox.w + uBox.xyz, 1.); vec3 transformed = vec3(dot(pA, pAt), dot(pB, pAt), dot(pC, pAt));\n`;
-const TURN = `vec3 objectNormal = vec3(dot(pA.xyz, normal), dot(pB.xyz, normal), dot(pC.xyz, normal));\n`;
+export const HEAD = `attribute float tag;\nuniform vec4 uPart[${PARTS * 3}];\nuniform vec4 uBox;\n`;
+export const FIND = `int paintId = int(tag) & 63, part3 = (int(tag) >> 6) * 3; vec4 pA = uPart[part3], pB = uPart[part3 + 1], pC = uPart[part3 + 2];\n`;
+export const PLACE = `vec4 pAt = vec4(position * uBox.w + uBox.xyz, 1.); vec3 transformed = vec3(dot(pA, pAt), dot(pB, pAt), dot(pC, pAt));\n`;
+export const TURN = `vec3 objectNormal = vec3(dot(pA.xyz, normal), dot(pB.xyz, normal), dot(pC.xyz, normal));\n`;
 function seen(s) {
   Object.assign(s.uniforms, this.userData.tables);
   s.vertexShader = HEAD + `uniform vec4 uPaint[${PAINTS * 2}];\nvarying vec4 vPaint;\nvarying vec2 vPaint2;\n` + s.vertexShader.replace('#include <beginnormal_vertex>', FIND + 'vPaint = uPaint[paintId * 2]; vPaint2 = uPaint[paintId * 2 + 1].xy;\n' + TURN).replace('#include <begin_vertex>', PLACE);
@@ -67,29 +67,35 @@ export function plan(root, movers = [], { skip = () => false, small = true, late
     };
     const r = full.map(f => { const src = f.geo.index.array, early = less(src, f.early), all = f.early === src.length ? early : less(src, src.length); return { both: f.both, geo: geo(Idx.from(all)), early: early.length }; }); rough.set(cell, r); return r;
   };
+  /** What is seen, without detail finer than `cell` metres: for the plain picture (plain.js). As for the shadows, but corners of different colour or direction stay apart, and what `late` named is left out. */
+  const thin = cell => {
+    if (!small) return seenBy; const known = rough.get(-cell); if (known) return known; const k = 1 / (cell * q), seat = new Map(), to = new Uint32Array(total), dir = v => v > 50 ? 2 : v < -50 ? 0 : 1;
+    for (let i = 0; i < total; i++) { const j = i * 4, key = (((Math.floor((A[j] + 32768) * k) * 4096 + Math.floor((A[j + 1] + 32768) * k)) * 4096 + Math.floor((A[j + 2] + 32768) * k)) * 2048 + A[j + 3]) * 27 + dir(B[j]) * 9 + dir(B[j + 1]) * 3 + dir(B[j + 2]), first = seat.get(key); if (first === undefined) { seat.set(key, i); to[i] = i; } else to[i] = first; }
+    const r = seenBy.map(s => { const src = s.geo.index.array, a = []; for (let i = 0; i < s.early; i += 3) { const x = to[src[i]], y = to[src[i + 1]], z = to[src[i + 2]]; if (x !== y && y !== z && z !== x) a.push(x, y, z); } return { both: s.both, geo: geo(Idx.from(a)), early: a.length }; }); rough.set(-cell, r); return r;
+  };
   const table = new Float32Array(PAINTS * 8); paints.forEach((c, i) => table.set(c, i * 8));
-  return { parts, gone: new Set(gone), seen: seenBy, shadows, table, sign, box: new THREE.Vector4(small ? mid.x : 0, small ? mid.y : 0, small ? mid.z : 0, half), free() { for (const s of [...seenBy, ...full, ...[...rough.values()].flat()]) s.geo.dispose(); } };
+  return { parts, gone: new Set(gone), seen: seenBy, shadows, thin, table, sign, box: new THREE.Vector4(small ? mid.x : 0, small ? mid.y : 0, small ? mid.z : 0, half), free() { for (const s of [...seenBy, ...full, ...[...rough.values()].flat()]) s.geo.dispose(); } };
 }
 
 /** One model on the field, drawn after a plan. Add `group` to the scene, turn parts with turn(i, angle). */
 export class Painted {
-  constructor(plan, { receive = true, cast = true, cell = 0, order = 0, look = {}, tint = null } = {}) { // tint: THREE.Color of the number sign, for this one only
+  constructor(plan, { receive = true, cast = true, cell = 0, thin = 0, order = 0, look = {}, tint = null } = {}) { // tint: THREE.Color of the number sign, for this one only; thin: metres, for the plain picture (plain.js)
     this.plan = plan; const t = this.table = new Float32Array(PARTS * 12); for (let i = 0; i < PARTS; i++) t[i * 12] = t[i * 12 + 5] = t[i * 12 + 10] = 1; this.angle = new Float32Array(plan.parts.length); this.dirty = false;
     const table = tint && plan.sign >= 0 ? plan.table.slice() : plan.table; if (table !== plan.table) table.set([tint.r, tint.g, tint.b], plan.sign * 8);
     const tables = { uPart: { value: t }, uPaint: { value: table }, uBox: { value: plan.box } }; this.group = new THREE.Group(); this.group.name = 'painted'; this.mats = []; this.seen = []; this.shadows = [];
     const add = (M, s, hook, key, more) => { const m = new M({ side: s.both ? THREE.DoubleSide : THREE.FrontSide, ...more }); m.userData.tables = tables; m.onBeforeCompile = hook; m.customProgramCacheKey = key; this.mats.push(m); return m; };
-    for (const s of plan.seen) { const mesh = new THREE.Mesh(s.geo, add(THREE.MeshStandardMaterial, s, seen, seenKey, look)); mesh.receiveShadow = receive; mesh.renderOrder = order; this.seen.push(mesh); this.group.add(mesh); }
+    for (const s of plan.seen) { const mesh = new THREE.Mesh(s.geo, add(THREE.MeshStandardMaterial, s, seen, seenKey, look)); mesh.receiveShadow = receive; mesh.renderOrder = order; if (thin) { const i = this.seen.length; mesh.userData.thin = () => plan.thin(thin)[i].geo; } this.seen.push(mesh); this.group.add(mesh); }
     this.casts = cast ? plan.shadows(cell) : []; for (const s of this.casts) { const mesh = new THREE.Mesh(s.geo, this.seen.find((_, i) => plan.seen[i].both === s.both).material); /* only its side counts here */ mesh.customDepthMaterial = add(THREE.MeshDepthMaterial, s, shade, shadeKey); mesh.castShadow = true; mesh.layers.set(SHADOW_LAYER); this.shadows.push(mesh); this.group.add(mesh); }
     for (const m of this.group.children) { m.matrixAutoUpdate = false; m.onBeforeRender = m.onBeforeShadow = () => this.pose(); }
   }
   turn(i, a) { if (this.angle[i] !== a) { this.angle[i] = a; this.dirty = true; } }
   /** Leave out the parts that `late` named (lowest quality). */
-  trim(on) { this.plan.seen.forEach((s, i) => this.seen[i].geometry.setDrawRange(0, on ? s.early : Infinity)); this.shadows.forEach((m, i) => m.geometry.setDrawRange(0, on ? this.casts[i].early : Infinity)); }
+  trim(on) { this.plan.seen.forEach(s => s.geo.setDrawRange(0, on ? s.early : Infinity)); this.shadows.forEach((m, i) => m.geometry.setDrawRange(0, on ? this.casts[i].early : Infinity)); }
   /** Angles to positions, only when something turned. */
   pose() {
     if (!this.dirty) return; this.dirty = false; const T = this.table, { parts } = this.plan;
     for (let i = 0; i < parts.length; i++) { // movers come parents first
-      const { up, at: [px, py, pz], axis: [x, y, z] } = parts[i], a = this.angle[i], c = Math.cos(a), s = Math.sin(a), k = 1 - c, o = (i + 1) * 12;
+      const q = parts[i], up = q.up, at = q.at, ax = q.axis, px = at[0], py = at[1], pz = at[2], x = ax[0], y = ax[1], z = ax[2], a = this.angle[i], c = Math.cos(a), s = Math.sin(a), k = 1 - c, o = (i + 1) * 12;
       const r00 = c + x * x * k, r01 = x * y * k - z * s, r02 = x * z * k + y * s, r10 = y * x * k + z * s, r11 = c + y * y * k, r12 = y * z * k - x * s, r20 = z * x * k - y * s, r21 = z * y * k + x * s, r22 = c + z * z * k;
       const tx = px - r00 * px - r01 * py - r02 * pz, ty = py - r10 * px - r11 * py - r12 * pz, tz = pz - r20 * px - r21 * py - r22 * pz, u = up * 12;
       for (let r = 0; r < 3; r++) { const m0 = T[u + r * 4], m1 = T[u + r * 4 + 1], m2 = T[u + r * 4 + 2], m3 = T[u + r * 4 + 3]; T[o + r * 4] = m0 * r00 + m1 * r10 + m2 * r20; T[o + r * 4 + 1] = m0 * r01 + m1 * r11 + m2 * r21; T[o + r * 4 + 2] = m0 * r02 + m1 * r12 + m2 * r22; T[o + r * 4 + 3] = m0 * tx + m1 * ty + m2 * tz + m3; }

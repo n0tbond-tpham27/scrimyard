@@ -1,6 +1,7 @@
 // Draws the FIELD from assets/field/field.glb: tiles, perimeter, frame, two moving HIVES, FLOWERS and all SCORING ELEMENTS.
 import { BALL } from '../shared/constants.js';
 import { Painted, plan, SHADOW_LAYER } from './paint.js';
+import { Spots, loadFloor, trickle } from './plain.js';
 
 const MAX_BALLS = 60;
 // Hole directions of the am-5851 / am-5852 balls, measured from the official CAD (26 round holes), and their angular radius.
@@ -57,7 +58,7 @@ export async function createFieldView({ THREE, fieldData, loadGLB, scene, mobile
   const hive = { red: root.getObjectByName('hive_red'), blue: root.getObjectByName('hive_blue') };
   // Everything plain is one mesh (paint.js). What stays by itself: glass, pictures, the tiles, and what lies flat on them.
   const cell = mobile ? .006 : 0; // on a phone one point of the shadow map covers 5 mm
-  const small = new Set(['steel', 'tie_red', 'tie_blue', 'nylon']), sides = ['red', 'blue'].filter(a => hive[a]), P1 = plan(root, sides.map(a => ({ o: hive[a], axis: new THREE.Vector3(1, 0, 0) })), { skip: o => flat.has(o.material.name) && o.material.name !== 'tagback', late: o => small.has(o.material.name) }), solid = P1 && new Painted(P1, { order: -4, cell }), P2 = plan(root, [], { skip: o => !o.material.name.startsWith('tape') }), tape = P2 && new Painted(P2, { cast: false, order: -2, look: { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 } });
+  const small = new Set(['steel', 'tie_red', 'tie_blue', 'nylon']), sides = ['red', 'blue'].filter(a => hive[a]), P1 = plan(root, sides.map(a => ({ o: hive[a], axis: new THREE.Vector3(1, 0, 0) })), { skip: o => flat.has(o.material.name) && o.material.name !== 'tagback', late: o => small.has(o.material.name) }), solid = P1 && new Painted(P1, { order: -4, cell, thin: .01 }), P2 = plan(root, [], { skip: o => !o.material.name.startsWith('tape') }), tape = P2 && new Painted(P2, { cast: false, order: -2, look: { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 } });
   for (const [p, v] of [[P1, solid], [P2, tape]]) if (p) { for (const o of p.gone) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); } root.add(v.group); }
   root.traverse(o => { if (o.isMesh && !o.renderOrder) o.renderOrder = -2; });
   // Glass is drawn back sides first, then front sides. As two meshes, or three would rebuild the material twice in every frame.
@@ -69,26 +70,32 @@ export async function createFieldView({ THREE, fieldData, loadGLB, scene, mobile
   const seg = mobile ? [18, 12] : [28, 18];
   for (const kind of Object.keys(BALL)) {
     const mat = new THREE.MeshStandardMaterial({ color: BALL[kind].color, roughness: .42, map: tex[kind === 'pollen' ? 'pollen' : 'nectar'], alphaTest: .5, side: THREE.DoubleSide });
-    mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n if(!gl_FrontFacing) diffuseColor.rgb *= .42;'); };
+    mat.userData.hollow = true; mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n if(!gl_FrontFacing) diffuseColor.rgb *= .42;'); };
     const im = inst[kind] = new THREE.InstancedMesh(new THREE.SphereGeometry(BALL[kind].r, ...seg), mat, MAX_BALLS);
-    im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.name = 'balls_' + kind; im.renderOrder = -3; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(im);
+    im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.name = 'balls_' + kind; im.renderOrder = -3; im.userData.thin = () => im.shade?.geometry || new THREE.SphereGeometry(BALL[kind].r, 12, 8); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(im);
     if (mobile) { // the shadow of a ball is 14 points wide on a phone: a coarser ball casts it, at the same places
       const c = im.shade = new THREE.InstancedMesh(new THREE.SphereGeometry(BALL[kind].r, 12, 8), mat, MAX_BALLS); c.instanceMatrix = im.instanceMatrix; c.layers.set(SHADOW_LAYER); c.castShadow = true; c.frustumCulled = false; im.castShadow = false; group.add(c);
     }
   }
+  const spots = new Spots(), tile = root.getObjectByName('field_tile'), seam = root.getObjectByName('field_seam'); let plain = false; group.add(spots.mesh);
   const m4 = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1);
 
   const view = {
-    group, hives: hive, balls: inst,
+    group, hives: hive, balls: inst, spots,
+    /** Before the materials change (setPlain in plain.js): the floor with its shadows as one picture. Resolves when that is there. */
+    async floor() { const t = await loadFloor(); if (t && tile && !tile.userData.plain) tile.userData.plain = { floor: t, half: 1.7934 }; return !!t; },
+    plain(v) { plain = v; if (seam) seam.visible = !(v && tile?.userData.plain); spots.mesh.visible = false; },
     /** Draw the current state of `sim` (the caller interpolates positions beforehand if it wants to). */
-    update(sim) {
+    update(sim, dt, poses = null) { // poses: where the robots are drawn, when that is not where the simulation has them
       sides.forEach((a, i) => { const v = sim.field?.hives?.[a]; if (v) { hive[a].rotation.x = -v.angle; solid?.turn(i, -v.angle); } });
       for (const k in inst) inst[k].count = 0;
-      for (const b of sim.balls.list) {
-        const im = inst[b.kind]; if (!im || im.count >= MAX_BALLS) continue;
+      const L = sim.balls.list; for (let i = 0; i < L.length; i++) {
+        const b = L[i], im = inst[b.kind]; if (!im || im.count >= MAX_BALLS) continue;
         if (b.state === 'out' && b.body && !b.body.isEnabled()) continue;                 // picked up by FIELD STAFF
         m4.compose(P.set(b.pos.x, b.pos.y, b.pos.z), Q.set(b.quat.x, b.quat.y, b.quat.z, b.quat.w), S); im.setMatrixAt(im.count++, m4);
       }
+      if (plain) { trickle(); spots.begin(); for (let i = 0; i < L.length; i++) { const b = L[i]; if (b.state !== 'out') spots.ball(b.pos, BALL[b.kind].r); }
+        for (let i = 0; i < (sim.robots?.length || 0); i++) { const r = sim.robots[i], p = poses?.[i].p || r.pos, q = poses?.[i].q || r.quat, d = r.spec?.dims; spots.robot(p, Math.atan2(2 * (q.w * q.y - q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z)), d?.l || .44, d?.w || .44, d?.h || .35); } spots.end(); }
       for (const k in inst) { const im = inst[k]; im.instanceMatrix.needsUpdate = true; if (im.shade) im.shade.count = im.count; }
     },
     reset(sim) { if (sim) view.update(sim); },

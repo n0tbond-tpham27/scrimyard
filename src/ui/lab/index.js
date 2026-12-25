@@ -10,7 +10,7 @@ import * as W from '../../lab/words.js';
 import { run, sum } from '../../lab/duel.js';
 import { gainBar, curveChart, plainBars, gainRows, lineChart, timeBar } from './charts.js';
 
-let css; const styles = () => css ||= new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./lab.css', import.meta.url).href; l.onload = l.onerror = ok; document.head.append(l); });
+let css; const styles = () => css ||= new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./lab.css', import.meta.url).href; l.onload = l.onerror = ok; document.body.append(l); });
 const CURVE = { speed: 'speed', turn: 'half', accel: 'accel', hold: 'hold', pick: 'pick', width: 'width', aim: 'aim', shot: 'shot', hit: 'mid' }; // step -> the number whose curve belongs to it
 const NUM = FIELDS.filter(f => !f.yes && !f.of), sc = (t, cls, ...k) => h('section', { class: 'lbpanel ' + (cls || '') }, t && h('h3', {}, t), ...k), hint = t => h('p', { class: 'hint' }, t);
 

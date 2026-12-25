@@ -1,6 +1,7 @@
 // Small DOM helpers and the icon set (drawn here, stroke-based, 24px grid).
+import { say, mark, ATTRS } from './lang.js';
 export function h(tag, props = {}, ...kids) {
-  const e = document.createElement(tag);
+  const e = document.createElement(tag), tr = props?.translate === 'no' ? x => x : say; // say: the text in the language of the page (lang.js)
   for (const [k, v] of Object.entries(props || {})) {
     if (v == null || v === false) continue;
     if (k === 'class') e.className = v;
@@ -8,9 +9,9 @@ export function h(tag, props = {}, ...kids) {
     else if (k === 'html') e.innerHTML = v;
     else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
     else if (k in e && typeof v !== 'string') e[k] = v;
-    else e.setAttribute(k, v === true ? '' : v);
+    else e.setAttribute(k, v === true ? '' : ATTRS.includes(k) ? tr(v) : v);
   }
-  for (const c of kids.flat(3)) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+  for (const c of kids.flat(3)) if (c != null && c !== false) e.append(c.nodeType ? c : mark(document.createTextNode(tr(c)), c));
   return e;
 }
 const P = {
@@ -40,6 +41,7 @@ const P = {
   watch: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9M9.5 2.5h5M12 2.5V6M18 7l1.5-1.5"/>',
   day: '<path d="M4 6.5h16v14H4zM4 10.5h16M8 3.5v4.5M16 3.5v4.5M8.5 15.5l2.4 2.3 4.6-4.4"/>',
   cup: '<path d="M7 4h10v6a5 5 0 01-10 0zM7 5.5H3.5c0 3 1.2 5 3.9 5.5M17 5.5h3.5c0 3-1.2 5-3.9 5.5M12 15v3M8 20.5h8"/>',
+  bracket: '<path d="M3 4h6v7H3M3 13h6v7H3M9 7.500h5v9H9M14 12h7"/>',
   podium: '<path d="M3 20.500v-7h6v7M9 20.500v-12h6v12M15 20.500v-5h6v5zM3 20.500h18"/><circle cx="12" cy="4" r="1.600" fill="currentColor"/>',
   link2: '<circle cx="6.5" cy="8" r="3"/><circle cx="17.5" cy="8" r="3"/><path d="M1.5 19c0-3 2-5 5-5s5 2 5 5M12.5 19c0-3 2-5 5-5s5 2 5 5"/>',
   wrench: '<path d="M20 7.5a5 5 0 01-6.7 5.6L6.8 19.6a2.1 2.1 0 01-3-3l6.5-6.5A5 5 0 0116 3.5l-3 3 1 3.5 3.5 1z"/>',

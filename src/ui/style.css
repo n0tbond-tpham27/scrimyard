@@ -190,7 +190,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:0}
 .foulcard.blue{border-color:var(--blue)}.foulcard b{font:400 25px/1.1 var(--disp)}.foulcard strong{font-size:19px}
 .perf{position:absolute;right:calc(12px + var(--sar));top:calc(62px + var(--sat));font-size:14px;font-variant-numeric:tabular-nums;background:rgba(27,16,7,.82);padding:3px 9px}
 .hud.bare>*:not(.touch){display:none!important}.hud.bare .touch{opacity:.25}
-.notice{position:absolute;z-index:30;/* over an open sheet */left:50%;bottom:calc(24px + var(--sab));transform:translateX(-50%);background:var(--ink);color:var(--honey);padding:12px 20px;font-weight:600;width:max-content;max-width:calc(92*var(--vw))}
+.notice{position:absolute;z-index:30;/* over an open sheet */left:50%;bottom:calc(24px + var(--sab));/* then ui/notice.js looks for a free place */transform:translateX(-50%);background:var(--ink);color:var(--honey);padding:12px 20px;font-weight:600;width:max-content;max-width:min(calc(92*var(--vw)),390px)}
 .tele{position:absolute;left:calc(12px + var(--sal));top:calc(66px + var(--sat));width:252px;background:rgba(27,16,7,.88);padding:10px 12px;font-size:14px;font-variant-numeric:tabular-nums;line-height:1.35}
 .tele table{width:100%;border-collapse:collapse}.tele td,.tele th{text-align:right;font-weight:600;padding:1px 0}.tele th:first-child,.tele td:first-child{text-align:left}
 .tele canvas{width:100%;height:52px;display:block;margin-top:6px}
@@ -309,6 +309,9 @@ input[type=range]{width:100%;height:44px;accent-color:var(--ink);margin:0}
 }
 /* ---------- Touch driving ---------- */
 /* Shoot sits in the corner (size --S, margin --m); the side buttons lie on an arc of radius --R around it, all within one roll of the thumb. */
+/* Weak devices (main.js, setQuality): nothing on the display that has to be painted anew in every picture, and no soft shadows under it, which cost the graphics card a picture of their own */
+.lite .comb path{transition:none}
+.lite :is(.board,.stick,.stick i,.tb,.tb .ico,.knob){filter:none}
 .touchui{--e:64px;--S:116px;--m:20px;--s:calc(138px*var(--k,1));--R:calc(var(--S)*.96);--c:calc(var(--m) + var(--S)/2);--hx:polygon(25% 6.7%,75% 6.7%,100% 50%,75% 93.3%,25% 93.3%,0 50%)}
 .touch{position:absolute;inset:0;pointer-events:none;touch-action:none}
 .touch>*{pointer-events:auto;touch-action:none;position:absolute}
@@ -447,7 +450,7 @@ textarea{border:0;border-radius:0;padding:11px 13px;background:var(--wax);color:
 .fmark>*{position:absolute;bottom:13px;left:0;transform:translateX(-50%);display:grid;place-items:center;min-width:42px;height:42px;padding:0 10px;background:var(--honey);color:var(--ink);box-shadow:0 0 0 3px var(--ink);font:700 24px/1 var(--num);white-space:nowrap;animation:bob 1s ease-in-out infinite alternate}
 .fmark .gks{padding:0 4px}
 .fmark[hidden],.hud:is(.bare,.busy) .fmark{display:none}
-@keyframes bob{to{margin-bottom:7px}}
+@keyframes bob{to{translate:0 -7px}}
 .padhints.keys{font-size:15px;gap:4px}.padhints.keys .gk{border-radius:0;height:25px;min-width:25px;font-size:15px}
 @media (max-width:1000px) and (min-height:521px),(max-width:900px){.padhints.keys{display:none}}
 @media (prefers-reduced-motion:reduce){.fmark>*,.fprompt,.tb.e6.on .ico{animation:none!important}}
@@ -482,3 +485,9 @@ textarea{border:0;border-radius:0;padding:11px 13px;background:var(--wax);color:
   .touchui .banner{top:50%;left:var(--sal);right:var(--sar);font-size:clamp(32px,calc(5*var(--vw)),48px)}.touchui .banner small{max-width:270px;margin:6px auto 0;font-size:16px;line-height:1.2}.padbar{left:calc(10px + var(--sal));right:calc(28px + 2*var(--e) + var(--sar))}.swap .padbar{left:calc(28px + 2*var(--e) + var(--sal));right:calc(10px + var(--sar))}
 }
 @media (orientation:landscape) and (max-width:760px) and (max-height:520px){.touchui .autobar{font-size:15px;padding-left:10px;gap:4px 8px}.touchui .autobar .does{font-size:15px}.hud.touchui .autobar button{padding:0 10px;font-size:15px}.touchui .own{left:calc(50% - 6px)}.touchui .own>div{padding:0 9px}.touchui .lamp{max-width:150px;font-size:16px}.touchui .slot{width:18px;height:18px}.touchui .slots{gap:3px!important}.touchui:has(.touch.swap) .own{left:calc(50% + 6px)}}
+
+/* English / Tiếng Việt, on the first page. In the free corner: beside the full screen button, below it on an upright phone, in the bar on a computer. */
+.langs{position:absolute;right:calc(var(--pad) + var(--sar) + 54px);top:calc(12px + var(--sat));display:flex;align-items:center;z-index:2;pointer-events:auto}.langs button{min-height:44px;min-width:44px;padding:0 9px;font-weight:600;font-size:16px;white-space:nowrap}.langs button+button::before{content:"/";margin:0 9px 0 -12px;font-weight:500;display:inline-block;text-decoration:none}.langs [aria-pressed=true]{font-weight:700}.langs [aria-pressed=true]:first-child,.langs [aria-pressed=true]{text-decoration:underline 2.5px;text-underline-offset:5px}
+@media (orientation:portrait){.langs{right:calc(var(--pad) + var(--sar) - 9px);top:calc(100px + var(--sat))}}
+@media (orientation:landscape) and (min-height:521px){.langs{right:calc(var(--pad) + var(--sar) - 9px);color:var(--wax);z-index:21}}
+@media (max-width:560px) and (orientation:portrait){.garage .bars dd{white-space:normal}}

@@ -13,6 +13,7 @@ import { tabs } from './home.js';
 import { MODULES } from './modules.js';
 import { mountMark, line, VOICE } from './brand.js';
 import { allSpecs, getSpec, withVariant } from '../render/assets.js';
+import { LANGS, lang } from './lang.js';
 
 const bar = (title, back, ...extra) => h('header', { class: 'topbar' }, back && btn('Back', back, { ic: 'back', cls: 'flat' }), h('h2', {}, title), h('span', { class: 'sp' }), ...extra);
 
@@ -59,6 +60,7 @@ export function settingsPane(app, tab = isTouch() ? 'touch' : 'keys') {
   const draw = () => { app.input.capture = null; body.replaceChildren(
     segmented('Show', isTouch() ? [['touch', 'Touch'], ['game', 'Game'], ['pad', 'Controller'], ['keys', 'Keyboard']] : [['game', 'Game'], ['keys', 'Keyboard'], ['pad', 'Controller'], ['touch', 'Touch']], tab, v => { tab = v; draw(); }),
     ...(tab === 'game' ? [
+      segmented('Language', LANGS, lang(), v => app.language(v)),
       segmented('Drive direction', [['field', 'Field centric'], ['robot', 'Robot centric']], S.view.centric, ch(v => S.view.centric = v)), h('p', { class: 'hint' }, 'Field centric: pushing the stick up always drives away from your driver station.'),
       segmented('Where you stand', [['auto', 'By station'], ['audience', 'Audience end'], ['middle', 'Middle'], ['far', 'Far end']], S.view.seat, ch(v => S.view.seat = v)),
       segmented('Graphics', [['auto', 'Automatic'], ['low', 'Fast'], ['high', 'Best']], S.quality, ch(v => S.quality = v)),

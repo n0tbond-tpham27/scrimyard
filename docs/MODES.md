@@ -24,6 +24,7 @@ Modes start a session with `app.play(cfg)`; `app.play()` without one is an ordin
 | seed, options | passed to createSim (options is merged over the defaults) |
 | watch | nobody drives: input must not write robot.cmd, broadcast camera, `.watching` on the HUD |
 | noReset | the field reset button and key do nothing |
+| guest | somebody else than the owner of the device drives: nothing goes into records, licence, analysis, "Your driving" or replays (with `couch`: the analysis is there, nothing is kept) |
 | make(app, cfg) | makes the session itself, a class that extends Play (COUCH.md) |
 | more(app) | extra buttons for the pause sheet |
 | onReady(play) | after the scene is built, before the countdown. In practice the mode runs its own countdown |
@@ -44,9 +45,9 @@ Modes start a session with `app.play(cfg)`; `app.play()` without one is an ordin
 `biobuzz-drive.records.v1` and `biobuzz-drive.event.v1`. Every access is guarded; without storage the results last until the page closes. An event match counts when it ends; leaving early lets you play it again.
 
 ## Fast match model
-Background matches are drawn from `calibration.js`, which `test/modes-calibrate.mjs` writes from full 160 s bot matches in the real simulation. Matches 1000 to 1029 of `test/modes-cal.jsonl` are used (30 matches, 120 robot results, all 11 robots, three levels, 23 December 2026); the ones before ran on older physics and older AI drivers and are ignored.
+Background matches are drawn from `calibration.js`, which `test/modes-calibrate.mjs` writes from full 160 s bot matches in the real simulation. Matches 2000 to 2047 of `test/modes-cal.jsonl` are used (48 matches, 192 robot results, all 11 robots, three levels, 24 December 2026, SIM 6); the ones before ran on older physics or older AI drivers and are ignored.
 - Per robot and match: mass launched into the own CELL = robot factor x level output x noise. TIPS follow from mass by a fitted line (4.8 per kg, a 199 g calibration load gives 5.0). LEAVE, PARK, CELL, GARDEN and fouls use measured shares and spreads.
-- Real ALLIANCE scores: mean 142.6, sd 49.6. Model for the same line-ups: mean 142.3, sd 58.6.
-- Holdout (fitted on 20, tested on the other 10): real mean 142.4, model 135.2, error per ALLIANCE sd 22, the model's favourite won 7 of 10. Treat robot factors as rough, each rests on about 11 results.
-- After changes to physics or bots, measure again: `run 2000 2030`, then `fit 2000`.
+- Real ALLIANCE scores: mean 146.8, sd 46.9. Model for the same line-ups: mean 146.9, sd 55.4.
+- Holdout (fitted on 32, tested on the other 16): real mean 148.8, model 148.0, error per ALLIANCE sd 22.8, the model's favourite won 14 of 16. The numbers of 23 December (30 matches of older AI drivers) on all 48 new matches: 2 points too low, error 22.9 against 20.2 with the new ones, so scores and tables of events hardly change. Treat robot factors as rough, each rests on about 17 results.
+- After changes to physics or bots, measure again: `run 3000 3048`, then `fit 3000`.
 - Drivers in background matches never play defence, and FLOWERS score 0 because the bots cannot load NECTAR into them.

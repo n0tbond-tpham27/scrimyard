@@ -61,7 +61,7 @@ Every robot of the player can run it; the AI driver Hard uses it too. All AUTO r
 **One visit** (`FlowerVisit`): to a place on the FLOWER's axis with room for the match loader, turn there and not closer, loader down, in, wait until the FLOWER is empty or four are on board, straight back. The wheels are controlled as by the player's FLOWER button (src/ui/flower.js): speed wanted, speed measured, and more power as long as nothing moves. When nothing comes for a second: a short step back and in again. Another robot in the way for 1.2 s, 3 s without getting onto the line, or 3 to 5 s without a ball: launch or collect elsewhere first, back after 4 s.
 
 **Why the old one failed**: the last centimetres sideways. The old drive asked for 0.15 to 0.29 of a full stick there, but a mecanum robot does not move sideways below 0.2 (VESPA, Ri3D) or 0.3 (Chilicola). It stood 5 to 9 cm beside the FLOWER, waited, jumped away after 0.9 s, came back, and after 5 s it struck the FLOWER off the list for 25 s. In 144 AUTOs of the old routine 46 of 254 tries failed: 21 for this reason, 20 ran out of time, 5 for others. 42 times a FLOWER stayed full: 15 times a ball on the TILES was nearer and no time was left afterwards, 13 times after a failed try or the 25 s, 12 times time ran out.
-`exact` (pilot.js) switches on what the routine does better than the AI drivers in TELEOP, which are still as they were measured: power for small moves, square to the frame under the HIVE, shooting places calculated for the launcher and not for the middle of the robot (VESPA stood at places where the shot was not possible, up to 3.5 s each time), places with little margin avoided. Also new: the wheel does not run faster than the next shot needs (`warm`; VESPA's heavy wheel took up to 1.5 s to slow down), and a ball that stopped behind the gate is pulled back (`free`; Ri3D).
+Two switches in pilot.js hold what the routine does better than the drivers did before. `places`: shooting places calculated for the launcher and not for the middle of the robot (VESPA stood at places where the shot was not possible, up to 3.5 s each time), places with little margin avoided. `exact`: power for small moves, square to the frame under the HIVE. Since SIM 6 the AI drivers have `places` and `FlowerVisit` in TELEOP too, `exact` they do not. Also new: the wheel does not run faster than the next shot needs (`warm`; VESPA's heavy wheel took up to 1.5 s to slow down), and a ball that stopped behind the gate is pulled back (`free`; Ri3D).
 
 288 AUTOs with the old and the new routine, same matches (three robots, six starting places, both ALLIANCES, alone or with partner and opponents of one level; points of the ALLIANCE in AUTO):
 
@@ -76,7 +76,7 @@ Every robot of the player can run it; the AI driver Hard uses it too. All AUTO r
 | partner Hard | 67.5 -> 80.6 | 2.60 -> 3.33 | 64 -> 99 % | 20 -> 0 |
 
 No foul in the 288. In 141 matches it brought more points than before, in 46 fewer. A try takes 2.3 to 3.0 s instead of 3.3 to 5.0 s, the way there included. 5 of 658 tries did not bring everything: twice a robot stood there, once NECTAR came to lie at the bottom, twice balls rolled past the intake. (Before, only "got" was counted, not "robot full at the end"; that makes the old shares 2 to 5 points too low.)
-With partner and opponents Hard this is also what the AI driver Hard gains: 13 ± 3 points per ALLIANCE in AUTO, of about 266 in a match. Medium and Easy never use this routine and play exactly as before, and so does Hard after AUTO.
+With partner and opponents Hard this is also what the AI driver Hard gains: 13 ± 3 points per ALLIANCE in AUTO, of about 266 in a match at that time. Medium and Easy never use this routine.
 
 `max-tips-4` in autos.js is the old routine, word for word. It is not in the list; src/board/run.js uses it to play leaderboard runs from before SIM 5 again.
 `node --import ./test/loader.mjs test/autos/study.mjs --seeds=0-3 --with=alone,worlds` prints the table for any copy of the game (`--app=`). `test/auto-flower.test.mjs` guards it.
@@ -98,15 +98,34 @@ Decision loop (`bots.js`): collect -> launch when full, when the load on board f
 NECTAR into FLOWERS (last 60 s) only for robots whose spec has `flower.score` (placing arm): they fetch an own NECTAR and put one on every FLOWER they do not own yet. Robots without it never try. A robot that takes only POLLEN pushes NECTAR aside with the intake running, which is allowed (G407 box, D). VESPA lets go of NECTAR it has picked up when it is not after a ball.
 Easy also bumps the aim trims (a new random error per volley), carries 2, hesitates and does not use FLOWERS.
 
-Points per ALLIANCE and match, both sides alike, 60 matches nobody had looked at while the habits were chosen (numbers 1000 to 1059, Chrome, three public robots, 23 December 2026):
+Points per ALLIANCE and match, both sides alike, matches 1000 to 1053 nobody had looked at while the habits were chosen (54 per level, three public robots, 24 December 2026, SIM 6, Node):
 
-| level | points before | now | difference (95 %) | balls picked up per robot | launches that go in | s stuck | s still | robots parked | fouls in 60 matches |
-|---|---|---|---|---|---|---|---|---|---|
-| Easy | 54 | 55 | +1 ± 2 | 12 -> 13 | 48 -> 47 % | 6.7 -> 5.4 | 35 -> 38 | 76 -> 90 % | 9 -> 3 |
-| Medium | 179 | 200 | +21 ± 4 | 32 -> 37 | 93 -> 95 % | 9.6 -> 7.2 | 10 -> 11 | 80 -> 99 % | 0 -> 0 |
-| Hard | 208 | 266 | +58 ± 6 | 39 -> 51 | 93 -> 95 % | 7.5 -> 4.7 | 6.0 -> 4.2 | 73 -> 94 % | 2 -> 2 |
+| level | points | of these in AUTO | balls picked up per robot | launches that go in | s stuck | s still | robots parked | fouls in 54 matches |
+|---|---|---|---|---|---|---|---|---|
+| Easy | 56 ± 2 | 13 | 13 | 47 % | 5.5 | 37 | 87 % | 3 |
+| Medium | 210 ± 4 | 39 | 38 | 96 % | 5.5 | 9.9 | 99 % | 1 |
+| Hard | 294 ± 4 | 80 | 57 | 96 % | 3.7 | 3.9 | 96 % | 2 |
 
-"Stuck" = the driver pushes and the robot does not move, which includes the start of every drive and pressing against a FLOWER. "Still" = neither driving nor firing, seconds per robot in TELEOP. Hard launches 3 of its 50 balls faster than 0.4 m/s, and 95 % of those go in (before: 1 in 20 matches, 1 in 4 of them in). The CPU time is the same: 0.94 ms a step for a whole match with four drivers on the test machine, of which the drivers 0.12 ms (before 0.15).
+How they got there (points on the same matches, first 60, Chrome):
+
+| level | 22 December | 23 December, SIM 2 | SIM 6 |
+|---|---|---|---|
+| Easy | 54 | 55 | 56 |
+| Medium | 179 | 200 | 210 |
+| Hard | 208 | 266 | 294 |
+
+**SIM 6: what the drivers took over from "Max tips" for TELEOP.** Two things and nothing else, `test/bots/visit.mjs` measures each alone:
+
+| | before | now |
+|---|---|---|
+| seconds until a full FLOWER is empty, from anywhere (28 tries per robot): Chilicola v2 | 4.3, longest 15.7 | 2.6, longest 4.0 |
+| VESPA | 3.2, longest 5.8 | 2.6, longest 3.8 |
+| WXYZ Ri3D | 3.1, longest 6.0 | 2.6, longest 3.7 |
+| seconds until VESPA has launched three balls, from anywhere (80 tries) | 3.0, longest 10.4 | 2.6, longest 4.4 |
+
+The other two robots launch as before (0 to 0.1 s slower). In whole matches this is little, because FLOWERS are emptied once: the first 6 matches of Medium had 90 visits of 3.3 s that brought 1.0 ball, now 58 of 2.3 s with 1.6 balls. 60 duels of Medium, new against old with the same robots: +4 ± 5 points, 57 % won. 60 duels of Hard with the new AUTO as well (SIM 5 and 6 against the driver of before): +12 ± 6 points, 72 % won. Duels show less than the table above, because both sides want the same balls. The rest of what Medium gained probably came with the solid match loaders (SIM 3, 4). `bot: {own: {visit: false, places: false}}` gives the drivers of before.
+
+"Stuck" = the driver pushes and the robot does not move, which includes the start of every drive and pressing against a FLOWER. "Still" = neither driving nor firing, seconds per robot in TELEOP. On 23 December Hard launched 3 of its 50 balls faster than 0.4 m/s, and 95 % of those went in (before: 1 in 20 matches, 1 in 4 of them in). The CPU time is the same: 0.94 ms a step for a whole match with four drivers on the test machine, of which the drivers 0.12 ms (before 0.15).
 
 A partner that is a person: in 9 matches a Medium bot was labelled a person, so that its Hard partner behaved accordingly. The two were within half a metre of each other for 1.6 s a match instead of 4.6 s, the "person" got 2 balls more, and the points of the ALLIANCE stayed the same (60 duels: +4 ± 6).
 

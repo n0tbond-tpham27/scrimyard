@@ -5,6 +5,7 @@ import { loadGLB, robotModelPath } from './assets.js';
 import { bake } from './bake.js';
 import { Painted, plan, byDepth, SHADOW_LAYER } from './paint.js';
 import { takeSigns } from './sign.js';
+import { undress } from './plain.js';
 import { plateNumber } from '../ui/specs.js';
 
 const sanitize = n => THREE.PropertyBinding.sanitizeNodeName(n);
@@ -73,7 +74,7 @@ export class RobotView {
       const left = []; m.traverse(o => { if (o.isMesh && !p.gone.has(o)) left.push(o); }); if (left.length) { for (const o of p.gone) if (!o.children.length) o.removeFromParent(); p.rest = m; } p.gone = null; plans.set(key, p);
     }
     this.freeBox(); this.group.remove(this.model); const g = new THREE.Group(); if (p.rest) { g.add(p.rest.clone(true)); g.traverse(o => { if (o.isMesh) { o.castShadow = this.shadows; o.receiveShadow = !lo; } }); }
-    this.model = g; this.bind(); /* nodes of parts that stay meshes */ this.painted?.dispose(); this.painted = new Painted(p, { receive: !lo, cast: this.shadows, cell: this.cell, order: -5, tint: p.found && this.tint }); if (p.rest) this.tintSign(g); this.onSign(p.found); for (const [name, i, source] of p.nodes) { const n = this.nodes.get(name); if (n) n.i = i; else this.nodes.set(name, { i, source, o: null }); } g.add(this.painted.group); this.group.add(g); this.isBox = false; this.lo = lo; return true;
+    this.model = g; this.bind(); /* nodes of parts that stay meshes */ this.painted?.dispose(); this.painted = new Painted(p, { receive: !lo, cast: this.shadows, cell: this.cell, thin: this.simple ? .012 : .008, /* the others are farther away */ order: -5, tint: p.found && this.tint }); if (p.rest) this.tintSign(g); this.onSign(p.found); for (const [name, i, source] of p.nodes) { const n = this.nodes.get(name); if (n) n.i = i; else this.nodes.set(name, { i, source, o: null }); } g.add(this.painted.group); this.group.add(g); this.isBox = false; this.lo = lo; return true;
   }
   bind() {
     this.nodes = new Map();
@@ -87,12 +88,12 @@ export class RobotView {
   pose(p, q) { this.group.position.set(p.x, p.y, p.z); this.group.quaternion.set(q.x, q.y, q.z, q.w); }
   telemetry(t) {
     if (!t) return;
-    for (const w of t.wheels || []) if (w.node) this.setNode(w.node, w.angle);
+    const W = t.wheels; if (W) for (let i = 0; i < W.length; i++) if (W[i].node) this.setNode(W[i].node, W[i].angle);
     if (t.mech) for (const k in t.mech) this.setNode(k, t.mech[k]);
   }
   /** Garage idle: wheels and mechanisms turn slowly so the moving parts read. */
   idle(t) { for (const [k, n] of this.nodes) if (/^(wheel|intake|path|flywheel)/.test(n.source || '')) this.setNode(k, t * (n.source === 'flywheel' ? 5 : /wheel/.test(n.source) ? 0 : 1.6)); else if (n.source === 'turret') this.setNode(k, Math.sin(t * .5) * .5); }
   /** The box model and the sign belong to this robot alone; the CAD model is shared and stays. */
   freeBox() { if (this.isBox) this.model.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
-  dispose() { this.disposed = true; this.freeBox(); this.painted?.dispose(); this.model.traverse(o => { if (o.userData.baked) o.geometry.dispose(); }); this.dropPlates(); for (const m of this.tinted || []) m.dispose(); this.group.removeFromParent(); }
+  dispose() { this.disposed = true; undress(this.group); this.freeBox(); this.painted?.dispose(); this.model.traverse(o => { if (o.userData.baked) o.geometry.dispose(); }); this.dropPlates(); for (const m of this.tinted || []) m.dispose(); this.group.removeFromParent(); }
 }

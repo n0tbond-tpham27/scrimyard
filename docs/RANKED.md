@@ -58,34 +58,37 @@ Speed counts most, then hesitation, aim error, AUTO routine and balls per trip. 
 
 **Good and bad days.** In a first version a driver played every match with the same strength. Four such drivers play nearly the same match each time: from 161 matches Easy came out at about 330 points and Medium at 2670, and one step of strength won 40 of 40. A person would have needed dozens of lost matches to find a place on that scale. Now each AI driver's strength moves before every match by a random amount (standard deviation 0.6). It comes from the match's seed, so replays stay exact.
 
-**From strength to rating.** 1495 full matches between four such drivers, played on 23 December with the new aiming and the new drivers (all three robots, 10 % defenders, both sides, seeds in `test/ranked/plan.js`). The rating of a driver = curve(s) + robot + style; the chance that a team wins = 1 / (1 + 10^(-difference of the averages / 400)), the rating formula itself. That is a logistic regression on won and lost. (The chance the game shows is moved a little towards 50 % while the driver's own rating is still unsure.) 1500 is set half way between s = 1 and s = 3. One rating is known to about ± 55 points (one standard deviation, `BOT_RD`); the rating update takes that into account.
+**From strength to rating.** 1500 full matches between four such drivers, played on 24 December with the AI drivers of SIM 6: solid match loaders, the better AUTO "Max tips", the repaired FLOWER steps (all three robots, 10 % defenders, both sides, seeds in `test/ranked/plan.js`). The rating of a driver = curve(s) + robot + style; the chance that a team wins = 1 / (1 + 10^(-difference of the averages / 400)), the rating formula itself. That is a logistic regression on won and lost. (The chance the game shows is moved a little towards 50 % while the driver's own rating is still unsure.) 1500 is set half way between s = 1 and s = 3. One rating is known to about ± 64 points (one standard deviation, `BOT_RD`); the rating update takes that into account.
 
 ![Expected and seen wins, and rating against strength](ranked-scale.svg)
 
-**Does a driver of rating X beat one of rating Y as often as the formula says?** 400 further matches, number fixed beforehand, drivers chosen by rating with the finished scale, half as the game would pair them, half with teams up to 1000 points apart:
+**Does a driver of rating X beat one of rating Y as often as the formula says?** 720 further matches, drivers chosen by rating with the finished scale, half as the game would pair them, half with teams up to 1000 points apart. (1200 were planned; the machine had time for 720. They were taken in the order of their numbers, not chosen by result.)
 
 | expected | matches | won | 95 % interval |
 |---|---|---|---|
-| 6.8 % | 25 | 12.0 % | 4 to 30 % |
-| 14.2 % | 20 | 25.0 % | 11 to 47 % |
-| 24.8 % | 18 | 38.9 % | 20 to 61 % |
-| 35.3 % | 19 | 42.1 % | 23 to 64 % |
-| 45.7 % | 116 | 50.0 % | 41 to 59 % |
-| 53.5 % | 138 | 49.6 % | 41 to 58 % |
-| 64.8 % | 20 | 65.0 % | 43 to 82 % |
-| 75.0 % | 17 | 94.1 % | 73 to 99 % |
-| 83.4 % | 15 | 70.0 % | 45 to 87 % |
-| 94.1 % | 12 | 100 % | 76 to 100 % |
+| 6.4 % | 43 | 4.7 % | 1 to 16 % |
+| 15.3 % | 40 | 22.5 % | 12 to 38 % |
+| 25.7 % | 30 | 25.0 % | 13 to 43 % |
+| 35.4 % | 35 | 37.1 % | 23 to 54 % |
+| 45.9 % | 215 | 41.4 % | 35 to 48 % |
+| 53.7 % | 239 | 49.4 % | 43 to 56 % |
+| 65.3 % | 34 | 55.9 % | 40 to 71 % |
+| 75.1 % | 29 | 86.2 % | 69 to 95 % |
+| 83.9 % | 34 | 82.4 % | 67 to 92 % |
+| 94.1 % | 21 | 95.2 % | 77 to 99 % |
 
-- Slope of the outcome against the prediction: 0.81 ± 0.26 (1 = exactly right, below 1 = too sure). Chi-square over the ten groups: 13.0, which happens by luck in one of four such checks. In the four quarters of the scale: 0.89, 0.79, 0.72, 0.87, each ± 0.5. So the scale agrees with the matches, but 400 of them would not show an error of 20 %. This check and the cross-validation together lean to "a little too sure" (about 7 %, ± 11): an expected 80 % may really be 78 %. The scale was left as it is.
-- Matches as the game pairs them: 200, expected 49.9 %, won 47.0 % (40 to 54).
-- Cross-validation inside the 1495: slope 0.95 ± 0.12.
-- Robots: rating too low by 15 (Chilicola v2), -51 (VESPA), 35 points (WXYZ Ri3D), each ± 81: nothing to see. Defenders -111 ± 168.
-- The scale before this one (drivers of 22 December) had 1600 matches for the same check: slope 1.02 ± 0.15, chi-square 5.0. Method and formula are the same.
+- Slope of the outcome against the prediction: 0.98 ± 0.22 (1 = exactly right, below 1 = too sure). Before: 0.81 ± 0.26 from 400 matches.
+- Matches as the game pairs them: 361, Red expected to win 49.9 %, won 44.5 % (39 to 50). Is Red at a disadvantage? No: in the 1500 and in the 1495 matches of the scales, Red won 0.6 and 1.8 points of percentage less than expected (each ± 2.2) and scored 0.8 and 0.1 points more than Blue. So this is most likely chance.
+- Cross-validation inside the 1500: slope 0.92 ± 0.12.
+- **Old and new scale on the same 720 matches:** the scale of 23 December has slope 0.86 ± 0.19 and a log loss of 0.615, the new one 0.609. The new one is better by 0.006 ± 0.008, so the old one was not wrong either. A scale from both sets of matches together: 0.610, no gain.
 
-What the scale says: at low strength the same driver is worth 100 to 150 points more in VESPA or WXYZ Ri3D than in Chilicola v2, at full strength nothing. A defender is worth about as much as the same driver who only scores (30 to 60 points less from s = 3.5 on): since 23 December it stands in the way only when that pays and scores the rest of the time. Before, it lost 200 to 650 points by following its opponent all the time. All three robots cover 725 to 2350 (before: 800 to 2025, because Hard has become stronger); beyond that the opponents stay at the end of the scale and the chance to win says so.
+**Did the AI drivers become stronger, and does a player notice?** The scale is relative: 1500 is half way between Easy and Medium. Its numbers hardly moved: 130 points up at s = 0, which few meet, between 40 up and 15 down from s = 0.5 on. Hard gained most: in 60 duels against the Hard of before SIM 5 with the same robots 12 ± 6 points, 72 % won; Medium of SIM 6 against Medium of before 4 ± 5 points, 57 % won. On the ladder 12 points are worth roughly 90 points of rating (one step of strength is about 50 points of margin and 400 of rating), and only at the very top; one AI driver's rating is known to ± 64. So the ratings of players stay, nobody's rating changes by itself, and no note on the screen is needed.
 
-**Measure again** after a change to physics, rules or AI drivers: `node --import ./test/loader.mjs test/ranked/run.mjs jobs.json out.jsonl` plays jobs from `plan.js`, `fit.mjs write` makes the scale, `cv.mjs` cross-validates, `habits.mjs` prints the table above, `fit.mjs json | python3 plot.py` draws. Raw results: `test/ranked/*.csv` (number of the job, red, blue). `check.csv` belongs to exactly this `scale.js`. A match takes 20 to 40 s of one core. These were played in Chrome 156 on a laptop with the public robot files and the browser's own maths. Of four of them played again in Node, two were identical; in the others a last digit differed somewhere, which acts like another seed.
+What the scale says: at low strength the same driver is worth 100 to 180 points more in VESPA or WXYZ Ri3D than in Chilicola v2, at full strength about 100 to 150 less, both with ± 70 for each number. A defender is worth 30 to 65 points less than the same driver who only scores: it stands in the way only when that pays and scores the rest of the time. All three robots cover 875 to 2275 (before: 725 to 2350; the ends move with the luck of the least certain robot); beyond that the opponents stay at the end of the scale and the chance to win says so.
+
+**Measure again** after a change to physics, rules or AI drivers: `node --import ./test/loader.mjs test/ranked/run.mjs jobs.json out.jsonl` plays jobs from `plan.js`, `fit.mjs write` makes the scale, `cv.mjs` cross-validates, `habits.mjs` prints the table above, `fit.mjs json | python3 plot.py` draws. Raw results: `test/ranked/*.csv` (number of the job, red, blue). `check.csv` belongs to exactly this `scale.js`. A match takes 20 to 40 s of one core. These were played in Node with its own maths. A browser gives other last digits, which acts like another seed.
+
+**All in one run:** `test/ranked/night.mjs` (Node) plays the matches for the scale, its check, the analysis model, the points of the three levels and duels, fits the scale in between, and goes on where it stopped; `merge.py` makes the files for `fit.mjs` and `src/analysis/export.mjs`. `night.py` prints the same as a farm for the browser of a computer with many cores (tried only with a small plan), `collect.py` puts its results together.
 
 ## Replays
 On screen this is called a proof; "replay" there means the film of a match (REPLAY.md).
@@ -102,7 +105,7 @@ A match is its seed, the line-up and the driver's inputs. The recorder rounds ev
 
 Checked on one Linux machine. Real Safari, a phone and a Mac were not tried.
 
-Replays need the same version of the game: any change to `src/sim`, `src/game`, a robot file or `exact.js` makes old ones worthless. `SIM` in `src/ranked/replay.js` counts these versions and goes into every replay; a replay with another number is turned away with a plain sentence, on the page and on the server, and ratings and logbook stay as they are. A test compares a fingerprint of all these files and reminds of counting up. 2 = since 23 December 2026.
+Replays need the same version of the game: any change to `src/sim`, `src/game`, a robot file or `exact.js` makes old ones worthless. `SIM` in `src/ranked/replay.js` counts these versions and goes into every replay; a replay with another number is turned away with a plain sentence, on the page and on the server, and ratings and logbook stay as they are. A test compares a fingerprint of all these files and reminds of counting up. The list is in that file; 6 = since 24 December 2026.
 
 ## Tests
 | command | what |

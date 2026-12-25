@@ -6,6 +6,7 @@ import { CameraRig, CAMERAS } from '../../render/cameras.js';
 import { FlowerAssist, OnePress } from '../flower.js';
 import { SpinUp } from '../spin.js';
 import { h } from '../dom.js';
+import { buildTouch } from '../touch.js';
 import { prefs } from '../store.js';
 import { view } from '../view.js';
 import { sfx, drones, hush } from '../audio.js';
@@ -14,8 +15,9 @@ import { named } from '../pad/glyph.js';
 import { SeatInput, CrewInput } from './inputs.js';
 import { Router } from './router.js';
 import { SharedRig, sharedList, cut } from './camera.js';
-import { SeatHud, buttonsOf, legendRow } from './hud.js';
+import { SeatHud, badge, buttonsOf, legendRow } from './hud.js';
 import { GAMES, Race } from '../../couch/games.js';
+import { say } from '../lang.js';
 
 const B = Play.prototype, other = a => a === 'red' ? 'blue' : 'red', own = (o, k, get) => Object.defineProperty(o, k, { get, configurable: true });
 /** The app as one player sees it: his own controls, everything else is that of the app. Calls that change the app go to the app itself. */
@@ -24,7 +26,7 @@ const share = (app, more) => { const a = Object.assign(Object.create(app), more)
 export const makePlay = (app, cfg) => new CouchPlay(app, cfg);
 
 export class CouchPlay extends Play {
-  get solo() { return true; } // nobody else waits: AUTO may be skipped
+  get solo() { return !this.cfg?.fixed; } // nobody else waits: AUTO may be skipped. fixed: not in a tournament, where every match is the same
   async build(onProgress) {
     this.real = this.app; await super.build(onProgress); const { app, cfg, sim } = this, C = cfg.couch; this.game = GAMES[C.game] || GAMES.match; this.split = !!C.split; let no = 0;
     this.sides = [...new Set(C.crews.map((_, i) => sim.robots[i].alliance))]; this.rivals = this.sides.length > 1;
@@ -40,16 +42,18 @@ export class CouchPlay extends Play {
   seat(crew, i, parts) {
     const { app, sim } = this, s = Object.create(this), me = sim.robots[i], input = parts.length > 1 ? new CrewInput(app.input, parts) : parts[0], C = this.cfg.couch, D = share(app, { input, pad: { sig: () => app.pad.sig() + parts.map(p => p.pads.cur?.id || '').join() } });
     Object.assign(s, { host: this, no: i, crew, parts, me, app: D, tank: me.spec.drive?.type === 'tank', flower: new FlowerAssist(sim, me), spinUp: new SpinUp(me.spec), press: new OnePress(), cmd: { autoAim: true }, told: null, fell: null, box: null }); let centric = prefs.view.centric; own(s, 'centric', () => centric);
-    s.hud = new SeatHud({ big: this.hud, crew: crew.players, station: stationName(me) }); s.tipBox = s.hud.tip; this.box.append(s.hud.root); this.extras.call(s); s.ring.material.color.set(crew.players[0].colour); s.ring.material.opacity = .8;
-    s.ownRig = new CameraRig(); s.ownRig.set(crew.camera || prefs.view.camera); s.tagEl = h('div', { class: 'cptag', 'aria-hidden': 'true' }, crew.players.map(p => h('b', { class: 'cpn', style: { '--pc': p.colour } }, p.name))); this.box.append(s.tagEl); s.shared = Object.create(this.rig, { update: { value() {} } }); // the shared picture moves once a frame, not once a player
+    s.hud = new SeatHud({ big: this.hud, crew: crew.players, station: stationName(me) }); s.tipBox = s.hud.tip; this.box.append(s.hud.root); this.glass(s); this.extras.call(s); s.ring.material.color.set(crew.players[0].colour); s.ring.material.opacity = .8;
+    s.ownRig = new CameraRig(); s.ownRig.set(crew.camera || prefs.view.camera); s.tagEl = h('div', { class: 'cptag', 'aria-hidden': 'true' }, crew.players.map(badge)); this.box.append(s.tagEl); s.shared = Object.create(this.rig, { update: { value() {} } }); // the shared picture moves once a frame, not once a player
     const on = (k, f) => input.on(k, f); on('pause', () => this.pauseBy(s)); on('camera', () => this.nextCamera(s)); on('nectar', () => B.nectar.call(s)); on('reset', () => this.resetField()); on('skip', () => this.skipAuto()); on('hud', () => this.hideHud()); on('toggle', a => a === 'intake' ? B.intakeSays.call(s) : a === 'aim' && B.aimSays.call(s)); on('intakefull', () => B.intakeSays.call(s, true));
     on('path', () => { prefs.view.path = !prefs.view.path; }); on('centric', () => { centric = centric === 'field' ? 'robot' : 'field'; s.hud.toast(centric === 'field' ? 'Field centric' : 'Robot centric', '', 1300); }); on('notmine', ({ a, from }) => { const o = input.of?.(a), p = o && crew.players[parts.indexOf(o)]; if (p && o !== from) s.hud.toast(`${p.name} has that button`, '', 1200); });
     return s;
   }
+  /** Two people at one tablet: each has the usual touch controls on his half of the picture. */
+  glass(s) { if (s.parts[0].seat.kind !== 'touch') return; s.touch = buildTouch(s.parts[0], { spec: s.me.spec, own: false }); s.hud.root.classList.add('glass'); s.hud.root.prepend(h('div', { class: 'cpglass touchui' }, s.touch.root)); this.split = true; }
   /** Which robots a race is about, in one line. */
   goalText() { return this.game.id === 'tips' ? 'First to 3 TIPs' : 'Empty the two FLOWERS on your side'; }
   /** What each player presses, until the match is under way. */
-  legends() { for (const s of this.seats) { s.hud.legend.replaceChildren(...s.parts.map((p, i) => h('div', {}, s.parts.length > 1 && h('b', { class: 'cpn', style: { '--pc': s.crew.players[i].colour } }, s.crew.players[i].name), legendRow(buttonsOf(p, s.me.spec).slice(0, this.seats.length > 2 ? 4 : 6))))); s.hud.legend.hidden = false; } this.legendT = 9; }
+  legends() { for (const s of this.seats) { if (s.touch) continue; s.hud.legend.replaceChildren(...s.parts.map((p, i) => h('div', {}, s.parts.length > 1 && badge(s.crew.players[i]), legendRow(buttonsOf(p, s.me.spec).slice(0, this.seats.length > 2 ? 4 : 6))))); s.hud.legend.hidden = false; } this.legendT = 9; }
 
   // ---- simulation --------------------------------------------------------------------------------------------------------
   command(dt) { for (const s of this.seats) B.command.call(s, dt); if (this.race && this.race.state !== 'go') for (const s of this.seats) Object.assign(s.me.cmd, { shoot: false, spin: false }); }
@@ -73,12 +77,12 @@ export class CouchPlay extends Play {
     else if (T === 'score') { if (!this.race) for (const x of of(e.alliance)) B.scoreFell.call(x, e); }
     else super.event(e);
   }
-  raceOver(r) { const w = r.winner && (r.winner === 'red' ? 'Red' : 'Blue'); sfx.done(); this.hud.say(this.race.sides.length < 2 ? r.done ? `${r.time.toFixed(1)} s` : 'Time' : w ? `${w} wins` : 'Tie', null, 0); setTimeout(() => this.app.session === this && this.app.finish(), this.app.testMode ? 0 : 1500); }
+  raceOver(r) { const w = r.winner && (r.winner === 'red' ? 'Red' : 'Blue'); sfx.done(); this.hud.say(this.race.sides.length < 2 ? r.done ? `${r.time.toFixed(1)} s` : say('Time', 'over') : w ? `${w} wins` : 'Tie', null, 0); setTimeout(() => this.app.session === this && this.app.finish(), this.app.testMode ? 0 : 1500); }
 
   // ---- drawing -----------------------------------------------------------------------------------------------------------
   /** One picture for all, or one each. On the results always one. */
   get single() { return !this.split || this.app.screen === 'results' || this.seats.length < 2; }
-  setSplit(on) { this.split = this.cfg.couch.split = on; this.place(); this.cfg.couch.onSplit?.(on); }
+  setSplit(on) { if (this.seats.some(s => s.parts[0].seat.kind === 'touch')) on = true; this.split = this.cfg.couch.split = on; this.place(); this.cfg.couch.onSplit?.(on); }
   place(W = view.W, H = view.H) {
     const one = this.single, n = this.seats.length, R = this.rects = cut(one ? 1 : n, W, H), k = [one, n, W, H].join(); if (k === this.placeK) return; this.placeK = k; this.box.dataset.view = one ? 'one' : n === 2 ? R[0][2] < W ? 'side' : 'stack' : 'four'; this.hud.root.classList.toggle('split', !one);
     this.seats.forEach((s, i) => { const e = s.hud.root.style, r = one ? [Math.round(W * i / n), 0, Math.round(W / n), H] : R[i]; s.rig = one ? s.shared : s.ownRig; ['left', 'top', 'width', 'height'].forEach((k, j) => { e.setProperty(k, r[j] + 'px'); }); s.hud.root.classList.toggle('slim', r[2] < 520 || r[3] < 420); s.hud.root.classList.toggle('tight', r[2] < 350); });
@@ -118,7 +122,9 @@ export class CouchPlay extends Play {
   resetField() { if (!this.practice || this.cfg?.noReset || this.race) return; try { this.sim.match.resetField(); } catch (e) { console.warn(e); } for (const s of this.seats) { s.app.input.resetToggles(); s.spinUp.reset(); s.press.reset(); s.flower.reset(); s.asked = false; s.saidT = s.hintT = s.fullN = 0; s.ownRig.cut = true; } this.wasReset(); }
   flip() {}
   who(s) { return s.crew.players.map(p => p.name).join(' and '); }
-  pauseBy(s) { this.app.pause(); const o = this.real.overlay; if (o) { const t = `Paused by ${this.who(s)}`; o.querySelector('h2').textContent = t; o.querySelector('.sheet').setAttribute('aria-label', t); } }
+  /** Headline of the pause sheet. Real names need a font with all letters. */
+  head(o, t) { const e = o.querySelector('h2'); e.textContent = t; e.classList.toggle('named', this.seats.some(s => s.crew.players.some(p => !/^P\d$/.test(p.name)))); o.querySelector('.sheet').setAttribute('aria-label', t); }
+  pauseBy(s) { this.app.pause(); const o = this.real.overlay; if (o) { const t = `Paused by ${this.who(s)}`; this.head(o, t); } }
 
   // ---- a controller goes, and comes back --------------------------------------------------------------------------------
   /** Called by ui/pad/index.js. True: dealt with here. */
@@ -127,7 +133,7 @@ export class CouchPlay extends Play {
     if (!A.overlay) A.pause(); this.tellLost(); return true;
   }
   tellLost() {
-    const A = this.real, o = A.overlay, l = this.people.filter(x => x.lost).map(x => this.playerOf(x).name); if (!o || !l.length) return; A.pad.wait = o; const t = `${l.join(' and ')}: controller gone`; o.querySelector('h2').textContent = t; o.querySelector('.sheet').setAttribute('aria-label', t); o.querySelector('.padlost')?.remove();
+    const A = this.real, o = A.overlay, l = this.people.filter(x => x.lost).map(x => this.playerOf(x).name); if (!o || !l.length) return; A.pad.wait = o; this.head(o, `${l.join(' and ')}: controller gone`); o.querySelector('.padlost')?.remove();
     o.querySelector('.body').prepend(h('p', { class: 'hint padlost', role: 'alert' }, `Plug it in again, or press a button on another controller: that one then belongs to ${l[0]}.`));
   }
   playerOf(part) { for (const s of this.seats) { const i = s.parts.indexOf(part); if (i >= 0) return s.crew.players[i]; } return null; }

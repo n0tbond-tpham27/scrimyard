@@ -6,16 +6,19 @@ import { prefs, save } from './store.js';
 import { pt, rect, view } from './view.js';
 import { buttonName } from './flower.js';
 import { hasWheel } from './spin.js';
+import { put as write, say } from './lang.js';
 
 const LABEL = { ready: 'Shoot', wait: 'Shoot', empty: 'Empty', wrong: 'Wrong side', far: 'Too far', angle: 'Bad angle', tipping: 'Tipping', jam: 'Jammed', over: 'Shoot', nectar: 'No POLLEN', close: 'Too close', blocked: 'Blocked', moving: 'Shoot', turning: 'Shoot' }, FIRES = ['ready', 'wait', 'over', 'moving', 'turning'];
 const SPIN = { rest: 'Spin up', up: 'Spinning', ready: 'At speed' }; // what the button says about the flywheel
 const TAP = 260, DRAG = 20, CANCEL = 15; // ms, px, px
+/** me: { spec, own: false when the player's own places of the buttons do not apply, on a part of the screen } */
 export function buildTouch(input, me = null) {
   const T = input.touch; Object.assign(T, { lx: 0, ly: 0, rx: 0, ry: 0, fx: 0, fy: 0, hold: {}, burst: 0, aim: null });
   const free = (el, down, move, up) => { let id = null; const end = e => { if (e.pointerId === id) { id = null; up(e, e.type === 'pointerup'); } };
     el.addEventListener('pointerdown', e => { if (id != null) return; e.preventDefault(); id = e.pointerId; input.device = 'touch'; try { el.setPointerCapture(id); } catch {} down(e); }); el.addEventListener('pointermove', e => { if (e.pointerId === id) move?.(e); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, end); return el; };
   const zone = (side, label, set) => {
     const nub = h('i'), base = h('div', { class: 'stick ' + side, 'data-key': 'stick' + side }, nub), z = h('div', { class: 'tzone ' + side, role: 'img', 'aria-label': label }, base); let cx = 0, cy = 0, R = 50;
+    z.addEventListener('touchstart', e => { const x = e.changedTouches[0].clientX; if (x < 36 || x > innerWidth - 36) e.preventDefault(); }, { passive: false }); // a thumb on the edge of an iPhone steers, it does not swipe back
     const at = r => { base.style.left = cx - r.x + 'px'; base.style.top = cy - r.y + 'px'; };
     return free(z, e => { const p = pt(e); R = base.offsetWidth * .36; cx = p.x; cy = p.y; base.classList.add('live'); at(rect(z)); nub.style.transform = ''; input.rumble(.25, 60); }, e => {
       const p = pt(e); let x = p.x - cx, y = p.y - cy; const m = Math.hypot(x, y); if (m > R * 1.25) { const k = 1 - R * 1.25 / m; cx += x * k; cy += y * k; at(rect(z)); x -= x * k; y -= y * k; } // the base follows a thumb that runs past the rim
@@ -37,18 +40,18 @@ export function buildTouch(input, me = null) {
 
   const spec = me?.spec, spin = !me || hasWheel(spec) ? hold('e6', 'spin', 'Spin up', 'spin') : null, all = prefs.allButtons, does = !me ? 'FLOWER' : buttonName(spec), flower = does ? hold('e4', 'flower', 'Flower', 'flower') : null, nectar = tap('e5', 'nectar', 'Nectar', 'nectar'), badge = h('em', { 'aria-hidden': 'true' }); nectar.append(badge);
   const drive = (x, y) => { T.lx = x; T.ly = y; }, turn = (x, y) => { T.fx = x; T.fy = y; };
-  const root = h('div', { class: 'touch' + (prefs.swapSticks ? ' swap' : '') + (prefs.oldPlaces ? ' old' : '') + (spin ? '' : ' nospin') }, zone('L', 'Move: drag here', drive), zone('R', 'Turn: drag here', turn),
+  const root = h('div', { class: 'touch' + (prefs.swapSticks ? ' swap' : '') + (prefs.oldPlaces && me?.own !== false ? ' old' : '') + (spin ? '' : ' nospin') }, zone('L', 'Move: drag here', drive), zone('R', 'Turn: drag here', turn),
     all && tap('e1', 'intake', 'Intake', 'intake'), all && tap('e3', 'aim', 'Aim', 'aim'), hold('e2', 'reverse', 'Reverse', 'reverse'), flower, nectar, spin, shoot); spin?.prepend(h('div', { class: 'ring', 'aria-hidden': 'true' }));
   flower?.setAttribute('aria-label', does); root.addEventListener('contextmenu', e => e.preventDefault()); for (const t of ['touchstart', 'touchmove']) root.addEventListener(t, e => { if (e.cancelable && !e.target.closest('.padbar')) e.preventDefault(); }, { passive: false });
   const q = a => root.querySelector(`[data-act=${a}]`), I = q('intake'), A = q('aim'), flag = (b, c, v) => { if (b && b.classList.contains(c) !== !!v) b.classList.toggle(c, !!v); };
 
   // ---- your own layout: every control can be dragged where your thumbs are
-  const items = [...root.querySelectorAll('[data-key]')], where = k => prefs.layout[k] || aside[k] || null, put = b => { const p = where(b.dataset.key); b.style.translate = p ? `${p[0] * view.W}px ${p[1] * view.H}px` : ''; };
+  const items = [...root.querySelectorAll('[data-key]')], where = k => me?.own === false ? null : prefs.layout[k] || aside[k] || null, put = b => { const p = where(b.dataset.key); b.style.translate = p ? `${p[0] * view.W}px ${p[1] * view.H}px` : ''; };
   const top = root.querySelectorAll('.e1,.e3'), old = root.classList.contains('old') && spin, news = [old, ...top].filter(Boolean);
   const place = () => {
     root.style.setProperty('--k', prefs.stickSize); root.parentNode?.style.setProperty('--k', prefs.stickSize); // the display around it reckons with the stick too
-    for (const b of top) b.classList.toggle('was', prefs.oldTop.includes(b.dataset.key) && !!prefs.layout[b.dataset.key]); root.classList.toggle('moved', top.length > 0 && [...top].every(b => prefs.layout[b.dataset.key]));
-    if (!root.classList.contains('editing')) aside = {}; items.forEach(put); if (root.isConnected && Object.keys(prefs.layout).length) for (const b of news) { const k = b.dataset.key; if (!aside[k] && !prefs.layout[k] && (k !== 'e6' || root.classList.contains('old')) && (aside[k] = room(b))) put(b); }
+    for (const b of top) b.classList.toggle('was', me?.own !== false && prefs.oldTop.includes(b.dataset.key) && !!prefs.layout[b.dataset.key]); root.classList.toggle('moved', top.length > 0 && [...top].every(b => prefs.layout[b.dataset.key]));
+    if (!root.classList.contains('editing')) aside = {}; items.forEach(put); if (root.isConnected && me?.own !== false && Object.keys(prefs.layout).length) for (const b of news) { const k = b.dataset.key; if (!aside[k] && !prefs.layout[k] && (k !== 'e6' || root.classList.contains('old')) && (aside[k] = room(b))) put(b); }
   };
   /** Whoever moved buttons may have put one where a newer one stands now (Spin up; Intake and Aim, which stood at the top left before). Then the newer one goes to the nearest place that is free, on its own half and not up at the scoreboard. null: it can stay. */
   let aside = {}, seen = false; function room(spin) {
@@ -70,8 +73,8 @@ export function buildTouch(input, me = null) {
     if (why !== state) { const was = state; state = why; shoot.querySelector('span').textContent = LABEL[why] || 'Shoot'; shoot.dataset.state = why; if (why === 'ready' && was === 'wait' && (T.hold.shoot || T.burst)) input.rumble(.3, 50); }
     if (T.burst && !FIRES.includes(why) && why !== 'empty' && !T.shot) { T.burst = 0; if (ctx.held) input.fire('refused', why); }
     flag(shoot, 'ready', why === 'ready'); flag(shoot, 'armed', FIRES.includes(why)); flag(shoot, 'burst', T.burst); const p = Math.max(0, Math.min(1, ctx.spin || 0)).toFixed(2); if (p !== shoot._p) shoot.style.setProperty('--p', shoot._p = p);
-    flag(I, 'on', input.toggles.intake); flag(A, 'on', input.toggles.aim); I?.setAttribute('aria-pressed', input.toggles.intake); A?.setAttribute('aria-pressed', input.toggles.aim);
-    if (spin) { const w = ctx.wheel || 'rest', n = SPIN[w]; flag(spin, 'on', w === 'up'); flag(spin, 'ready', w === 'ready'); flag(spin, 'none', w === 'rest' && !ctx.held); const t = spin.querySelector('span'); if (t.textContent !== n) { if (w === 'ready' && t.textContent === SPIN.up) input.rumble(.3, 40); t.textContent = n; } if (p !== spin._p) spin.style.setProperty('--p', spin._p = p); }
-    flag(flower, 'hot', ctx.flower); flag(flower, 'busy', ctx.job); if (flower && ctx.drop !== undefined) { const n = ctx.drop || does === 'Drop NECTAR' ? 'Drop NECTAR' : 'Flower', t = flower.querySelector('span'); if (t.textContent !== n) t.textContent = n; } flag(nectar, 'hot', ctx.nectar); flag(nectar, 'none', !ctx.nectar); const n = String(ctx.nectarLeft ?? ''); if (badge.textContent !== n) badge.textContent = n;
+    flag(I, 'on', input.toggles.intake); flag(A, 'on', input.toggles.aim); for (const [b, v] of all ? [[I, input.toggles.intake], [A, input.toggles.aim]] : []) if (b._on !== !!v) b.setAttribute('aria-pressed', b._on = !!v);
+    if (spin) { const w = ctx.wheel || 'rest', n = SPIN[w]; flag(spin, 'on', w === 'up'); flag(spin, 'ready', w === 'ready'); flag(spin, 'none', w === 'rest' && !ctx.held); const t = spin._t ||= spin.querySelector('span'), now = say(n); if (t.textContent !== now) { if (w === 'ready' && t.textContent === say(SPIN.up)) input.rumble(.3, 40); t.textContent = now; } if (p !== spin._p) spin.style.setProperty('--p', spin._p = p); }
+    flag(flower, 'hot', ctx.flower); flag(flower, 'busy', ctx.job); if (flower && ctx.drop !== undefined) { const n = ctx.drop || does === 'Drop NECTAR' ? 'Drop NECTAR' : 'Flower', t = flower._t ||= flower.querySelector('span'); write(t, n); } flag(nectar, 'hot', ctx.nectar); flag(nectar, 'none', !ctx.nectar); const n = String(ctx.nectarLeft ?? ''); write(badge, n);
   } };
 }

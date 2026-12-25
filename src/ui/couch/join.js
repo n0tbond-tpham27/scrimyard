@@ -22,7 +22,7 @@ import { results } from './results.js';
 
 const WAIT = 420, AGAIN = 160, BOT = { none: 'None', rookie: 'Easy', regional: 'Medium', worlds: 'Hard' }, other = a => a === 'red' ? 'blue' : 'red', wrap = (l, v, d) => l[(l.indexOf(v) + d + l.length) % l.length];
 let crew = null, page_ = null, tally = { key: '', a: 0, b: 0, tie: 0 }; // who has joined stays until the page is closed
-let css; const styles = () => css ||= new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./couch.css', import.meta.url).href; l.onload = l.onerror = ok; document.head.append(l); });
+let css; export const styles = () => css ||= new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./couch.css', import.meta.url).href; l.onload = l.onerror = ok; document.body.append(l); });
 const nameOf = n => `P${n + 1}`, robotName = id => getSpec(id)?.name.split(/[,(]/)[0].trim() || id;
 
 export async function open(app, { note = '' } = {}) { await styles(); page_?.stop(); page_ = new Join(app); await show(app, page_.el); page_.start(); if (note) app.notice(note); return page_; }
@@ -61,7 +61,7 @@ class Join {
 
   // ---- the keyboard -------------------------------------------------------------------------------------------------------
   key(e, down) {
-    if (document.querySelector('#ui>.veil') || e.ctrlKey || e.metaKey || e.altKey) return; this.light(e.code, down); if (!down) return; const a = document.activeElement, field = a?.matches?.('input'); if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); return field ? a.blur() : this.back(); }
+    if (document.querySelector('#ui>.veil') || e.ctrlKey || e.metaKey || e.altKey) return; this.light(e.code, down); if (!down) return; const a = document.activeElement, field = a?.matches?.('input');
     if (field || e.code === 'Tab') return; if (/^(Enter|Space)$/.test(e.code) && a?.matches('button') && a.matches(':focus-visible') && this.el.contains(a)) return; // somebody walks over the page with Tab
     const half = { Space: 'left', Enter: 'right' }[e.code], C = this.crew, T = C.typists, eat = () => { e.preventDefault(); e.stopImmediatePropagation(); a?.blur?.(); }; if (half && !T.some(p => p.dev.half === half)) { eat(); if (!e.repeat) this.join({ kind: 'keys', half }); return; }
     if (half) { eat(); if (!e.repeat) this.press(T.find(p => p.dev.half === half)); return; } const D = { KeyW: ['left', 1], KeyS: ['left', 2], KeyA: ['left', 3], KeyD: ['left', 4], ArrowUp: ['right', 1], ArrowDown: ['right', 2], ArrowLeft: ['right', 3], ArrowRight: ['right', 4] }[e.code];

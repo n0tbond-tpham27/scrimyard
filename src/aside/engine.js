@@ -8,15 +8,16 @@ import { Recorder } from '../ranked/replay.js';
 import { FlowerAssist, flowerCommand } from '../ui/flower.js';
 import { write, sizeOf, partsOf } from './state.js';
 import { rare } from './mirror.js';
-import { HostLink } from '../net/hostLink.js';
 
 const NET = new Set(['input', 'resetInput', 'toBot', 'toHuman', 'finish', 'publish']);
-export const BRAKE = 30;                                      // ms of physics for one frame, as in Play.step(): what does not fit is lost and the match runs slower
+export const BRAKE = 45;                                      // ms of physics for one order: what does not fit is lost and the match runs slower. More than the 30 of Play.step(), because the page does not wait for it: at 30 pictures a second an order is 33 ms of match, and with 30 a phone that could just keep up was held back (docs/PERFORMANCE.md)
 export class Engine {
+  /** net/hostLink.js, set by whoever may have to run an online match: hostWorker.js, or link.js after a fault. Everybody else does without its code. */
+  static Host = null;
   constructor(RAPIER) { this.RAPIER = RAPIER; this.pool = []; this.brake = BRAKE; }
   async open(m) {
     this.close(); if (m.exact) useExact(); forgetSpots(); /* a match must not depend on what was played before it */ const sim = this.sim = await createSim({ RAPIER: this.RAPIER, fieldData: m.fieldData, robots: m.robots, mode: m.mode, seed: m.seed, options: m.options }); this.sent = []; this.all = false; // m.net: other people drive along (net/session.js): their sticks come as orders, the snapshots for them go out with the answers
-    this.net = m.net ? new HostLink(sim, { ...m.net, loaded: () => this.all, send: x => this.sent.push(x) }) : null;
+    if (m.net && !Engine.Host) throw new Error('this worker cannot host'); this.net = m.net ? new Engine.Host(sim, { ...m.net, loaded: () => this.all, send: x => this.sent.push(x) }) : null;
     this.me = sim.robots[0]; this.A = m.watch ? null : new FlowerAssist(sim, this.me); this.watch = m.watch; this.parts = sim.robots.map(r => partsOf(r.spec)); this.cmd = {}; this.was = ''; this.log = null; this.logN = 0; this.rec = null; this.taped = false; this.states = [];
     for (let i = 0; i < 40 && sim.match.phase === 'pre'; i++) sim.step(); sim.drainEvents(); this.keep(); return Object.assign(this.answer(0, 0), { balance: sim.field.hives.red.balance, starts: sim.robots.map(r => r.startPose) });
   }

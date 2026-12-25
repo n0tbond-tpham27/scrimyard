@@ -6,7 +6,8 @@ import { other } from '../../modes/summary.js';
 export { h, btn, icon, segmented, prefs, allSpecs, getSpec };
 
 let css; // the stylesheet loads with the first mode screen
-export const styles = () => css ||= new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./modes.css', import.meta.url).href; l.onload = l.onerror = ok; document.head.append(l); });
+// The style sheet of a page goes to the end of the body: on the published page style.css stands there too, and of two equal rules the later one counts.
+export const styles = () => css ||= new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./modes.css', import.meta.url).href; l.onload = l.onerror = ok; document.body.append(l); });
 /** Put a full-screen page up. */
 export async function show(app, el, dark = false) { await styles(); app.leave(); app.screen = 'mode'; app.input.active = false; app.mount(el, dark); return el; }
 export const page = (title, back, body, foot, cls = '') => h('main', { class: 'screen opaque mode ' + cls }, h('header', { class: 'topbar' }, back && btn('Back', back, { ic: 'back', cls: 'flat' }), h('h2', {}, title)), body, foot && h('div', { class: 'foot' }, foot));
@@ -30,7 +31,7 @@ export const seats = list => list.slice().sort((a, b) => !!a.bot - !!b.bot).map(
 export function sheet(title, body, foot, close, { side = false, rail = null } = {}) {
   const s = h('div', { class: side ? 'sheet drawer' : 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, rail, h('header', {}, h('h2', {}, title), btn('Close', () => done(), { cls: 'flat' })), h('div', { class: 'body scroll' }, body), foot && h('footer', {}, foot)), v = h('div', { class: side ? 'veil drawer' : 'veil' }, s), from = document.activeElement;
   const done = () => { v.remove(); removeEventListener('keydown', key, true); from?.focus?.(); close?.(); };
-  const key = e => { if (e.key === 'Escape' && s.querySelector('.wait')) return; /* a key is being chosen: Escape ends that */ if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } else if (e.key === 'Tab') { const f = [...s.querySelectorAll('button,select,input,a')].filter(x => !x.disabled && x.offsetParent), i = f.indexOf(document.activeElement); if (f.length && (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0)) { e.preventDefault(); f.at(e.shiftKey ? -1 : 0).focus(); } } };
+  const key = e => { if (e.key === 'Tab') { const f = [...s.querySelectorAll('button,select,input,a')].filter(x => !x.disabled && x.offsetParent), i = f.indexOf(document.activeElement); if (f.length && (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0)) { e.preventDefault(); f.at(e.shiftKey ? -1 : 0).focus(); } } };
   addEventListener('keydown', key, true); v.addEventListener('pointerdown', e => { if (e.target === v) done(); }); document.getElementById('ui').append(v); s.querySelector('header button').focus({ preventScroll: true }); return done;
 }
 

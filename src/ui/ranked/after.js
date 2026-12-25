@@ -23,7 +23,7 @@ export function after(app, p, o, go) {
 }
 /** Why a match does not count. */
 const VOID = {
-  slow: o => `This device ran the match at ${pct(o.pace)} of real speed. Slow motion makes driving easier, so a match below 60 % is not rated. Set Graphics to Low in the settings, or close other programs.`,
+  slow: o => `This device ran the match at ${pct(o.pace)} of real speed. Slow motion makes driving easier, so a match below 60 % is not rated. Set Graphics to Fast in the settings, or close other programs.`,
   gone: () => 'Your Climb logbook was deleted while this match was running, in another tab or on the Privacy page. So the result is not rated. The next match counts again.',
   twice: () => 'Another tab has already finished or closed this match, and only the first result counts. Play the Climb in one tab at a time.',
 };

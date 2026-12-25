@@ -26,12 +26,12 @@ export const mine = app => { const auto = app.autos?.some(a => a.id === prefs.se
 export function play(app, { over, back }) {
   const S = Store.standing(), m = nextMatch(S), me = mine(app), cfg = cfgOf(m, me), resolve = (id, v) => withVariant(getSpec(id), v), { robots, options } = setup(cfg, app.fieldData, resolve), R = { m, me, cfg, S, id: m.id, ended: false };
   return app.play({ mode: 'match', robots: robots.map(({ start, ...r }) => r), seed: m.seed, options, ranked: R, noRestart: true, leaveLabel: 'Leave the match',
-    onReady: p => attach(app, p, R), onEnd: p => over(finish(app, p, R), p), onLeave: () => { if (R.ended || !R.begun) return back(); askLeave(app, R, back); } });
+    onReady: p => attach(app, p, R), onEnd: p => over(finish(app, p, R), p), onLeave: () => { if (R.ended || !R.begun) return back(); if (R.over()) return app.resume(); /* played to the end: the result comes in a moment */ askLeave(app, R, back); } });
 }
 function attach(app, p, R) {
   const rec = R.rec = p.far ? p.far.record(R.cfg) : new Recorder(p.sim, R.cfg, () => p.manual || p.cmd), start = p.sim.match.start, step = p.step.bind(p), free = Store.hold(R.id); let last = 0, simAt = 0; R.real = R.sim = 0;
   const now = () => { const s = p.sim.match.score, a = p.me.alliance; return { you: s[a].total, opp: s[a === 'red' ? 'blue' : 'red'].total }; };
-  R.now = now; R.stop = () => { clearInterval(R.beat); free(); }; const gone = p.dispose.bind(p); p.dispose = () => { R.stop(); gone(); };
+  R.now = now; R.over = () => p.sim.match.phase === 'post'; R.stop = () => { clearInterval(R.beat); free(); }; const gone = p.dispose.bind(p); p.dispose = () => { R.stop(); gone(); };
   // It counts from the start of AUTO on. Before that, somebody who goes back has not seen anything of the match.
   p.sim.match.start = () => { start(); if (R.begun) return; R.begun = true; Store.change(d => { Book.begin(d, { ...R.m, ...R.me }, Date.now()); }); };
   R.beat = setInterval(() => { if (R.begun && !R.ended) Store.change(d => { const o = d.open[R.id]; if (o) Object.assign(o, { beat: Date.now() }, now()); }); }, 5000);

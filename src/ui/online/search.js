@@ -5,6 +5,7 @@ import { overlay } from './common.js';
 import { emblem, rankName, robotPic, robotName, place, comb, mmss, about, form } from './kit.js';
 import { after, askLeave } from './after.js';
 import { PUBLIC_MULTIPLAYER } from '../../net/where.js';
+import { say } from '../lang.js';
 
 const ui = () => document.getElementById('ui'), QN = { ranked1: 'Ranked 1v1', ranked2: 'Ranked 2v2', casual1: 'Quick play 1v1', casual2: 'Quick play 2v2' };
 export const queueName = q => q.length > 1 ? 'Ranked, 1v1 or 2v2' : QN[q[0]] || 'Search';
@@ -30,11 +31,11 @@ export function search(app, S, { back }) {
     if (ask) ask.remove(); const s = app.session; if (s && !s.online && !s.paused && app.screen === 'play') { s.paused = true; app.input.active = false; app.audio.hush(true); held = s; } line?.remove(); line = null; const n = h('b', { class: 'ro-count' }), say = h('p', {}), row = h('div', { class: 'on-row' }), cells = h('div', {}); let mine = false;
     ask = h('div', { class: 'veil ro-found' }, h('div', { class: 'sheet small', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Match found' }, h('header', {}, h('h2', {}, 'Match found')), h('div', { class: 'body' }, h('p', { class: 'ro-what' }, QN[o.q]), n, cells, say, row))); ui().append(ask); try { app.audio?.unlock?.(); app.audio?.sfx.ring(); navigator.vibrate?.([200, 90, 200]); } catch {} if (document.hidden) title(true);
     const yes = btn('Accept', () => { mine = true; S.accept(true); show(); }, { cls: 'go big' }), no = btn('Decline', () => S.accept(false), { cls: 'flat' }), show = () => { const f = S.offer; if (!ask) return; if (!f) return; cells.replaceChildren(h('div', { class: 'ro-comb', role: 'img', 'aria-label': `${f.yes} of ${f.of} are ready` }, [...Array(f.of)].map((_, i) => h('i', { class: i < f.yes ? 'on' : '' })))); const left = Math.max(0, Math.ceil(f.secs - (S.now() - f.at) / 1000)); n.textContent = left; if (mine || f.mine) { say.textContent = 'Waiting for the others.'; row.replaceChildren(); } else if (!row.firstChild) { say.textContent = held ? 'Your practice ends when you accept.' : o.q.startsWith('ranked') ? 'Declining closes ranked for a minute, longer each time.' : ''; row.replaceChildren(yes, no); yes.focus({ preventScroll: true }); } };
-    ask.show = show; ask.keydown = e => { if (e.key === 'Escape' || e.code === 'KeyP') { e.stopImmediatePropagation(); e.preventDefault(); } }; addEventListener('keydown', ask.keydown, true); show();
+    ask.stays = true; ask.show = show; ask.keydown = e => { if (e.code === 'KeyP') { e.stopImmediatePropagation(); e.preventDefault(); } }; addEventListener('keydown', ask.keydown, true); show();
   };
   const noAsk = () => { if (!ask) return; removeEventListener('keydown', ask.keydown, true); ask.remove(); ask = null; title(false); };
   const goOn = () => { const s = held; held = null; if (s && app.session === s && !app.overlay) { s.paused = false; app.input.active = true; } };
-  let was = null; const title = on => { if (on) { was ??= document.title; document.title = 'Match found'; } else if (was != null) { document.title = was; was = null; } };
+  let was = null; const title = on => { if (on) { was ??= document.title; document.title = say('Match found'); } else if (was != null) { document.title = was; was = null; } };
   // ---- who plays, over the loading screen, until the last three seconds
   const versus = g => {
     vs?.remove(); const rows = a => g.cfg.map((c, i) => ({ c, i })).filter(x => (x.c.seat < 2 ? 'red' : 'blue') === a).map(({ c }) => { const f = g.who.find(w => w.p === c.p), me = c.p === S.me; return h('div', { class: 'ro-face' + (me ? ' me' : '') }, robotPic(c.robot), h('div', {}, h('b', {}, f ? f.n : 'AI driver', me && h('em', {}, 'you')), h('span', {}, [robotName(c.robot), f?.team && `FTC ${f.team}`, f && place(f), f?.lag != null && `${f.lag} ms`].filter(Boolean).join(', ')), f && form(f.form)), f && g.kind === 'ranked' && h('div', { class: 'ro-r' }, h('span', { html: emblem(f.k, 58) }), h('small', {}, rankName(f.k)))); });

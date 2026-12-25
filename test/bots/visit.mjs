@@ -1,0 +1,14 @@
+// The two things that AI drivers learnt from "Max tips" with SIM 6, one at a time and without a match around them: emptying a full FLOWER, and launching a load from wherever they are.
+// node --import ./test/loader.mjs test/bots/visit.mjs [tries] [flower|shoot]     prints seconds with the old and the new way. test/bots.test.mjs guards the new one
+import { mk, loadSpecs, DT } from '../fuzz-lib.mjs';
+const S = loadSpecs(); export const OLD = { visit: false, places: false }; const rngOf = a => () => (a = a * 48271 % 2147483647) / 2147483647;
+/** One bot and one task from a random place: 'flower' until the FLOWER gives nothing any more or the robot is full, 'shoot' until three are on their way (with the NECTAR in the CELL that is a TIP, and the fourth may have to wait for the next CELL). Returns {s, n: balls taken or launched} */
+export async function task(kind, id, seed, { level = 'regional', own } = {}) {
+  const u = rngOf(seed * 7919 + 11), sim = await mk([{ spec: S[id], alliance: 'red', slot: 1, controller: 'bot', bot: { level, own } }], { seed }), r = sim.robots[0], d = sim.match.drivers[0], p = d.p; for (let i = 0; i < 20; i++) u();
+  const four = [0, 1, 2, 3].map(i => sim.balls.list.filter(b => b.kind === 'pollen' && b.state === 'free' && !sim.field.flowers.some(f => f.column().includes(b)))[i]); r.path.clear(); r.syncHeld();
+  let at; do at = { x: -1.5 + 1.2 * u(), z: -1.4 + 2.8 * u(), yaw: u() * 6.283 }; while (!p.fits(at, -.05)); r.reset(at); if (kind === 'shoot') r.preload(four); for (const b of [...sim.balls.list]) if (b.kind === 'pollen' && b.state === 'free' && !sim.field.flowers.some(f => f.column().includes(b)) && Math.abs(b.pos.x) > .8) sim.balls.remove(b);
+  const f = sim.field.flowers.filter(f => f.pos.x < 0)[seed % 2], n0 = r.held.length; d.decide = () => { if (kind === 'flower') { d.fl = f; return 'flower'; } return 'shoot'; }; d.fl = f; d.mode = kind; let s = 25;
+  for (let i = 0; i < 25 / DT; i++) { sim.step(); sim.drainEvents(); if (kind === 'flower' ? !f.column().some(b => b.kind === 'pollen') || r.held.length >= 4 : r.held.length < 2) { s = i * DT; break; } }
+  const n = Math.abs(r.held.length - n0); sim.dispose(); return { s, n };
+}
+if (process.argv[1]?.endsWith('visit.mjs')) { const N = +process.argv[2] || 10, mean = l => l.reduce((a, b) => a + b, 0) / l.length; for (const kind of process.argv[3] ? [process.argv[3]] : ['flower', 'shoot']) for (const level of ['regional', 'worlds']) for (const id of ['lambdabot', 'vespa', 'wxyz-ri3d']) { const T = { old: [], new: [] }; for (let k = 0; k < N; k++) for (const w of ['old', 'new']) T[w].push(await task(kind, id, k + 1, { level, own: w === 'old' ? OLD : undefined })); const show = l => `${mean(l.map(x => x.s)).toFixed(1)} s, longest ${Math.max(...l.map(x => x.s)).toFixed(1)}, ${mean(l.map(x => x.n)).toFixed(1)} balls`; console.log(kind.padEnd(7), level.padEnd(9), id.padEnd(10), 'before', show(T.old), '  now', show(T.new)); } }

@@ -5,11 +5,11 @@ import { Hands } from '../../driving/hands.js';
 import { h, btn, icon } from '../dom.js';
 
 const quiet = f => (...a) => { try { return f(...a); } catch (e) { console.warn('replay', e); } };
-let css; export const styles = () => css ||= new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./replay.css', import.meta.url).href; l.onload = l.onerror = ok; document.head.append(l); });
+let css; export const styles = () => css ||= new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('./replay.css', import.meta.url).href; l.onload = l.onerror = ok; document.body.append(l); });
 const newId = () => 'f' + Date.now().toString(36) + (crypto.getRandomValues(new Uint32Array(1))[0] % 46656).toString(36);
 
 /** Film one session. Practice is not a match. */
-export function attach(app, play) { if (play.film || play.practice || play.sim?.mode !== 'match' || !play.analysis) return; const f = play.film = { cam: film(play.sim), done: null }; if (play.cfg?.watch || play.cfg?.couch) return; const H = f.hands = new Hands(), { step } = play; play.step = dt => { step.call(play, dt); if (play.sent) H.add(Math.floor(play.sim.steps / 4), play.sent, play.me.yaw); }; }
+export function attach(app, play) { if (play.film || play.practice || play.sim?.mode !== 'match' || !play.analysis || play.cfg?.guest) return; const f = play.film = { cam: film(play.sim), done: null }; if (play.cfg?.watch || play.cfg?.couch) return; const H = f.hands = new Hands(), { step } = play; play.step = dt => { step.call(play, dt); if (play.sent) H.add(Math.floor(play.sim.steps / 4), play.sent, play.me.yaw); }; }
 /** The finished film of the match on screen, or null. The first call also stores it. */
 function finished(play) {
   const f = play.film; if (!f || f.done) return f?.done || null; const log = play.analysis?.finish(), m = play.sim.match; if (!log?.done || f.cam.broken || play.aborted) return null;
@@ -21,7 +21,7 @@ function finished(play) {
 }
 /** Watch a film. opts: {t: second, follow: robot, show: true for the highlights, back()} */
 let opening = false; // a second click while the first one still loads must not open a second replay
-export async function watch(app, film, opts = {}) { if (app.busy || app.replay || opening) return; if (!film) return app.notice('This replay cannot be read any more.'); opening = true; try { const [m] = await Promise.all([import('./viewer.js'), styles()]); return await m.openViewer(app, film, opts); } catch (e) { console.error(e); app.notice(/robot/.test(e.message) ? e.message : 'The replay did not load. Try again in a moment.'); } finally { opening = false; } }
+export async function watch(app, film, opts = {}) { if (app.busy || app.replay || opening) return; if (!film) return app.notice('This replay cannot be read any more.'); opening = true; const el = app.el; try { const [m] = await Promise.all([import('./viewer.js'), styles()]); if (app.el !== el || app.busy) return; /* somebody went back while it loaded */ return await m.openViewer(app, film, opts); } catch (e) { console.error(e); app.notice(/robot/.test(e.message) ? e.message : 'The replay did not load. Try again in a moment.'); } finally { opening = false; } }
 /** A stored film by its id. */
 export async function stored(id) { const [Store, Code] = await Promise.all([import('../../replay/store.js'), import('../../replay/code.js')]), b = await Store.get(id); if (!b) return null; try { const f = await Code.load(b); f.id = id; return f; } catch (e) { console.warn('replay', e); return null; } }
 /** The film of an entry in Records or in the ranked logbook ({at, you, opp}), or null. */
@@ -36,7 +36,7 @@ export async function recordButton(app, e, back, useLog = true) {
 }
 /** The way in on a results screen, beside the one to the analysis. */
 function card(app, play, el) {
-  const done = finished(play); if (!done || el.querySelector('.rpteaser')) return; const at = el.querySelector('.anteaser'); if (!at) return; const go = show => async () => watch(app, await done, { show }), b = h('button', { type: 'button', class: 'anteaser rpteaser', onclick: go(false) }, icon('play', 26), h('span', {}, h('small', {}, 'Replay'), h('b', {}, 'Watch it again')));
+  const done = finished(play); if (!done || el.querySelector('.rpteaser')) return; const at = el.querySelector('.anteaser'); if (!at) return; const go = show => async () => { const at = app.el, f = await done; if (app.el === at) watch(app, f, { show }); }, b = h('button', { type: 'button', class: 'anteaser rpteaser', onclick: go(false) }, icon('play', 26), h('span', {}, h('small', {}, 'Replay'), h('b', {}, 'Watch it again')));
   const pair = h('div', { class: 'anpair' }); at.replaceWith(pair); pair.append(at, b);
 }
 export function install(app) {

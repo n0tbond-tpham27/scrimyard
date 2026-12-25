@@ -5,8 +5,9 @@ import { styles as progressStyles } from '../progress/kit.js';
 import * as Store from '../../replay/store.js';
 import { watch, stored, styles } from './index.js';
 import { openText } from './share.js';
+import { locale } from '../lang.js';
 
-const day = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }), room = b => b < 1e6 ? `${Math.ceil(b / 1000)} kB` : `${(b / 1e6).toFixed(1)} MB`, result = l => l.me < 0 ? 'Watched' : l.you > l.opp ? 'Won' : l.you < l.opp ? 'Lost' : 'Tied';
+const day = t => new Date(t).toLocaleDateString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }), room = b => b < 1e6 ? `${Math.ceil(b / 1000)} kB` : `${(b / 1e6).toFixed(1)} MB`, result = l => l.me < 0 ? 'Watched' : l.you > l.opp ? 'Won' : l.you < l.opp ? 'Lost' : 'Tied';
 export async function open(app) {
   await Promise.all([styles(), progressStyles()]); const L = await Store.list(), body = h('div', { class: 'pane scroll' }), again = () => {};
   const draw = l => body.replaceChildren(l.length ? h('ul', { class: 'rplist' }, l.map(row)) : h('div', { class: 'blank' }, h('p', {}, 'Every match you finish is kept here, so you can watch it again in 3D.'), btn('Play a match', () => app.go('setup', 'match'), { cls: 'go', ic: 'play' })), l.length ? h('p', { class: 'hint' }, `The last ${Store.KEEP} matches stay on this device, and up to ${Store.STARS} that you mark with a star. ${room(l.reduce((n, x) => n + x.size, 0))} now.`): '');

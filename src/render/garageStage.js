@@ -1,7 +1,7 @@
 // The pit: a bright honeycomb wall and a hexagonal turntable showing the chosen robot's real CAD model.
 import * as THREE from 'three';
 import { RobotView } from './robotView.js';
-import { studioEnv } from './arena.js';
+import { studioEnv, freeShadow } from './arena.js';
 import { robotModelPath } from './assets.js';
 import { SHADOW_LAYER } from './paint.js';
 
@@ -31,6 +31,8 @@ export class GarageStage {
   }
   /** After a lost graphics context: the light of the room was drawn on the card and is gone. */
   relight(renderer) { this.scene.environment = studioEnv(renderer, true); }
+  /** A match begins: what the garage does not need for now goes. */
+  rest() { freeShadow(this.key); }
   /** Keep the robot centred in this CSS-pixel rectangle of the canvas. */
   setFrame(rect) { this.frame = rect; }
   /** The front of the robot follows the finger. */

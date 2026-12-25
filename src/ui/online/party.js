@@ -114,6 +114,7 @@ export function partyScreen(root, S, { app, to, setMode, note = '' }) {
   const draw = () => {
     if (dead || S.closed || !S.lobby || !S.self) return;
     header.refresh(); const L = S.lobby, l = order(), lad = LADDER[L.format], mine = l[0], q = S.queue, k = JSON.stringify([L, !!q, S.penalty > 1, S.closing, S.up, S.profile.robot]); if (k === sig) return; sig = k;
+    if (q) root.padBack = () => S.inLobby('cancel'); else delete root.padBack; app.back.sync(); // Back stops a search, it does not leave the site
     stage.show(l.map((p, i) => { const id = i ? p.r : S.profile.robot, v = i ? p.vr : S.profile.variant; return { spec: robots.resolve(id, v) || robots.resolve(robots.fallback), ready: p.rdy || q || L.st === 'found' }; }));
     name.forEach((e, i) => {
       const p = l[i]; e.className = 'lb-tag' + (!p ? ' free' : i ? '' : ' me'); if (!p) { e.replaceChildren('+'); e.setAttribute('aria-label', 'Invite somebody'); e.onclick = () => friendsSheet(S, { app, to }); return; }
@@ -132,7 +133,7 @@ export function partyScreen(root, S, { app, to, setMode, note = '' }) {
   const clock = () => { const q = S.queue, p = card.querySelector('.lb-why'); if (q && p) { const w = q.for + (S.now() - q.at) / 1000, t = `${mmss(w)}  ${outlook(q, w)}`; if (p.textContent !== t) p.textContent = t; } else if (p && S.up && S.lobby?.mode === 'ranked' && S.penalty > 1) p.textContent = `Ranked opens again in ${mmss(S.penalty)}, because you left or did not accept a match.`; else if (p && /^Ranked opens/.test(p.textContent)) { sig = ''; draw(); } };
   const beat = setInterval(() => root.isConnected ? clock() : down(), 250); off.push(S.on('change', steady(root, draw, off)), S.on('error', tell), S.on('info', tell)); draw(); app.layout();
   /* also when another screen or a match took the place: up to four robots would be drawn on */
-  function down() { if (dead) return; dead = true; clearInterval(beat); clearTimeout(timer); off.forEach(f => f()); stage.labels = null; stage.clear(); root.classList.remove('lb'); root.classList.add('opaque'); }
+  function down() { if (dead) return; dead = true; clearInterval(beat); clearTimeout(timer); off.forEach(f => f()); stage.labels = null; stage.clear(); delete root.padBack; root.classList.remove('lb'); root.classList.add('opaque'); }
   return down;
 }
 
@@ -148,7 +149,7 @@ export function previewScreen(root, S, { app, to, setMode, tab, note, signIn }) 
   root.classList.remove('opaque'); root.classList.add('lb', 'lb-preview');
   root.replaceChildren(header, h('div', { 'data-stage': '', class: 'lb-stage' }), h('div', { class: 'lb-low' }, card, side));
   root.setRobot = draw;
-  root.padBack = () => to('home');
+  if (solo) root.padBack = () => to('play');
   const off = S.on('change', () => { if (root.isConnected) header.refresh(); });
   const unbind = bindRobotClick(root, stage, to);
   draw(); app.layout();

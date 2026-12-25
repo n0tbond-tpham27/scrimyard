@@ -1,36 +1,36 @@
-// Written by test/modes-calibrate.mjs from 30 full bot matches in the real simulation. Mass in kg launched into the own CELL.
+// Written by test/modes-calibrate.mjs from 48 full bot matches in the real simulation. Mass in kg launched into the own CELL.
 export const CAL = {
- "matches": 30,
+ "matches": 48,
  "robot": {
-  "lambdabot": 1.105,
-  "wxyz-ri3d": 1.153,
-  "vespa": 1.267,
+  "lambdabot": 1.229,
+  "wxyz-ri3d": 1.208,
+  "vespa": 1.127
  },
  "level": {
-  "rookie": { "tele": 0.097, "auto": 0.017, "leave": 0.98, "autoPark": 0.032, "park": 0.98, "major": 0.042, "minor": 0 },
-  "regional": { "tele": 0.615, "auto": 0.096, "leave": 0.903, "autoPark": 0.98, "park": 0.98, "major": 0.042, "minor": 0 },
-  "worlds": { "tele": 0.829, "auto": 0.206, "leave": 0.903, "autoPark": 0.98, "park": 0.903, "major": 0.042, "minor": 0 }
+  "rookie": { "tele": 0.114, "auto": 0.018, "leave": 0.98, "autoPark": 0.138, "park": 0.893, "major": 0.016, "minor": 0 },
+  "regional": { "tele": 0.664, "auto": 0.103, "leave": 0.908, "autoPark": 0.896, "park": 0.98, "major": 0.016, "minor": 0 },
+  "worlds": { "tele": 0.811, "auto": 0.217, "leave": 0.908, "autoPark": 0.653, "park": 0.953, "major": 0.016, "minor": 0 }
  },
  "noise": {
-  "tele": 0.487,
+  "tele": 0.392,
   "auto": 0.8
  },
  "tip": {
-  "base": 0.225,
-  "perKg": 4.817,
-  "sd": 0.379
+  "base": 0.256,
+  "perKg": 4.79,
+  "sd": 0.382
  },
  "tipAuto": {
-  "base": 0.563,
-  "perKg": 3.53,
-  "sd": 0.243
+  "base": 0.431,
+  "perKg": 4.053,
+  "sd": 0.286
  },
  "cell": {
-  "mean": 3,
-  "sd": 2.491
+  "mean": 2.875,
+  "sd": 2.249
  },
  "garden": {
-  "mean": 2.15,
-  "sd": 1.325
+  "mean": 2.094,
+  "sd": 1.206
  }
 };

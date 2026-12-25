@@ -8,7 +8,7 @@ import * as Rec from '../../modes/records.js';
 export { runItBack, breakNote };
 
 /** Start watching a session right after it was built. Safe to call for every session; returns the Run or null. */
-export function attach(app, play) { if (play.progress) return play.progress; if (play.cfg?.watch || play.cfg?.couch /* nothing counts there */ || !play.me) return null; try { return play.progress = new Run(app, play); } catch (e) { console.warn('progress', e); return null; } }
+export function attach(app, play) { if (play.progress) return play.progress; if (play.cfg?.watch || play.cfg?.couch || play.cfg?.guest /* nothing counts there */ || !play.me) return null; try { return play.progress = new Run(app, play); } catch (e) { console.warn('progress', e); return null; } }
 
 /** The screen after a session. full() must return the game's detailed results element. Knows ordinary matches, rematches, modes and online rooms. */
 export function results(app, play, full) {

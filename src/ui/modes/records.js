@@ -2,13 +2,14 @@
 import { h, btn, segmented, show, page, sheet, scoreCard, statList, robotName, getSpec, signed, LEVEL } from './common.js';
 import * as Rec from '../../modes/records.js';
 import { RED_TEXT } from '../stats.js';
+import { locale } from '../lang.js';
 
 const S = { tab: 'board', format: 'duo', sort: 'margin' };
 let game = null; export const open = app => records(game = app);
 /** Call when an ordinary match ends (not practice, not from a mode). Returns ['margin'|'score'] for new personal bests. */
 export function noteMatch(session, { legal = true } = {}) { try { return Rec.addMatch(Rec.entryFrom(session.sim, session.me, { stats: session.stats, legal, skipped: !!session.skipped })).best; } catch (e) { console.warn(e); return []; } }
 
-const day = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), result = e => Rec.told(e).tail || Rec.told(e).word;
+const day = t => new Date(t).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }), result = e => Rec.told(e).tail || Rec.told(e).word;
 const level = e => [...new Set(e.opps.map(o => LEVEL[o.level]))].join(' and ').toLowerCase();
 async function card(e) {
   const look = game && await import('../analysis/index.js').then(m => m.recordButton(game, e, () => records(game))).catch(() => null), film = game && await game.replays?.recordButton(e, () => {}).catch(() => null); // only while its log is still kept

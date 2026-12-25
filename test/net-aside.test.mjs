@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import RAPIER from 'rapier';
 import { createSim } from '../src/sim/engine.js';
 import { Engine } from '../src/aside/engine.js';
-import { HostLink } from '../src/net/hostLink.js';
+import { HostLink } from '../src/net/hostLink.js'; Engine.Host = HostLink;
 import { encodeInput, decodeSnap } from '../src/net/codec.js';
 import { startPose } from '../src/net/shared.js';
 import { forgetSpots } from '../src/game/pilot.js';
