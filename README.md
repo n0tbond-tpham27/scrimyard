@@ -25,7 +25,7 @@ cd server
 npm install
 npm start
 ```
-More in [docs/SERVER.md](docs/SERVER.md).
+To preview the public lobby (accounts, friends, Ranked, Quick Play and Private), use `PUBLIC_MULTIPLAYER=1 npm start`. See the [public multiplayer pilot](docs/SERVER.md#public-multiplayer-pilot) for hosting and release checks.
 
 ## Tests
 ```
@@ -37,12 +37,12 @@ node --import ./test/loader.mjs --test test/game.test.mjs test/robot.test.mjs te
 Plain JavaScript, Three.js for the picture and Rapier for the physics, at a fixed 240 steps a second. Motors, wheels, launchers and intakes are modelled from CAD and motor data, and estimates are marked as such. Read more: [field](docs/FIELD.md), [robots](docs/ROBOT_PHYSICS.md), [game and AI drivers](docs/GAME.md), [modes](docs/MODES.md), [progress](docs/PROGRESS.md).
 
 ## Robots and credits
-This repository holds only robots whose teams said yes. Every robot design belongs to the team or company that made it. Links to their sites and CAD are in the game's garage and in [src/ui/teams.js](src/ui/teams.js).
+This repository holds only robots whose teams said yes. Every robot design belongs to the team or company that made it. Links to their sites and CAD are in the game's Robots page and in [src/ui/teams.js](src/ui/teams.js).
 
 - **VESPA** and **WXYZ Ri3D**: FTC Team 19705 WXYZ, shown with their permission. Original CAD: [wxyz19705.xyz](https://wxyz19705.xyz/seasons/2027-en.html)
 - **Chilicola v2**: our own, with a simplified body
 
-The black silhouettes marked "Soon" in the garage are robots we are still asking about.
+The black silhouettes marked "Soon" on the Robots page are robots we are still asking about.
 
 Is one of these yours and you want it changed or removed? Open an issue and we will do it.
 

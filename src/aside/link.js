@@ -11,7 +11,7 @@ const host = { w: null, ready: null, broken: 0, link: null, id: 0 };
 const flags = () => globalThis.location?.hash || '';
 
 const QUICK = 1, SLOW = 2.25; // ms for one physics step, measured in the last match (play.js). A phone below QUICK draws 60 pictures a second anyway and would only feel its sticks one picture later; a computer above SLOW needs help
-/** Should this session run in a worker? A phone: yes, until a match has shown that it is quick enough without. Others only after a match in which the physics took too much of a frame. Not for a guest of an online match (that simulation is elsewhere already), but for its host, and not for drills, which move robots and balls by hand (cfg.near: true says so for other modes). */
+/** Should this session run in a worker? A phone: yes, until a match has shown that it is quick enough without. Others only after a match in which the physics took too much of a frame. Not for a guest of an online match (that simulation is elsewhere already), but for its host, and not for modes that move robots and balls by hand (cfg.near: true). */
 export function wanted(app, cfg = null) {
   if (typeof Worker === 'undefined' || host.broken > 1 || cfg?.online && !cfg.online.hostArgs || cfg?.near || cfg?.options?.stage === false) return false; if (/noaside/.test(flags())) return false; if (/aside/.test(flags())) return true;
   if (app.testMode || prefs.aside === 'off') return false; if (prefs.aside === 'on') return true; if (!((navigator.hardwareConcurrency || 4) > 2)) return false; return prefs.stepMs ? prefs.stepMs > (app.mobile ? QUICK : SLOW) : !!app.mobile;

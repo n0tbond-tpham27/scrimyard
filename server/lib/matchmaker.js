@@ -28,16 +28,14 @@ export class Matchmaker {
   /** [{queue, red:[tickets], blue:[tickets], gap, bots}] for everything that can start now, `most` matches at most: the others keep their place */
   tick(now, most = Infinity) {
     const out = [], take = (name, m, bots) => { for (const t of [...m.red, ...m.blue]) { this.drop(t); const w = this.waits[name]; w.push([now, now - t.since]); if (w.length > SEEN) w.shift(); } out.push({ queue: name, gap: 0, ...m, bots }); };
-    for (const [name, Q] of Object.entries(QUEUES)) {
-      const list = this.q[name]; for (const head of [...list].sort((a, b) => a.since - b.since)) { // whoever waited longest chooses first
-        if (out.length >= most) return out; if (!list.includes(head)) continue; const m = Q.size === 1 ? this.duel(head, list, now) : this.teams(head, list, now);
-        if (m) { take(name, m, 0); continue; }
-        if (Q.botsAfter && now - head.since > Q.botsAfter) { const mates = this.near(head, list, now).slice(0, 8), red = [head], blue = []; let r = head.players.length, b = 0; for (const t of mates) { const n = t.players.length; if (b + n <= Q.size && b < r) { blue.push(t); b += n; } else if (r + n <= Q.size && this.friendly([...red, t])) { red.push(t); r += n; } else if (b + n <= Q.size) { blue.push(t); b += n; } } take(name, { red, blue }, Q.size * 2 - r - b); }
-      }
+    for (const head of Object.values(this.q).flat().sort((a, b) => a.since - b.since)) { // whoever waited longest chooses first, whatever they search for
+      const name = head.queue, Q = QUEUES[name], list = this.q[name]; if (out.length >= most) return out; if (!list.includes(head)) continue; const m = Q.size === 1 ? this.duel(head, list, now) : this.teams(head, list, now);
+      if (m) { take(name, m, 0); continue; }
+      if (Q.botsAfter && now - head.since > Q.botsAfter) { const mates = this.near(head, list, now).slice(0, 8), red = [head], blue = []; let r = head.players.length, b = 0; for (const t of mates) { const n = t.players.length; const fits = b + n <= Q.size && this.friendly([...blue, t]); if (fits && b < r) { blue.push(t); b += n; } else if (r + n <= Q.size && this.friendly([...red, t])) { red.push(t); r += n; } else if (fits) { blue.push(t); b += n; } } take(name, { red, blue }, Q.size * 2 - r - b); }
     }
     return out;
   }
-  friendly(side) { const l = side.flatMap(t => t.players); return l.every((a, i) => l.every((b, j) => j <= i || !this.avoid(a.id, b.id))); }
+  friendly(side) { return side.every((t, i) => side.every((u, j) => j <= i || t.players.every(a => u.players.every(b => !this.avoid(a.id, b.id))))); } // two in one ticket chose each other
   /** others both sides would accept, closest first */
   near(t, list, now) { return list.filter(o => o !== t && Math.abs(o.r - t.r) <= Math.min(this.window(t, now), this.window(o, now) + WINDOW.base)).sort((a, b) => Math.abs(a.r - t.r) - Math.abs(b.r - t.r)); }
   duel(t, list, now) { const o = this.near(t, list, now)[0]; return o ? { red: [t], blue: [o], gap: Math.abs(o.r - t.r) } : null; }

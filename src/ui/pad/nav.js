@@ -30,7 +30,9 @@ export class Nav {
     const ui = document.getElementById('ui'); let last = null; for (const e of ui.children) if (e.matches('.veil,.pgreplay') && !e.hidden) last = e; if (last) return last;
     const bar = document.querySelector('.touch.editing .padbar'); if (bar) return bar; const find = document.querySelector('.on-find:not([hidden])'); return find || (this.driving ? null : this.app.el) || null;
   }
-  list(top = this.top) { return !top ? [] : [...top.querySelectorAll(SEL)].filter(e => shown(e) && (!this.hud || !e.closest('.touch'))); }
+  /** Invitations lie over the screen but belong to it. */
+  has(e) { return this.top.contains(e) || this.top === this.app.el && !!e.closest('.lb-asks'); }
+  list(top = this.top) { return !top ? [] : [...top.querySelectorAll(SEL), ...(top === this.app.el ? document.querySelectorAll('.lb-asks button') : [])].filter(e => shown(e) && (!this.hud || !e.closest('.touch'))); }
 
   // ---- every frame ------------------------------------------------------------------------------------------------------
   tick(now) {
@@ -60,7 +62,7 @@ export class Nav {
   }
   /** Screens redraw themselves after a choice: find the same control again, or the one that took its place. */
   keep() {
-    const e = this.cur; if (e && e.isConnected && this.top.contains(e) && shown(e)) { const a = document.activeElement; if (a !== e && a !== document.body && this.asked !== a && this.top.contains(a) && a.matches?.(SEL) && !typing(a) && !typing(e)) { this.asked = a; this.set(a, false); } return; }
+    const e = this.cur; if (e && e.isConnected && this.has(e) && shown(e)) { const a = document.activeElement; if (a !== e && a !== document.body && this.asked !== a && this.top.contains(a) && a.matches?.(SEL) && !typing(a) && !typing(e)) { this.asked = a; this.set(a, false); } return; }
     const l = this.list(); if (!l.length) { this.cur = null; return; } let n = this.mark && this.find(this.mark, l); if (!n && this.at) { let best = 1e9; for (const x of l) { const r = rect(box(x)), d = Math.hypot(r.x + r.width / 2 - this.at[0], r.y + r.height / 2 - this.at[1]); if (d < best) { best = d; n = x; } } } this.set(n || this.first(l), false);
   }
   set(e, move = true) { this.cur = e; if (!e) return; this.mark = this.sign(e); this.memo.set(this.key(), this.mark); this.grabbed = null; if (this.shown_) this.focus(e, move); this.note(e); }
@@ -120,7 +122,7 @@ export class Nav {
   /** The way back of the screen that is up. */
   backButton(T = this.top) {
     const b = [...T.querySelectorAll('button')].filter(shown), named = (...n) => { for (const t of n) { const x = b.find(e => text(e) === t || e.getAttribute('aria-label') === t); if (x) return x; } return null; };
-    if (T.matches('.veil')) return named('Close', 'Not now', 'Cancel', 'Decline', 'Done', 'Skip') || null; return named('Skip', 'Done', 'Cancel') && !T.matches('.screen') ? named('Skip', 'Done', 'Cancel') : b.find(e => e.closest('.topbar') && (text(e) === 'Back' || e.getAttribute('aria-label') === 'Back')) || (T.matches('.results') ? named('Back', 'Menu', 'All drills', 'Back to the event', 'Back to the room') || b.find(e => e.closest('.bar') && /^(Back|All|Menu)/.test(text(e))) : null);
+    if (T.matches('.veil')) return named('Close', 'Not now', 'Cancel', 'Decline', 'Done', 'Skip') || null; return named('Skip', 'Done', 'Cancel') && !T.matches('.screen') ? named('Skip', 'Done', 'Cancel') : b.find(e => e.closest('.topbar') && (text(e) === 'Back' || e.getAttribute('aria-label') === 'Back')) || (T.matches('.results') ? named('Back', 'Menu', 'Back to the event', 'Back to the room') || b.find(e => e.closest('.bar') && /^(Back|All|Menu)/.test(text(e))) : null);
   }
   back() {
     const T = this.top, A = this.app; if (this.grabbed) { this.grabbed = null; return; } if (!this.shown_) this.show(); if (T.padBack) return T.padBack(); if (this.hud) return A.leaveHud(); if (T === A.overlay) return A.resume();
@@ -128,7 +130,7 @@ export class Nav {
   }
   start() { const T = this.top, A = this.app; if (this.hud) return A.leaveHud(); if (T === A.overlay) return A.resume(); if (T.padStart) return T.padStart(); if (T.matches('.pgreplay')) return this.back(); if (T.matches('.home')) { this.show(); T.querySelector('.deck .go')?.click(); } }
   /** The row that the bumpers walk through: the main tabs, or the first choice called Show. */
-  tabs(T = this.top) { if (!T) return null; const s = [...T.querySelectorAll('.tabbed1>.field:first-child .seg')][0]; if (s) return s; if (!T.matches('.veil')) { const n = [...T.querySelectorAll('.tabs,.on-nav,.lg-nav')].find(shown); if (n) return n; } for (const g of T.querySelectorAll('.seg')) if (shown(g) && /^Show$/.test(text(g.previousElementSibling || g))) return g; return null; }
+  tabs(T = this.top) { if (!T) return null; const s = [...T.querySelectorAll('.tabbed1>.field:first-child .seg')][0]; if (s) return s; if (!T.matches('.veil')) { const n = [...T.querySelectorAll('.tabs,.on-nav,.lg-nav,.lb-nav')].find(shown); if (n) return n; } for (const g of T.querySelectorAll('.seg')) if (shown(g) && /^Show$/.test(text(g.previousElementSibling || g))) return g; return null; }
   tab(d) { const g = this.tabs(); if (!g) return; const b = [...g.querySelectorAll('button')].filter(shown), i = b.findIndex(x => x.getAttribute('aria-current') && x.getAttribute('aria-current') !== 'false' || x.getAttribute('aria-checked') === 'true' || x.getAttribute('aria-selected') === 'true'), n = b[(i + d + b.length) % b.length]; if (!n) return; this.show(); const inside = g.matches('.seg'); if (inside) this.set(n, false); n.click(); }
   page(d) { const T = this.top; let y = null; for (let p = this.cur; p && p !== T.parentElement; p = p.parentElement) if (scrolls(p)) { y = p; break; } this.scroll(0, d * (y ? y.clientHeight * .8 : 260)); }
 

@@ -75,7 +75,7 @@ async function screens(o) {
 }
 /** Mode pages, a match with every overlay, pause and results. */
 async function modes(o) {
-  const { page } = o; for (const m of ['drills', 'event', 'online', 'draft', 'records']) { await page.evaluate(m => { __game.app.go('menu'); return import('./src/ui/modules.js').then(x => { const k = x.MODULES.find(y => y.id === m); return k?.load && __game.app.openModule(k); }); }, m).catch(e => info(m, e.message)); await wait(1200); await judge(o, 'mode-' + m, true); }
+  const { page } = o; for (const m of ['event', 'online', 'draft', 'records']) { await page.evaluate(m => { __game.app.go('menu'); return import('./src/ui/modules.js').then(x => { const k = x.MODULES.find(y => y.id === m); return k?.load && __game.app.openModule(k); }); }, m).catch(e => info(m, e.message)); await wait(1200); await judge(o, 'mode-' + m, true); }
   await page.evaluate(() => { __game.app.go('menu'); Object.assign(__game.prefs.setup, { mode: 'match', partner: 'vespa', opp1: 'everybot-118', opp2: 'gobilda-mecanum' }); return __game.app.play().then(() => { const s = __game.app.session; s.sim.match.start(); __game.step(240 * 40); }); });
   await page.evaluate(() => { const H = __game.app.session.hud; H.toastBox.replaceChildren(); __game.prefs.view.map = true; H.syncButtons(); H.toast('Red HIVE tipped, +20', 'red', 60000); H.toast('NECTAR in your LOADING ZONE, 4 left', 'red', 60000); }); await judge(o, 'match-toasts');
   await page.evaluate(() => { const H = __game.app.session.hud; H.foul('Red 1', 'Blue 2', 'red', 'G421', 'pinned an opponent for more than 3 seconds', 15); H.say('20 seconds', 'Get to your LOADING ZONE to park', 0); }); await judge(o, 'match-foul');

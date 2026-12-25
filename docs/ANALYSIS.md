@@ -18,7 +18,7 @@ Records every match, tells the player what to practise next. Trained and checked
 `src/shared/verdict.js` decides won, lost, tied or RED CARD for ranked, records and analysis.
 
 ## Texts
-A sentence may appear only when it is true for that match. Texts are written once, with `{You}`, `{your}`, `{robot}`; `voice()` fills in the player or "Blue 1". Orders ("hold Space") and drills are shown for the player's own robot only.
+A sentence may appear only when it is true for that match. Texts are written once, with `{You}`, `{your}`, `{robot}`; `voice()` fills in the player or "Blue 1". Orders ("hold Space") are shown for the player's own robot only.
 `test/analysis-words.test.mjs` makes hundreds of strange matches (`test/paper.mjs`: no shots, all missed, never moved, only FLOWERS, only defence, RED CARD, tie, won by fouls, AUTO skipped, stopped early, another robot), looks at every sentence and works its numbers out again from the log. **A sentence without a check there fails the test.**
 "Balls in the CELL" and "Hit rate" count AUTO and TELEOP on every page; where only TELEOP is meant, the text says so.
 

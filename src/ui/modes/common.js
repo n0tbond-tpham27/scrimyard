@@ -26,11 +26,12 @@ export const launch = (app, cfg) => app.play(cfg);
 /** Player first (the session follows robots[0]); entries: {spec, alliance, slot, bot?} */
 export const seats = list => list.slice().sort((a, b) => !!a.bot - !!b.bot).map(r => ({ ...r, controller: r.bot ? 'bot' : 'player' }));
 
-export function sheet(title, body, foot, close) {
-  const s = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('header', {}, h('h2', {}, title), btn('Close', () => done(), { cls: 'flat' })), h('div', { class: 'body scroll' }, body), foot && h('footer', {}, foot)), v = h('div', { class: 'veil' }, s), from = document.activeElement;
+/** side: a drawer from the left with `rail` (buttons) down its edge, instead of a box in the middle */
+export function sheet(title, body, foot, close, { side = false, rail = null } = {}) {
+  const s = h('div', { class: side ? 'sheet drawer' : 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, rail, h('header', {}, h('h2', {}, title), btn('Close', () => done(), { cls: 'flat' })), h('div', { class: 'body scroll' }, body), foot && h('footer', {}, foot)), v = h('div', { class: side ? 'veil drawer' : 'veil' }, s), from = document.activeElement;
   const done = () => { v.remove(); removeEventListener('keydown', key, true); from?.focus?.(); close?.(); };
-  const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } else if (e.key === 'Tab') { const f = [...s.querySelectorAll('button,select,input,a')].filter(x => !x.disabled && x.offsetParent), i = f.indexOf(document.activeElement); if (f.length && (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0)) { e.preventDefault(); f.at(e.shiftKey ? -1 : 0).focus(); } } };
-  addEventListener('keydown', key, true); v.addEventListener('pointerdown', e => { if (e.target === v) done(); }); document.getElementById('ui').append(v); s.querySelector('button').focus({ preventScroll: true }); return done;
+  const key = e => { if (e.key === 'Escape' && s.querySelector('.wait')) return; /* a key is being chosen: Escape ends that */ if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); } else if (e.key === 'Tab') { const f = [...s.querySelectorAll('button,select,input,a')].filter(x => !x.disabled && x.offsetParent), i = f.indexOf(document.activeElement); if (f.length && (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0)) { e.preventDefault(); f.at(e.shiftKey ? -1 : 0).focus(); } } };
+  addEventListener('keydown', key, true); v.addEventListener('pointerdown', e => { if (e.target === v) done(); }); document.getElementById('ui').append(v); s.querySelector('header button').focus({ preventScroll: true }); return done;
 }
 
 /** Score breakdown of a stored or simulated match. names: {red:[..], blue:[..]}; yours: 'red' | 'blue' | null; title: how it ended for you, when that is more than the score (RED CARD). */

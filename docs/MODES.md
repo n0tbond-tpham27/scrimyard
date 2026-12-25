@@ -1,17 +1,17 @@
-# Modes (event, drills, draft, records)
+# Modes (event, draft, records)
 
 | file | what |
 |---|---|
 | src/modes/event.js | event state (plain JSON) and rules: schedule, ranking, ALLIANCE selection, bracket |
 | src/modes/model.js, calibration.js | fast match model and its measured numbers |
-| src/modes/draft.js, drills.js, records.js, summary.js, rng.js | draft, drills on the real sim, localStorage results, score shape, seeded random |
+| src/modes/draft.js, records.js, summary.js, rng.js | draft, localStorage results, score shape, seeded random |
 | src/ui/modes/*.js, modes.css | screens. `index.js` lists the entry points |
-| test/modes.test.mjs | rules tests. `test/modes-drillbot.mjs` lets a bot do the drills, `test/modes-calibrate.mjs` measures and fits the model |
+| test/modes.test.mjs | rules tests. `test/modes-calibrate.mjs` measures and fits the model |
 
 Ranked matches have their own page: RANKED.md.
 
 ## Entry points
-Each screen module exports `open(app)`: `event.js`, `drills.js`, `draft.js`, `records.js` in src/ui/modes. `event.js` and `drills.js` also export `status()` (a short line for a menu, or null).
+Each screen module exports `open(app)`: `event.js`, `draft.js`, `records.js` in src/ui/modes. `event.js` also exports `status()` (a short line for a menu, or null).
 `records.js` `noteMatch(session, {legal})` stores an ordinary finished match; modes store their own.
 
 ## Session config
@@ -23,7 +23,7 @@ Modes start a session with `app.play(cfg)`; `app.play()` without one is an ordin
 | robots | `[{spec, alliance, slot, controller:'player'\|'bot', bot?:{level,style}, plate?}]`, the driver first. When watching, all are bots |
 | seed, options | passed to createSim (options is merged over the defaults) |
 | watch | nobody drives: input must not write robot.cmd, broadcast camera, `.watching` on the HUD |
-| noReset | the field reset button and key do nothing (drills) |
+| noReset | the field reset button and key do nothing |
 | make(app, cfg) | makes the session itself, a class that extends Play (COUCH.md) |
 | more(app) | extra buttons for the pause sheet |
 | onReady(play) | after the scene is built, before the countdown. In practice the mode runs its own countdown |
@@ -39,9 +39,6 @@ Modes start a session with `app.play(cfg)`; `app.play()` without one is an ordin
 - 13.7.1, Table 13-2: 11 to 20 teams make 4 ALLIANCES of 2, one round of picks. A lead may invite another lead, accepted leads promote everybody below. A team that declined cannot be invited again but can still lead.
 - 13.7.4, Table 13-4: double elimination, colours as in the table, tied matches are replayed, the last final only when both finalists have lost once.
 - Not modelled: no-shows, replays after ARENA FAULTS, awards, cards in background matches.
-
-## Drills
-Medal limits are judged from bot runs (see `modes-drillbot.mjs`): gold is about what the best bots do, bronze is a relaxed first success. They are not from any FIRST source.
 
 ## Storage
 `biobuzz-drive.records.v1` and `biobuzz-drive.event.v1`. Every access is guarded; without storage the results last until the page closes. An event match counts when it ends; leaving early lets you play it again.

@@ -10,12 +10,12 @@ import { btn } from '../dom.js';
 
 export const BUILD = /\/live\/(\w+)\//.exec(import.meta.url)?.[1] || 'dev';
 const newId = () => Date.now().toString(36) + '-' + (crypto.getRandomValues(new Uint32Array(1))[0] >>> 8).toString(36);
-/** The same robot for everybody: as it stands in its file, without a version chosen in the garage. */
+/** The same robot for everybody: as it stands in its file, without a version chosen on the Robots page. */
 export const robotOf = id => getSpec(id), autoOf = app => app.autos?.some(a => a.id === prefs.setup.auto) ? prefs.setup.auto : 'preloads-leave';
 
-/** go = {over(result, play), back()} */
+/** go = {robot, over(result, play), back()} */
 export function play(app, board, go) {
-  const cfg = makeCfg(board, prefs.robot, autoOf(app), Store.get().season), { robots, seed, options } = setup(cfg, app.fieldData, robotOf), R = { cfg, id: newId(), real: 0, paused: 0, begun: false, ended: false }, again = () => play(app, board, go);
+  const cfg = makeCfg(board, go.robot || prefs.robot, autoOf(app), Store.get().season), { robots, seed, options } = setup(cfg, app.fieldData, robotOf), R = { cfg, id: newId(), real: 0, paused: 0, begun: false, ended: false }, again = () => play(app, board, go);
   return app.play({ mode: 'match', robots: robots.map(({ start, ...r }) => r), seed, options, title: 'board', noRestart: true, more: () => [btn('Start again', again, { ic: 'reset' })], leaveLabel: 'Leave the run',
     onReady: p => attach(app, p, R), onPause: () => { if (R.begun && !R.ended) R.paused++; }, onEnd: p => go.over(finish(app, p, R), p, again), onLeave: () => { R.ended = true; go.back(); } });
 }

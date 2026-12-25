@@ -15,14 +15,14 @@ const ASSIST = .45, FACE_AT = .55; // rad around the CELL in which hand aiming h
 export class Input {
   /** part: one player's share of the controls (ui/couch/inputs.js). It listens to nothing itself: the main input hands it what belongs to it. */
   constructor({ part = false } = {}) {
-    this.keys = new Set(); this.active = false; this.listeners = {}; this.capture = null; this.dev = 'keyboard';
+    this.keys = new Set(); this.fromDrive = new Set(); this.active = false; this.listeners = {}; this.capture = null; this.dev = 'keyboard';
     this.touch = { lx: 0, ly: 0, rx: 0, ry: 0, fx: 0, fy: 0, hold: {}, burst: 0, aim: null, shot: null };
     this.smooth = { x: 0, y: 0, t: 0 }; this.rpmTrim = 0;
     this.padHold = {}; this.padAxes = { x: 0, y: 0, t: 0 }; this.stickL = [0, 0]; this.stickR = [0, 0]; this.tapped = new Set(); this.binds = new Binds(HOLD, TAPS); /** set by the menus and the test page: (button, down) */ this.menu = this.grab = null; /** set while people share this device: gets the keys, and all pads */ this.couch = null; if (part) return void this.resetToggles();
     this.pads = new Pads(prefs, { edge: (i, on) => this.padEdge(i, on), release: () => { this.binds.clear(); for (const a in this.padHold) this.padHold[a] = false; }, connect: p => this.fire('padconnect', p), lost: (p, mine) => this.fire('padlost', { pad: p, mine }), use: p => this.fire('pad', p), active: () => { this.device = 'gamepad'; } });
     this.resetToggles();
     addEventListener('keydown', e => this.key(e, true)); addEventListener('keyup', e => this.key(e, false));
-    addEventListener('blur', () => { this.keys.clear(); this.couch?.clear(); });
+    addEventListener('blur', () => { this.keys.clear(); this.fromDrive.clear(); this.couch?.clear(); });
     for (const t of ['gamepadconnected', 'gamepaddisconnected']) addEventListener(t, () => this.readPad()); // the event only means: look again
   }
   /** keyboard, touch or gamepad: whichever was used last. Prompts follow it. */
@@ -39,8 +39,9 @@ export class Input {
   key(e, down) {
     if (this.capture?.kind === 'kb' && down) { e.preventDefault(); const c = this.capture; if (c.refuse?.(e.code, e.key)) return; /* it says why and goes on waiting */ this.capture = null; c.done(e.code); return; }
     learn(e); // Letting go always counts: also in a pause, under Alt or in a text field, or the robot would drive on by itself. A Mac does not tell about keys let go under Command.
+    const was = this.fromDrive.has(e.code) && !(down && !e.repeat); if (!down || !was) this.fromDrive.delete(e.code); if (down && this.active) this.fromDrive.add(e.code);
     if (!down) { this.keys.delete(e.code); this.couch?.up(e.code); } if (e.key === 'Meta' || e.metaKey) { this.keys.clear(); this.couch?.clear(); return; }
-    if (!this.active) return;
+    if (!this.active) { if (was) e.preventDefault(); return; } // still held from driving: letting go of Space must not press the button that the results have in focus
     if (e.target.closest?.('input,select,textarea')) return;
     // Ctrl and Alt work as keys of the game once they are bound. Together with Ctrl, letters and digits still belong to the browser (Ctrl + R loads the page again), arrows and Space to the game.
     if (!/^(Control|Alt)/.test(e.code) && (e.ctrlKey && !(uses(prefs.kb, 'Control') && CTRL_OK.test(e.code)) || e.altKey && !uses(prefs.kb, 'Alt'))) { if (down && this.keys.has(e.code)) e.preventDefault(); return; }

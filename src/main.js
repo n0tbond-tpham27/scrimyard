@@ -4,6 +4,7 @@ import { mountMark, line, VOICE } from './ui/brand.js';
 import { prefs, save, isTouch, reducedMotion } from './ui/store.js';
 import { view, pt, rect, refresh, isPhone, goFull, toggleFull } from './ui/view.js';
 import { FrameClock, Pace } from './ui/clock.js';
+import { PUBLIC_MULTIPLAYER, SERVED } from './net/where.js';
 refresh(); // before the first frame of the loading screen
 
 const $ = id => document.getElementById(id), boot = $('boot'), msg = $('boot-msg'), ui = $('ui'), canvas = $('gl');
@@ -27,7 +28,14 @@ const app = {
   // ---- navigation
   mount(el, dark) { this.overlay?.remove(); this.overlay = null; this.el?.remove(); this.el = el; ui.append(el); document.body.classList.toggle('dark', !!dark); el.querySelector('h1,h2')?.setAttribute('tabindex', '-1'); this.layout(); },
   go(name, arg) {
-    this.leave(); this.net?.leaveOnline(); this.net = null; this.screen = name; this.input.active = false; const S = this.screens;
+    if (this.lobbyHome && ['menu', 'play', 'setup', 'garage', 'compete', 'you'].includes(name)) {
+      const tab = { menu: this.menuTab, setup: 'solo', garage: 'robots', compete: 'compete', you: 'you' }[name] || this.lobbyTab;
+      if (name === 'setup' && arg) prefs.setup.mode = arg;
+      this.lobbyHome(this, { tab });
+      if (name === 'setup') this.openSetup();
+      return;
+    }
+    this.leave(); if (!this.lobbyHome) this.net?.leaveOnline(); this.net = null; this.screen = name; this.input.active = false; const S = this.screens;
     if (name === 'menu') name = this.tab || 'play'; const sheet = name === 'setup'; if (sheet) { if (arg) prefs.setup.mode = arg; name = 'play'; }
     this.tab = name; this.screen = name === 'play' ? 'home' : name; const T = this.tabs; this.mount(name === 'garage' ? S.garage(this) : name === 'compete' ? T.compete(this) : name === 'you' ? T.you(this) : T.home(this));
     if (name === 'play') this.robotChanged(); if (sheet) this.openSetup();
@@ -35,14 +43,14 @@ const app = {
   openSetup() { this.setupEl?.remove(); this.setupEl = this.tabs.setupSheet(this, () => { this.setupEl.remove(); this.setupEl = null; }); this.setupEl.addEventListener('pointerdown', e => { if (e.target === this.setupEl) { this.setupEl.remove(); this.setupEl = null; } }); ui.append(this.setupEl); },
   /** The chosen robot changed: update whatever shows it. */
   robotChanged() { const s = this.mySpec(); if (!s) return; this.el?.setRobot?.(s); this.showRobot(s).then(() => this.layout()); this.layout(); },
-  stepRobot(d) { const all = this.assets.allSpecs(), i = all.findIndex(s => s.id === prefs.robot), n = all[(i + d + all.length) % all.length]; prefs.robot = n.id; save(); if (this.el?.select) this.el.select(n.id); else this.robotChanged(); },
+  stepRobot(d) { const all = this.assets.allSpecs(), at = this.el?.picked?.(), i = all.findIndex(s => s.id === (at || prefs.robot)), n = all[(i + d + all.length) % all.length]; if (at) return this.el.select(n.id); /* there Equip takes it */ prefs.robot = n.id; save(); if (this.el?.select) this.el.select(n.id); else this.robotChanged(); },
   /** Play button: whatever the settings say. The lesson only starts when asked for. */
   launch() { return this.play(); },
   lesson() { if (this.busy) return; this.coaching = true; return this.play(); },
   /** Practice with the chosen robot, whatever the Play tab is set to. */
   drive() { if (this.busy) return; this.trying = true; return this.play().finally(() => { this.trying = false; }); },
   async toRoom() { (await import('./ui/online.js')).open(this); },
-  async legal(page) { try { const { mountLegal } = await import('./ui/legal.js'); const el = h('main', { class: 'screen opaque' }); this.leave(); this.screen = 'mode'; mountLegal(el, this, page); this.mount(el); } catch (e) { console.error(e); this.notice('That page did not load. Try again in a moment.'); } },
+  async legal(page, options) { try { const { mountLegal } = await import('./ui/legal.js'); const el = h('main', { class: 'screen opaque' }); this.leave(); this.screen = 'mode'; mountLegal(el, this, page, options); this.mount(el); } catch (e) { console.error(e); this.notice('That page did not load. Try again in a moment.'); } },
   mySpec() { return this.assets.withVariant(this.getSpec(prefs.robot), prefs.variant[prefs.robot]); },
   /** The physics library, started. Asked for again if it did not arrive. */
   physics() { return this.phys ||= import('rapier').then(async R => { const P = R.default?.init ? R.default : R; await P.init?.(); try { P.__ready = true; } catch {} this.RAPIER = P; }).catch(e => { this.phys = null; throw e; }); },
@@ -54,7 +62,7 @@ const app = {
   async play(cfg) { cfg = cfg?.robots || cfg?.online ? cfg : null; // a mode's session, see docs/MODES.md
     if (this.busy) return; if (this.steady && this.tries < 2) this.steady = false; /* maybe only that match was slow */ if (prefs.autoFull && isPhone() && !this.testMode) goFull(); /* must run inside the tap */ this.busy = true; this.audio.unlock(); this.leave(); this.el?.remove(); this.el = null; this.overlay?.remove(); this.overlay = null; showBoot(line(VOICE.loading)); const G = this.gate = gate(); offer('Cancel', G.stop); await new Promise(r => setTimeout(r, 30));
     try {
-      if (cfg?.online) this.net = await import('./ui/online.js'); const { Play, buildVenue } = this.playMod; progress('physics', 1, 0); await G.wait(Promise.all([buildVenue(this.renderer, this.fieldData, this.mobile, p => progress('field', 2, p)), this.engine(cfg).then(() => progress('physics', 1, 1))])); progress('field', 2, 1);
+      if (cfg?.online) { this.net = await import('./ui/online.js'); this.lobbyTab = 'play'; } const { Play, buildVenue } = this.playMod; progress('physics', 1, 0); await G.wait(Promise.all([buildVenue(this.renderer, this.fieldData, this.mobile, p => progress('field', 2, p)), this.engine(cfg).then(() => progress('physics', 1, 1))])); progress('field', 2, 1);
       const s = this.session = await Play.create(this, p => progress('robots', 2, p), cfg); s.cfg?.onReady?.(s); this.screen = 'play'; this.setupEl?.remove(); this.setupEl = null; this.mount(s.hud.root, true); await G.wait(this.compile(s)); s.paused = false; this.input.active = true; hideBoot(); document.activeElement?.blur?.(); if (document.hidden) this.pause(); /* the player is in another tab: wait for them */ if (s.views.some(v => v.isBox && this.assets.robotModelPath(v.spec, v.lo))) s.hud.toast('Not every robot model arrived, so you see simple bodies. The next match tries again.', '', 6000);
       if (this.testMode) return s; if (cfg && !s.online && s.practice) return s; if (s.online && (s.practice || s.online.counted || s.sim.match.phase !== 'pre')) { /* a server counts down itself; no countdown over a match that already runs */ s.sim.match.start(); return s; } if (s.coach) return s; if (s.practice) s.hud.say('Practice', this.touch ? null : 'Balls stay in play. Reset whenever you like.', 1800);
       else { let n = 3; const tick = () => { if (this.session !== s) return; if (s.paused) return setTimeout(tick, 300); if (n) { s.hud.say(String(n--), null, 0); this.audio.sfx.tick(); setTimeout(tick, 800); } else s.sim.match.start(); }; setTimeout(tick, 500); }
@@ -87,12 +95,14 @@ const app = {
   /** level: set by adapt(). Without it the choice in the settings counts, and what adapt() has learned is forgotten. */
   setQuality(level) {
     this.quality = prefs.quality === 'auto' ? this.mobile ? 'mid' : 'high' : prefs.quality; if (level != null) this.ql = level; else { this.ql = this.q0 = this.quality === 'low' ? 3 : this.quality === 'mid' ? 1 : 0; this.qKey = prefs.quality + prefs.fpsCap; this.slow = [0, 0, 0, 0, 0]; this.good = 0; this.before = null; this.held = this.heavy = this.steady = false; }
-    const max = [2, 1.5, 1.25, 1, .8][this.ql], r = Math.min(devicePixelRatio || 1, max); this.renderer.setPixelRatio(r); for (const l of [this.stage?.key, this.playMod?.keyLight()]) if (l) l.shadow.intensity = this.ql < 4 ? 1 : 0; /* faded out, not switched off: that would build every shader anew, in the middle of a match that is slow already */ this.playMod?.fieldQuality(this.ql >= 3); this.resize();
+    const max = [2, 1.5, 1.25, 1, .8][this.ql], r = Math.min(devicePixelRatio || 1, max); this.renderer.setPixelRatio(r); for (const l of [this.stage?.key, this.lobbyStage?.key, this.playMod?.keyLight()]) if (l) l.shadow.intensity = this.ql < 4 ? 1 : 0; /* faded out, not switched off: that would build every shader anew, in the middle of a match that is slow already */ this.playMod?.fieldQuality(this.ql >= 3); this.resize();
   },
   resize() { refresh(); this.renderer.setSize(view.W, view.H, false); this.session?.touch?.place(); this.layout(); },
   layout() { // where the garage robot may sit: the gap the current screen leaves free
-    const q = this.el?.querySelector?.('[data-stage]'), r = q && rect(q); if (this.stage) this.stage.setFrame(r && r.width > 40 ? { x: r.x, y: r.y, w: r.width, h: Math.max(r.height, 90) } : null);
+    const q = this.el?.querySelector?.('[data-stage]'), r = q && rect(q); const st = this.nowStage; if (st) st.setFrame(r && r.width > 40 ? { x: r.x, y: r.y, w: r.width, h: Math.max(r.height, 90) } : null);
   },
+  /** what stands behind the menus: the garage, or the lobby with its up to four robots (ui/online/party.js) */
+  get nowStage() { return this.el?.classList.contains('lb') && this.lobbyStage || this.stage; },
   /** A screen refresh without a picture (30 or 60 pictures a second on a faster screen), t seconds after the last picture. With the physics in a worker the sticks are read now too, so that the next picture already shows it. */
   between(t) { const s = this.session; if (!s?.far || s.paused || this.screen !== 'play' || !boot.hidden || t > .1) return; const d = t - (this.ahead || 0); if (d > .006) { this.ahead = t; try { s.step(d); } catch (e) { console.error(e); } } },
   frame(dt) {
@@ -100,7 +110,7 @@ const app = {
     if (!boot.hidden) return; // nobody sees it, and loading needs the time
     const W = view.W, H = view.H, s = this.session, t0 = performance.now(); let d; if (this.el?.matches('.an')) return; // the analysis covers everything
     if (s && this.screen !== 'loading') { const did = this.ahead || 0; this.ahead = 0; if (!s.paused) s.step(Math.max(0, dt - did)); if (this.screen === 'results' && !reducedMotion()) s.rig.orbit.a += dt * .12; d = s.draw(dt, W, H); }
-    else { if (this.el?.matches('.setup,.opaque')) return; this.stage.update(dt, W, H); d = this.stage; }
+    else { if (this.el?.matches('.setup,.opaque')) return; d = this.nowStage; d.update(dt, W, H); }
     // Phones refresh shadows every other frame; a robot's shadow is at most one frame old. At 30 frames a second it would show, so there every frame has its own.
     const sm = this.renderer.shadowMap; sm.autoUpdate = !(this.mobile && s) && this.ql < 4; if (!sm.autoUpdate && this.ql < 4 && ((this.fn = (this.fn || 0) + 1) % 2 === 0 || dt > .025)) sm.needsUpdate = true;
     this.work += (performance.now() - t0 - this.work) * .05; if (d.paint) d.paint(this.renderer); /* split screen (ui/couch/) */ else this.renderer.render(d.scene, d.camera); s?.drawn?.(this.renderer.domElement); /* a replay that is being saved as a video */
@@ -128,7 +138,7 @@ const app = {
     if (this.glEl) return; this.pause(); const p = h('p', { class: 'hint' }, 'The browser switched off the 3D picture. It should be back in a moment.'), b = btn('Reload the page', () => location.reload(), { cls: 'go' }); b.hidden = true;
     this.glEl = h('div', { class: 'veil gl' }, h('div', { class: 'sheet small', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': 'Picture lost' }, h('header', {}, h('h2', {}, 'Picture lost')), h('div', { class: 'body' }, p, b))); ui.append(this.glEl); setTimeout(() => { b.hidden = false; p.textContent = 'The browser switched off the 3D picture. If it does not come back, reload the page. A match that is running is lost then.'; }, 5000);
   },
-  glBack() { this.playMod.relight(this.renderer); this.stage?.relight(this.renderer); this.renderer.shadowMap.needsUpdate = true; this.resize(); this.glEl?.remove(); this.glEl = null; },
+  glBack() { this.playMod.relight(this.renderer); this.stage?.relight(this.renderer); this.lobbyStage?.relight(this.renderer); this.renderer.shadowMap.needsUpdate = true; this.resize(); this.glEl?.remove(); this.glEl = null; },
   /** The browser hides the clock, and with it Shift and controllers (clock.js): give slow mode a key that arrives. */
   guarded() { this.input.guarded = true; const k = prefs.kb; if (k.slow.every(c => /^Shift/.test(c)) && !Object.values(k).some(l => l.includes('Digit1'))) k.slow = ['Digit1', ...k.slow]; },
 };
@@ -159,14 +169,25 @@ async function start() {
   for (const t of ['resize', 'orientationchange']) addEventListener(t, () => app.resize()); document.addEventListener('fullscreenchange', () => { app.resize(); app.el?.refresh?.(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { app.pause(); app.audio.hush(true); } }); for (const t of ['pointerdown', 'pointerup', 'keydown']) addEventListener(t, () => audio.unlock(), { capture: true }); /* which of these may start sound differs between browsers */
   // Drag to turn the garage robot or orbit the broadcast camera.
   let pid = null, px, py, x0, y0, t0; const drag = e => { if (e.pointerId !== pid) return; const p = pt(e), dx = p.x - px, dy = p.y - py; px = p.x; py = p.y; S() ? S().rig.dragOrbit(dx, dy) : app.stage.drag(dx, dy); };
-  canvas.style.touchAction = 'none'; canvas.addEventListener('pointerdown', e => { if (pid != null) return; if (S()?.bare) S().hideHud(false); pid = e.pointerId; ({ x: x0, y: y0 } = pt(e)); px = x0; py = y0; t0 = performance.now(); try { canvas.setPointerCapture(pid); } catch {} }); canvas.addEventListener('pointermove', drag); for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, e => { if (e.pointerId !== pid) return; pid = null; const p = pt(e), dx = p.x - x0, dy = p.y - y0; if (!S() && t === 'pointerup' && Math.abs(dx) > 45 && Math.abs(dx) > 2 * Math.abs(dy) && performance.now() - t0 < 450) app.stepRobot(dx < 0 ? 1 : -1); }); canvas.addEventListener('wheel', e => { e.preventDefault(); S()?.rig.zoomOrbit(e.deltaY > 0 ? 1.08 : .93); }, { passive: false });
+  canvas.style.touchAction = 'none'; canvas.addEventListener('pointerdown', e => { if (pid != null) return; if (S()?.bare) S().hideHud(false); pid = e.pointerId; ({ x: x0, y: y0 } = pt(e)); px = x0; py = y0; t0 = performance.now(); try { canvas.setPointerCapture(pid); } catch {} }); canvas.addEventListener('pointermove', drag); for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, e => { if (e.pointerId !== pid) return; pid = null; const p = pt(e), dx = p.x - x0, dy = p.y - y0; if (!S() && t === 'pointerup' && !app.lobbyHome /* there a robot is chosen on its own page */ && !app.el?.classList.contains('garage') /* there the list is beside it, and a quick drag only turns the robot */ && Math.abs(dx) > 45 && Math.abs(dx) > 2 * Math.abs(dy) && performance.now() - t0 < 450) app.stepRobot(dx < 0 ? 1 : -1); }); canvas.addEventListener('wheel', e => { e.preventDefault(); S()?.rig.zoomOrbit(e.deltaY > 0 ? 1.08 : .93); }, { passive: false });
   document.addEventListener('gesturestart', e => e.preventDefault()); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); app.glLost(); }); canvas.addEventListener('webglcontextrestored', () => app.glBack());
   addEventListener('hashchange', () => { if (online() && app.up && !app.busy && app.screen !== 'play') import('./ui/online.js').then(m => m.boot(app)).catch(() => {}); });
   addEventListener('online', () => { if (!app.session && !app.busy && app.stage.view?.isBox) app.robotChanged(); });
   try { (await import('./ui/progress/index.js')).install(app); } catch (e) { console.warn('progress', e); } // the game works without it
   try { (await import('./ui/analysis/index.js')).install(app); } catch (e) { console.warn('analysis', e); } // after progress: it adds to that results screen
   try { (await import('./ui/replay/index.js')).install(app); } catch (e) { console.warn('replay', e); } // last: it takes the log from the analysis
-  app.go('menu'); app.up = true; hideBoot(); if (!flags.includes('test-noloop')) venue.then(() => setTimeout(() => (globalThis.requestIdleCallback || setTimeout)(() => app.warm()), 1500), () => {}); if (view.turned && prefs.turnHint && !app.testMode) { prefs.turnHint = false; save(); app.notice('Turn your phone sideways. To play upright: You > Settings > Touch > Follow the phone.'); } if (document.querySelector('meta[name=scrimyard-server]') || online()) import('./ui/online.js').then(m => m.boot(app)).catch(e => { console.error(e); app.notice('Online play did not load. Reload the page to try again.'); });
+  if (PUBLIC_MULTIPLAYER) {
+    const lobby = await import('./ui/online.js');
+    await lobby.loadStyles();
+    app.lobbyHome = lobby.open;
+    lobby.boot(app);
+  } else {
+    app.go('menu');
+    if (SERVED || online()) import('./ui/online.js').then(m => m.boot(app)).catch(e => { console.error(e); app.notice('Online play did not load. Reload the page to try again.'); });
+  }
+  app.up = true; hideBoot();
+  if (!flags.includes('test-noloop')) venue.then(() => setTimeout(() => (globalThis.requestIdleCallback || setTimeout)(() => app.warm()), 1500), () => {});
+  if (view.turned && prefs.turnHint && !app.testMode) { prefs.turnHint = false; save(); app.notice('Turn your phone sideways. To play upright: You > Settings > Touch > Follow the phone.'); }
   const clock = app.clock = new FrameClock(); let ms = 0;
   const pace = app.pace = new Pace(); // first the sharpness, then the picture: the other way round the changed canvas would stay empty for one frame, and flicker
   const loop = now => { if (!app.stopped) requestAnimationFrame(loop); const t = clock.tick(now); ms += t; if (clock.n === 60 && clock.blurred) app.guarded(); if (!pace.due(t, app.fpsLimit())) return app.between(ms / 1000); if (ms < 250) app.adapt(ms); try { app.frame(Math.min(.1, Math.max(0, ms / 1000))); } catch (e) { console.error(e); if ((app.errs = (app.errs || 0) + 1) > 5) { app.stopped = true; fail(e); } } ms = 0; };

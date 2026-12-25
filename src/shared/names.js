@@ -8,8 +8,11 @@ export function badWord(text) { const f = flat(text), words = f.split(/[^a-z]+/)
 /** null when fine, else what is wrong */
 export function nameProblem(n) {
   if (typeof n !== 'string') return 'Type a name.'; if (n.length < 3 || n.length > 16) return 'Use 3 to 16 characters.'; if (!/^[\p{L}\p{N}][\p{L}\p{N} _.-]*$/u.test(n)) return 'Use letters, digits, spaces, dots and dashes.';
-  if (/\d{7,}/.test(n.replace(/[ .-]/g, '')) || /www|https?|\.(com|net|org|gg|vn|io)\b/i.test(n)) return 'Leave contact details out of your name.'; if (/^(admin|moderator|scrimyard|referee|first)$/i.test(n.trim())) return 'That name is reserved.'; return badWord(n) ? 'Choose another name.' : null;
+  if (/\d{7,}/.test(n.replace(/[ ._-]/g, '')) || /www|https?|\.(com|net|org|gg|vn|io)\b/i.test(n)) return 'Leave contact details out of your name.'; if (/^((admin|moderator|scrimyard|referee).*|first)$/i.test(n.replace(/[ ._-]/g, ''))) return 'That name is reserved.'; return badWord(n) ? 'Choose another name.' : null;
 }
+/** The name people log in with, which is also the one others see: plain letters, so that every keyboard has them. */
+export const userProblem = n => typeof n !== 'string' || !/^[A-Za-z0-9_]{3,16}$/.test(n) ? 'Use 3 to 16 letters, digits or _, without spaces or accents.' : nameProblem(n);
+export const PASS_MIN = 8, passProblem = p => typeof p !== 'string' || p.length < PASS_MIN ? `Use at least ${PASS_MIN} characters.` : p.length > 200 ? 'That password is too long.' : null;
 export const cleanName = n => typeof n === 'string' ? n.normalize('NFC').replace(/\s+/g, ' ').trim() : '';
 /** int(a, b): a random whole number from a up to b, without b; int(n) from 0 */
 export const randomName = int => WORDS[int(WORDS.length)] + ' ' + int(10, 100);

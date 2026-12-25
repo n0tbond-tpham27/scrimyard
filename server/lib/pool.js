@@ -22,9 +22,9 @@ export class Pool {
   get used() { let s = 0; for (const c of this.cost.values()) s += c; return s; }
   load(h) { let s = 0; for (const id of h.ids) s += this.cost.get(id) || 0; return s; }
   /** the least loaded thread that can take a match for `n` drivers, or null. The first match always runs, also on a computer that is too slow for one. */
-  free(n = 4) { const c = n > 2 ? this.limit.two : this.limit.one, first = !this.cost.size; if (!first && this.used + c > this.limit.use) return null; const h = this.ws.slice().sort((a, b) => this.load(a) - this.load(b))[0]; return first || !h.slow && this.load(h) + c <= .9 ? h : null; }
+  free(n = 4) { const c = n > 2 ? this.limit.two : this.limit.one, first = !this.cost.size; if (!first && this.used + c > this.limit.use) return null; const h = this.ws.slice().sort((a, b) => !!a.slow - !!b.slow || this.load(a) - this.load(b))[0]; return first || !h.slow && this.load(h) + c <= .9 ? h : null; }
   /** how many more 2v2 matches could start now */
-  spare() { if (!this.cost.size) return Math.max(1, this.total); return this.free() ? Math.max(1, Math.floor((this.limit.use - this.used) / this.limit.two + 1e-6)) : 0; }
+  spare() { if (!this.cost.size) return Math.max(1, this.total); const two = this.limit.two; return this.free() ? Math.max(1, Math.min(Math.floor((this.limit.use - this.used) / two + 1e-6), this.ws.reduce((s, h) => s + (h.slow ? 0 : Math.max(0, Math.floor((.9 - this.load(h)) / two + 1e-6))), 0))) : 0; }
   /** 2v2 matches at the same time, at most */
   get total() { return Math.max(1, Math.min(Math.floor(this.limit.use / this.limit.two + 1e-6), this.size * Math.max(1, Math.floor(.9 / this.limit.two)))); }
   start(id, cfg) { const h = this.free(cfg.robots.length); if (!h) return false; h.ids.add(id); this.where.set(id, h); this.cost.set(id, cfg.robots.length > 2 ? this.limit.two : this.limit.one); h.w.postMessage({ k: 'new', id, a: cfg }); return true; }

@@ -2,6 +2,7 @@
 // without publishing a new version. Nothing is asked of the server before a player opens Ranked, except on the Compete page: is it there, and how many people are searching?
 import { WIRE } from './wire.js';
 const meta = n => globalThis.document?.querySelector(`meta[name=${n}]`)?.content || '';
+export const PUBLIC_MULTIPLAYER = meta('scrimyard-public-multiplayer') === '1';
 export const SERVED = !!meta('scrimyard-server'), SIM = meta('scrimyard-sim'); // SIM: number of the simulation this page was published with (server/simid.mjs)
 /** https://host[:port] -> the same without a path, or null. http only for this computer: a page on https could not use anything else. */
 export function cleanServer(s) { if (typeof s !== 'string' || !s.trim()) return null; try { const u = new URL(s.trim().replace(/^ws/i, 'http')); return u.protocol === 'https:' || u.protocol === 'http:' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname) ? u.origin : null; } catch { return null; } }

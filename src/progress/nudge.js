@@ -1,6 +1,5 @@
-// One line after a match or drill: the most interesting thing you just improved or nearly beat. True numbers only.
+// One line after a match: the most interesting thing you just improved or nearly beat. True numbers only.
 import * as Store from './store.js';
-import { SKILLS, levelOf, NEED, CLASSES } from './skills.js';
 
 const s1 = v => `${Math.abs(v).toFixed(1)} s`, n = (v, w, p = w + 's') => `${v} ${v === 1 ? w : p}`, pct = v => `${Math.round(v * 100)}%`;
 // metric: value from facts (null = nothing to compare), low = smaller is better, near = distance still worth mentioning, weight = how much a driver learns from it
@@ -24,8 +23,8 @@ export function noteBests(f) {
   const d = Store.get(), out = []; for (const who of [f.robot, 'all']) { const b = d.best[who] ||= {}; for (const m of METRICS) { const v = m.get(f); if (v == null) continue; if (b[m.id] == null) b[m.id] = v; else if (better(m, v, b[m.id])) { b[m.id] = v; if (who === f.robot) out.push(m.id); } } } return out;
 }
 
-/** Everything worth saying, best first: [{id, kind: 'won'|'level'|'near'|'class'|'point', text, score}]. Call BEFORE noteBests and grading. */
-export function candidates(f, { robotName = 'this robot', avoid = null, doc = Store.get() } = {}) {
+/** Everything worth saying, best first: [{id, kind: 'won'|'level'|'near'|'first', text, score}]. Call BEFORE noteBests. */
+export function candidates(f, { avoid = null, doc = Store.get() } = {}) {
   const b = bestsFor(f.robot, doc), out = [], push = (id, kind, text, score) => { if (text) out.push({ id, kind, text, score: score * (id === avoid ? .6 : 1) }); };
   for (const m of METRICS) {
     const v = m.get(f), old = b[m.id]; if (v == null) continue; if (old == null) { if (m.first) push(m.id, 'first', m.first(v, f), .3 * m.weight); continue; }
@@ -37,7 +36,6 @@ export function candidates(f, { robotName = 'this robot', avoid = null, doc = St
     if (f.foes.length && f.margin === 0) push('close', 'near', 'A tie. A single POLLEN left in the CELL would have won it.', 1.4);
     if (f.tips === 3 || f.tips === 6) push('rp', 'near', `One TIP short of the ${f.tips === 3 ? 'POLLINATOR 1' : 'POLLINATOR 2'} ranking point.`, 1.02);
     if (!f.parked && f.foes.length) push('park', 'near', 'You were not in the LOADING ZONE at the end. PARK is 5 points.', .7);
-    for (const s of SKILLS) { const l = levelOf(s.id, doc); if (l >= 5) continue; const have = doc.skills[s.id]?.c[l] || 0, g = s.legalOnly && !f.legal ? 0 : s.matchGrade(f); if (g > l && have + 1 >= NEED[l]) { let to = l + 1; while (to < g && (doc.skills[s.id]?.c[to] || 0) + 1 >= NEED[to]) to++; /* one good run can pass several classes */ push('class:' + s.id, 'class', `${s.name}: ${CLASSES[to]} earned with ${robotName}.`, 1.9 + l * .02); } }
   }
   return out.sort((x, y) => y.score - x.score);
 }
@@ -47,15 +45,4 @@ export function pick(f, opt = {}) {
   if (f.shots === 0) return { id: 'start', kind: 'point', text: 'No shots this time. Fill up on 4 POLLEN, line up and shoot.' };
   if (!f.makes) return { id: 'start', kind: 'point', text: 'No ball stayed in. Let the launcher get to speed before you shoot.' };
   return { id: 'makes', kind: 'point', text: `${f.makes} of ${f.shots} in${f.avgCycle ? `, ${s1(f.avgCycle)} per cycle` : ''}.` };
-}
-/** The same for a drill. before = your earlier best result or null, next = {name, text} of the next medal. */
-export function pickDrill(d, r, before, next) {
-  const count = d.mode === 'count', v = r.value; if (count ? !v : r.splits && !r.splits.some(s => s.ok)) return { kind: 'point', text: 'No round finished this time. Aim for one, then for all.' };
-  if (before) {
-    if (count ? v > before.value : v < before.value) return { kind: 'won', text: count ? `${v - before.value} more than your best before.` : `${s1(before.value - v)} faster than ever before.` };
-    if (count && v === before.value) return r.time < before.time ? { kind: 'won', text: `Same count, ${s1(before.time - r.time)} faster. New best.` } : { kind: 'level', text: `Level with your best, ${s1(r.time - before.time)} slower.` };
-  }
-  const target = next && d.medals[next.id]; if (next) { const gap = count ? target - v : v - target; if (gap > 0 && (!before || gap <= (count ? 3 : target * .25))) return { kind: 'near', text: count ? `${gap} more for ${next.name}.` : `${s1(gap)} off ${next.name}.` }; }
-  if (before) return { kind: 'near', text: count ? `${before.value - v} short of your best.` : `${s1(v - before.value)} off your best.` };
-  return { kind: 'first', text: 'Your first result. Now beat it.' };
 }

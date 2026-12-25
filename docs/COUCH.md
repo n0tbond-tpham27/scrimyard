@@ -16,7 +16,7 @@ Two to four people, one screen, no network. Any mix of controllers; the keyboard
 
 ## Rules
 - Shared picture: up on a stick is up in the picture for everybody. Split screen: every player has his own camera and "up" of it.
-- What counts: nothing. No records, licence, feats, rating or drill medals. The replay is stored, each robot can be analysed, best times of the races against the clock stay on the device. Wins are counted until other people play.
+- What counts: nothing. No records or rating. The replay is stored, each robot can be analysed, best times of the races against the clock stay on the device. Wins are counted until other people play.
 - Driver has the sticks, Slow, camera, field centric. Operator has Shoot, Spin up, aim, FLOWER, NECTAR, hood, turret, flywheel. The intake goes to either (join page). Pause, reset and Skip AUTO belong to both. Buttons are those of Settings, Controller; only the owner changes. With auto-aim off the operator's right stick moves turret and hood.
 - FLOWER race needs robots with a match loader (`canEmpty`). Races run in practice mode without a referee.
 - Sound: match sounds once; the motors of each driven robot from its own side. Rumble only for the one it concerns.

@@ -51,4 +51,15 @@ try {
     await until(() => P[0].ended.length, 200000); say('over for Node'); await p.waitForFunction(() => __game.app.screen === 'results', { timeout: 60000 }); await sleep(1500); await shot(p, 'match-results'); const res = await ev(p, () => { const r = __game.sim.match.result; return [r.red, r.blue, r.aborted]; }); say('results', JSON.stringify({ secs: Math.round((Date.now() - t0) / 1000), page: res, node: P[0].ended[0] && [P[0].ended[0].red, P[0].ended[0].blue], stored: srv.store.matches(P[0].S.me).map(m => [m.red.total, m.blue.total]) }));
     await click(p, 'Back to the room', 'body'); await has(p, 'Last match'); await shot(p, 'match-back'); say('back in the room:', await p.$eval('.bar', e => e.innerText.replace(/\n+/g, ' | ')));
   }
-} catch (e) { console.log('FAILED', e.message); } finally { console.log('page errors:', errs.length ? errs.slice(0, 8) : 'none'); P.forEach(x => x.stop()); await br.close(); await srv.stop(); process.exit(0); }
+} catch (e) {
+  console.error('FAILED', e.message);
+  process.exitCode = 1;
+  const pages = await Promise.all(br.browserContexts().map(c => c.pages()));
+  for (const [i, p] of pages.flat().entries()) {
+    await shot(p, 'failed-' + what + '-' + i).catch(() => {});
+  }
+} finally {
+  console.log('page errors:', errs.length ? errs.slice(0, 8) : 'none');
+  if (errs.length) process.exitCode = 1;
+  P.forEach(x => x.stop()); await br.close(); await srv.stop();
+}

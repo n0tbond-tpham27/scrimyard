@@ -11,7 +11,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); APP=$(cd "$HERE/../.." && pw
 [ "$(id -u)" = 0 ] || die "run it with sudo"; . /etc/os-release; [ "${ID:-}" = ubuntu ] || [ "${ID:-}" = debian ] || die "this script is made for Ubuntu"
 case "$(uname -m)" in aarch64|arm64) ARCH=arm64;; x86_64|amd64) ARCH=x64;; *) die "this processor is not known: $(uname -m)";; esac
 SYSTEMD=1; [ -d /run/systemd/system ] || SYSTEMD=0 # tests run in a container without it
-mkdir -p "$ETC"; chmod 755 "$ETC"; [ -f "$ETC/setup.env" ] && . "$ETC/setup.env"
+mkdir -p "$ETC"; chmod 755 "$ETC"; if [ -f "$ETC/setup.env" ]; then G_HOST=${HOST:-} G_TOKEN=${TOKEN:-} G_SITE=${SITE:-} G_REPO=${REPO:-}; . "$ETC/setup.env"; HOST=${G_HOST:-$HOST} TOKEN=${G_TOKEN:-$TOKEN} SITE=${G_SITE:-$SITE} REPO=${G_REPO:-$REPO}; fi # what is typed now counts more than what was saved
 REPO=${REPO:-$(git -C "$APP" remote get-url origin 2>/dev/null || true)}; [ -n "$REPO" ] || die "start it from a copy made with git clone"
 OWNER=$(printf '%s' "$REPO" | sed -nE 's#.*github\.com[:/]([^/]+)/.*#\1#p'); SITE=${SITE:-https://$(printf '%s' "$OWNER" | tr '[:upper:]' '[:lower:]').github.io}
 if [ -z "${HOST:-}" ]; then say "Host name of this server, for example scrimyard.duckdns.org"; read -r -p "> " HOST </dev/tty; fi
@@ -43,8 +43,14 @@ TRUST_PROXY=1
 PUBLIC_URL=https://$HOST
 ALLOW_ORIGIN=$SITE
 KEEP_REPLAYS=1000
+PUBLIC_MULTIPLAYER=0
 X
 sed -i -E "s#^PUBLIC_URL=.*#PUBLIC_URL=https://$HOST#; s#^ALLOW_ORIGIN=.*#ALLOW_ORIGIN=$SITE#" "$ETC/server.env"
+if [ -n "${PUBLIC_MULTIPLAYER:-}" ]; then
+  case "$PUBLIC_MULTIPLAYER" in 0|1) ;; *) die "PUBLIC_MULTIPLAYER must be 0 or 1" ;; esac
+  sed -i '/^PUBLIC_MULTIPLAYER=/d' "$ETC/server.env"
+  printf 'PUBLIC_MULTIPLAYER=%s\n' "$PUBLIC_MULTIPLAYER" >> "$ETC/server.env"
+fi
 install -m 755 "$OPT/server/deploy/update.sh" "$ETC/update.sh" 2>/dev/null || install -m 755 "$HERE/update.sh" "$ETC/update.sh"
 
 say "5 of 8  Host name and https"
@@ -113,6 +119,17 @@ if [ ! -f "$DATA/capacity.json" ] && [ "${SKIP_CAPACITY:-0}" = 0 ]; then [ "$SYS
 if [ "$SYSTEMD" = 1 ]; then
   systemctl daemon-reload; systemctl enable -q scrimyard scrimyard-update.timer; systemctl restart scrimyard scrimyard-update.timer; [ -n "${TOKEN:-}" ] && systemctl enable -q --now scrimyard-name.timer; systemctl enable -q caddy; systemctl restart caddy
   for _ in $(seq 60); do curl -fs http://127.0.0.1:8080/healthz >/dev/null && break; sleep 1; done; curl -fs http://127.0.0.1:8080/healthz >/dev/null || die "the server did not start. Look here: sudo journalctl -u scrimyard -n 50"
-  for _ in $(seq 45); do curl -fs --max-time 5 "https://$HOST/healthz" >/dev/null && { say "Done. https://$HOST is running."; echo "Last step: on GitHub open online.json, put this between the quotes after \"server\", and commit:"; echo "  https://$HOST"; exit 0; }; sleep 2; done
+  for _ in $(seq 45); do
+    if curl -fs --max-time 5 "https://$HOST/healthz" >/dev/null; then
+      say "Done. https://$HOST is running."
+      if grep -qx 'PUBLIC_MULTIPLAYER=1' "$ETC/server.env"; then
+        echo "Run the multiplayer pilot at https://$HOST, then publish that same URL as the public play link (docs/SERVER.md)."
+      else
+        echo "Last step: put https://$HOST in the server field of online.json on GitHub and commit."
+      fi
+      exit 0
+    fi
+    sleep 2
+  done
   say "The server runs, but https://$HOST does not answer yet."; echo "Mostly the ports are still closed on the web page of the cloud: open 80 and 443 there (docs/RANKED_ONLINE.md, step 6), wait two minutes, open https://$HOST/healthz. It must say ok."
 else say "Files are in place (no systemd here, so nothing was started)."; fi

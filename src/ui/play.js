@@ -188,7 +188,7 @@ export class Play {
   }
   /** The score shows what would count if the match ended now, so it also goes down. Said once per reason, or it looks like a fault. */
   scoreFell(e) {
-    const t = this.sim.match.score[this.me.alliance].tele, was = this.tele || t; this.tele = { ...t }; if (e.delta >= 0 || this.coach && !this.coach.over || this.sim.match.phase === 'settle' || this.cfg?.watch || this.drill) return;
+    const t = this.sim.match.score[this.me.alliance].tele, was = this.tele || t; this.tele = { ...t }; if (e.delta >= 0 || this.coach && !this.coach.over || this.sim.match.phase === 'settle' || this.cfg?.watch) return;
     const told = this.fell ||= new Set(), once = (k, s) => { if (t[k] < was[k] && !told.has(k)) { told.add(k); this.hud.toast(`Score −${was[k] - t[k]}: ${s}`, this.me.alliance, 6000); } };
     once('garden', 'a ball left your GARDEN. Balls there count 1 point each at the end.'); once('park', 'you left the LOADING ZONE. PARK counts at the end.');
   }

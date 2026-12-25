@@ -1,5 +1,5 @@
 # Ranked against people
-Press Play, the server looks for people near your level, everybody accepts, one full match, points go up or down. 1v1, 2v2 or whichever comes first, alone or as a party of two. The mode against AI drivers is called **Climb** now (docs/RANKED.md); its ratings on the device stay as they were.
+Press Play, the server looks for people near your level, everybody accepts, one full match, your rank goes up or down. 1v1, 2v2 or whichever comes first, alone or as a party of two. The mode against AI drivers is called **Climb** now (docs/RANKED.md); its ratings on the device stay as they were.
 
 The public page finds the server through one address in `online.json`. **Empty address: the entry says "Soon", and nothing else changes.** Nothing is deployed yet.
 
@@ -8,37 +8,61 @@ The public page finds the server through one address in `online.json`. **Empty a
 | online.json | the address of the server. Can be changed on GitHub without publishing a version |
 | src/net/where.js, wire.js | reads it, asks the server how it is; the version of the language both speak |
 | src/net/wsSession.js | the connection: search, offer, match, reconnect |
-| src/ranked/points.js | ranks, points, promotion, demotion, shield, rewards, reasons. Used by the server too |
+| src/ranked/points.js | ranks, progress, seasons, rewards, reasons. Used by the server too |
+| src/ui/online/career.js, server/lib/career.js | the Career page and "How ranks work"; its numbers |
 | src/ui/live.js | the entry on the Compete page |
 | src/ui/online/hub.js, search.js, after.js, kit.js, emblem.js | the pages; the search that goes on while you practise, match found, who plays; after the match; cards; emblems |
 | server/lib/hub.js, matchmaker.js, pool.js, pulse.js | people and ratings; queues and waiting times; threads and the limit; busy hours and ranked nights |
 | server/capacity.mjs, share.mjs, bundle.mjs, admin.mjs, deploy/ | measuring a computer; tunnel; folder for a USB stick; looking after it; setup of a rented machine |
 
 ## Rules
-- **Placement:** five matches, then a rank, Amber 3 at most. Royal has to be won.
-- **Ranks:** Pollen, Nectar, Comb, Honey, Amber (three divisions of 100 points each, 3 is the highest), Royal (points go on). 1v1 and 2v2 have a rank each.
-- **Points:** a win brings 10 to 40, usually about 22, a loss costs 8 to 40. Behind them is a Glicko-2 rating, and every match pulls the points 6 % of the way towards it: 200 rating points are one rank, 1500 is the middle of Comb. Opponents are found by the rating.
-- **Up:** the new division starts with at least 10 points. **Down:** first to 0; only a loss at 0 takes the division, and then you have 75 points there. A new rank comes with a shield for two such losses.
-- **The score does not count**, only who wins, as in the Climb and for the same reason.
-- **Leaving** is a loss and ten points on top; ranked closes for 1, 5, 15, 30 minutes. A broken connection has 30 s. A partner who was left alone loses half.
+After Fortnite's Ranked, as it is in December 2026. What we read and where we differ is below.
+- **Ranks:** Bronze, Silver, Gold, Platinum, Diamond, Elite, Champion, with divisions I, II, III each (III is the highest), then Royal, which has no divisions. 1v1 and 2v2 have a rank each.
+- **Start:** no placement matches. A season starts unranked, the first match shows the rank, and everyone starts from Bronze I.
+- **Progress:** a division is 100 %. What is over 100 counts in the next division, what is under 0 comes off the one before. No cushions, no shields.
+
+| what | progress |
+|---|---|
+| win / loss / tie | +20 / −20 / 0 |
+| opponents above or below your rank | up to +12 or −12, win or lose: 5 % for every division between their rating and your rank |
+| score | a clear win up to +6, a close loss up to +6 back |
+
+- **Every per cent is explained** after the match and in the match list (`why` in points.js), and the sum of the lines is what you got.
+- **Rank protection:** a loss in the first ranked match of the day (UTC, per size) costs nothing. Leaving is not protected.
+- **Elite floor:** whoever reached Elite stays there or higher until the season ends. Champion and Royal can be lost.
+- **Hidden behind it** is a Glicko-2 rating. It finds the opponents and carries over to the next season. 150 rating points are one rank, 1500 is the start of Platinum. Because opponents have about your rating, "opponents above your rank" pulls the rank to where the rating is. Simulated with 60 drivers for ten days, a true strength and a rank correlate 0.98, spread from Bronze to Champion; after two and a half days 0.84, because everybody is still climbing.
+- **Season:** from 1 September to 31 August, like FTC's, named like it: this one is **2026-2027**. It changes by itself. The rating moves a quarter to the middle, everybody starts in Bronze, and the final rank and peak of every season stay on the Career page.
+- **The Career page** (career.js, server/lib/career.js): rank, peak, stats and the robot driven most, for each season and size. Stats are counted from the stored matches.
+- **Leaving** is a loss and 10 % on top, 30 % in all; ranked closes for 1, 5, 15, 30 minutes. A broken connection has 30 s. A partner who was left alone loses half.
 - **The same people again** within a day: a match counts fully three times, then half, from the sixth on a quarter. A small crowd meets often, and that is fine; trading wins should not pay.
 - **Blocking:** no phrases from that driver, and never partners. Still possible as opponents, otherwise blocking would be a way around strong drivers.
 - **Nobody there?** Then the game says so. There are no AI drivers in ranked, neither hidden nor marked, and no match against one gives points: AI drivers have a scale of their own, and points from them would turn the ranking into a list of who has most time. What the wait offers instead: practice or a match against AI drivers of your level, both without any count. A found match interrupts them.
-- **Season:** ten weeks. The rating moves a quarter back to the middle, placement starts again, the best rank ever stays.
-- **Rewards:** looks the workshop already has. Nectar: framed plate, Comb: comb plate, Honey: honey light, Amber: honeycomb trail, Royal: swarm. Given when the rank is reached, not at the end of the season, so nobody has to play before a date.
 
-## What we took from others, and what not
+## What we took from Fortnite, and what not
+Read on 25 December 2026. Epic's own pages refused automatic reading, so this rests on guides that quote them: [Unplayed](https://unplayed.gg/blog/fortnite-ranked-ranks), [GameTree](https://gametree.me/blog/fortnite-ranks/), [Dexerto on rank protection](https://www.dexerto.com/fortnite/what-does-rank-protected-mean-in-fortnite-2641055/). Epic publishes which things count, not how much: **the numbers above are ours.**
+
+| | Fortnite | here |
+|---|---|---|
+| Ranks | Bronze to Champion with three divisions each, Unreal on top | the same; the top is Royal, because Unreal is Epic's name. Emblems are our own |
+| What you see | a bar in per cent | the same |
+| What counts | placement, eliminations, opponents' skill, damage dealt against taken, how late in the match | win or loss, opponents' skill, the score of both sides |
+| Falling | yes, also out of Unreal since December 2026; not below Elite (guides agree, not confirmed by Epic) | the same |
+| First match of the day | protected | the same |
+| New season | December 2026: everybody back to Bronze, skill rating stays | the same |
+| Season | some months | a year, like FTC |
+
+## What we took from others before, and what not
 Read on 23 December 2026: Riot's pages on [rank rating](https://support.riotgames.com/en-us/valorant/gameplay/rank-rating-rr-for-iron-through-ascendant-ranks), [competitive](https://support.riotgames.com/en-us/valorant/gameplay/valorant-competitive-mode-faq) and [penalties](https://support.riotgames.com/en-us/valorant/penalties/penalties-and-bans-faq); for FRSim a [thread on Chief Delphi](https://www.chiefdelphi.com/t/for-you-which-is-the-best-simulator/526300), a [scouting site](https://firstpickranking.vercel.app/) and [another](https://github.com/SRPowerBoy/Frcscout). FRSim's own page does not allow automatic reading, so what its screens look like is not described here.
 
 | | Valorant | FRSim | here |
 |---|---|---|---|
-| Visible number | 100 points per division, hidden rating behind | ladders for 1v1, 2v2, 3v3, reset by season; fans compute ratings of their own | 100 points per division, hidden rating behind; 1v1 and 2v2 |
-| Placement | 5 matches, start in the middle of the division, capped | not found | the same idea |
-| Falling | only from 0 points, two shields in a new rank | not found | the same |
-| How good you were in a match | counts a little | no | no: hard to measure fairly for a robot that defends or feeds |
+| Visible number | 100 points per division, hidden rating behind | ladders for 1v1, 2v2, 3v3, reset by season; fans compute ratings of their own | 100 % per division, hidden rating behind; 1v1 and 2v2 |
+| Placement | 5 matches, start in the middle of the division, capped | not found | none any more |
+| Falling | only from 0 points, two shields in a new rank | not found | as in Fortnite, see above |
+| How good you were in a match | counts a little | no | only the score of both sides, a little. The single driver is hard to measure fairly when a robot defends or feeds |
 | Party | 2, 3 or 5, limits on the difference in rank | not found | 2, no limits: with few people limits would mean nobody plays. The team is rated by its average |
 | Entry | account level 20 | not found | none. A new driver's rating is unsure, so beating or losing to one moves you less |
-| Leaving | 6 to 24 points, then longer bans | not found | 10 on top, closed 1 to 30 minutes |
+| Leaving | 6 to 24 points, then longer bans | not found | 10 % on top, closed 1 to 30 minutes |
 | What players say | long waits, uneven teams, people who start again to beat beginners | "you can find a match 24/7" is the first thing they praise | so the empty queue is the thing to solve |
 
 **With few players the clock matters more than the rules.** Simulated on the real server code (`node server/test/crowd.mjs`), 1v1 and 2v2, every driver online for an hour, about eight hours apart, giving up after ten minutes:
@@ -139,7 +163,7 @@ About the idle rule: Oracle calls a machine idle when for seven days processor (
    sudo bash scrimyard/server/deploy/setup.sh
    ```
 10. It ends with `https://... is running`. Open that address with `/healthz` behind it: it says `ok`.
-11. On GitHub open `online.json` in the game's repository, press the pencil, write the address between the quotes after `"server"`, commit. A minute later "Soon" is gone from the Compete page. To take ranked away again, empty the quotes.
+11. For a public release with the lobby (Ranked, Quick Play and Private) on one hostname, follow the [public multiplayer pilot](SERVER.md#public-multiplayer-pilot). For a standalone Ranked connection from the static site, on GitHub open `online.json` in the game's repository, press the pencil, write the address between the quotes after `"server"`, commit. A minute later "Soon" is gone from the Compete page. To take ranked away again, empty the quotes.
 12. Play a match with a friend. Then set the first ranked night (below) and tell people.
 
 When something goes wrong, run the script again; it repairs and keeps the data. `sudo journalctl -u scrimyard -n 50` shows what the server said.
@@ -171,7 +195,7 @@ Kept: random id, chosen name, optional team number, country and part of the worl
 From `app/server`: `npm test` (38 tests, about 4 minutes on a quiet machine; the last whole run took 7 on a busy one). `node test/live.mjs play | shots | soon` is the page on one address and the server on another in a real Chrome; `node test/crowd.mjs 60 24` simulates a crowd.
 | what | where |
 |---|---|
-| points, promotion, shield, leaver, repeat, seasons, teams, blocking, party, versions, draining, limit, nights, old database, 60 drivers for a day | ranked-online.test.mjs |
+| progress, promotion, protection, leaver, repeat, seasons, teams, blocking, party, versions, draining, limit, nights, old database, 60 drivers for a day | ranked-online.test.mjs |
 | real sockets, bad network, no-show, accounts, hostile messages, other websites refused | ws.test.mjs |
 | tunnel (with a stand-in), folder for a USB stick | share.test.mjs |
 | setup script in a fresh Ubuntu 24.04 (Docker): install, https and wss, refused website, update, broken update taken back | by hand, 23 December 2026, on Intel and on Arm (emulated). Node.js for Arm was put in by hand there, because its download broke off in the emulation; name and check sum were compared outside. Not tried: systemd starting it, the real certificate, duckdns, Oracle's firewall |

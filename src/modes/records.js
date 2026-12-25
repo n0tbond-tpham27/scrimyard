@@ -1,4 +1,4 @@
-// Results kept on this device: last 50 matches, best matches, per-robot bests, drill bests. Storage may be missing (sandboxed page).
+// Results kept on this device: last 50 matches, best matches and per-robot bests. Storage may be missing (sandboxed page).
 import { compactMatch, cycles, other } from './summary.js';
 import { whole } from './event.js';
 import { isObj } from '../shared/merge3.js';
@@ -8,16 +8,16 @@ let mem = {}; const stuck = new Set(); // fallback when localStorage is not avai
 const read = k => { if (stuck.has(k)) return mem[k]; try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : mem[k] ?? null; } catch { return mem[k] ?? null; } };
 const write = (k, v) => { mem[k] = v; try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); stuck.delete(k); return true; } catch { stuck.add(k); return false; } };
 
-const blank = () => ({ v: 1, next: 1, matches: [], top: [], robots: {}, drills: {} });
+const blank = () => ({ v: 1, next: 1, matches: [], top: [], robots: {} });
 const num = v => typeof v === 'number' && isFinite(v), int = v => Number.isInteger(v) && v >= 0, goodMatch = e => isObj(e) && typeof e.robot === 'string' && ['red', 'blue'].includes(e.alliance) && isObj(e.red) && isObj(e.blue) && [e.you, e.opp, e.margin, e.at, e.red.total, e.blue.total].every(num) && Array.isArray(e.opps) && e.opps.every(isObj) && (e.partner == null || isObj(e.partner));
-const each = (o, f) => { const r = {}; if (isObj(o)) for (const k of Object.keys(o)) if (k !== '__proto__' && isObj(o[k])) r[k] = f(o[k]); return r; }, run = r => isObj(r) && num(r.value) ? r : null;
+const each = (o, f) => { const r = {}; if (isObj(o)) for (const k of Object.keys(o)) if (k !== '__proto__' && isObj(o[k])) r[k] = f(o[k]); return r; };
 /** Drop what is damaged, keep the rest. */
 export function mend(d) {
   const o = blank(); if (!isObj(d)) return o; for (const k of ['matches', 'top']) if (Array.isArray(d[k])) o[k] = d[k].filter(goodMatch); o.next = Math.max(int(d.next) ? d.next : 1, 1 + [...o.matches, ...o.top].reduce((m, e) => int(e.id) ? Math.max(m, e.id) : m, 0));
   const best = v => num(v) ? v : null; o.robots = each(d.robots, r => ({ n: int(r.n) ? r.n : 0, wins: int(r.wins) ? r.wins : 0, margin: best(r.margin), score: best(r.score), tips: best(r.tips) }));
-  o.drills = each(d.drills, D => ({ n: int(D.n) ? D.n : 0, best: run(D.best), robots: each(D.robots, run) })); for (const D of Object.values(o.drills)) for (const k in D.robots) if (!D.robots[k]) delete D.robots[k]; return o;
+  return o;
 }
-let db = null; const load = again => db && !again ? db : db = mend(read(KEY)); // again: before adding something, because another tab may have added its own
+let db = null; const load = again => { if (db && !again) return db; const d = read(KEY); db = mend(d); if (isObj(d) && 'drills' in d) write(KEY, db); /* drills are gone, so are their results */ return db; }; // again: before adding something, because another tab may have added its own
 globalThis.addEventListener?.('storage', e => { if (e.key !== null && e.key !== KEY && e.key !== EVENT) return; if (e.newValue == null) for (const k of e.key ? [e.key] : [KEY, EVENT]) delete mem[k]; if (e.key !== EVENT) db = null; });
 export const reload = () => { db = null; return load(); };
 export const clearRecords = () => { db = blank(); write(KEY, db); };
@@ -60,11 +60,3 @@ export function addMatch(entry) {
 export const history = () => load().matches;
 export const board = (format, sort, robot = null) => load().top.filter(e => onBoard(e) && formatOf(e) === format && (!robot || e.robot === robot)).sort(by[sort]).slice(0, TOP);
 export const robotBests = () => Object.entries(load().robots).map(([robot, r]) => ({ robot, ...r })).sort((a, b) => (b.margin ?? -1e9) - (a.margin ?? -1e9));
-
-// ---- drills ---------------------------------------------------------------------------------------------------------
-/** result = {value, time}. better(a,b) < 0 when a beats b. Returns true for a new personal best. */
-export function addDrill(id, robot, result, better) {
-  const d = load(true), D = d.drills[id] ||= { n: 0, best: null, robots: {} }, r = { value: result.value, time: result.time, medal: result.medal, robot, at: Date.now() }; D.n++;
-  const beats = !D.best || better(r, D.best) < 0; if (beats) D.best = r; if (!D.robots[robot] || better(r, D.robots[robot]) < 0) D.robots[robot] = r; write(KEY, d); return beats;
-}
-export const drillBest = (id, robot = null) => { const D = load().drills[id]; return D ? robot ? D.robots[robot] || null : D.best : null; };

@@ -1,4 +1,4 @@
-// The four tabs (Play, Garage, Compete, You) and the match settings sheet.
+// The four tabs (Play, Robots, Compete, You) and the match settings sheet.
 import { h, btn, icon, segmented, select, toggle } from './dom.js';
 import { prefs, save } from './store.js';
 import { teamLine, isOurs, OUR_NAME } from './specs.js';
@@ -13,7 +13,7 @@ import { allSpecs, getSpec } from '../render/assets.js';
 
 export const NOTE = (STATIC ? 'Open beta, so expect bugs. ' : '') + 'Unofficial fan-made simulator of the 2026-27 FTC game BIOBUZZ. Not affiliated with or endorsed by FIRST.';
 
-const TABS = [['play', 'Play', 'play'], ['garage', 'Garage', 'wrench'], ['compete', 'Compete', 'cup'], ['you', 'You', 'person']];
+const TABS = [['play', 'Play', 'play'], ['garage', 'Robots', 'wrench'], ['compete', 'Compete', 'cup'], ['you', 'You', 'person']];
 export const tabs = (app, on) => h('nav', { class: 'tabs', 'aria-label': 'Main' }, TABS.map(([id, name, ic]) => h('button', { type: 'button', 'aria-current': id === on ? 'page' : null, onclick: () => app.go(id) }, icon(ic, 24), h('span', {}, name))));
 
 const LEVEL = { rookie: 'Easy', regional: 'Medium', worlds: 'Hard' }, station = S => `${S.alliance === 'red' ? 'Red' : 'Blue'} ${S.slot}`;
@@ -48,11 +48,19 @@ export function home(app) {
 }
 
 const rowBtn = (ic, name, line, onclick, status) => { const st = h('em', {}); if (status) st.textContent = status; const b = h('button', { type: 'button', class: 'row', onclick }, h('span', { class: 'hx' }, icon(ic, 26)), h('span', { class: 'tx' }, h('b', {}, name), h('span', {}, line)), st, icon('next', 20)); b.status = t => { st.textContent = t || ''; }; return b; };
-const list = (app, tab) => MODULES.filter(m => m.tab === tab && m.load).map(m => { const b = rowBtn(m.ic, m.name, m.line, () => app.openModule(m)); if (['live', 'ranked', 'event', 'drills', 'today', 'licence'].includes(m.id)) m.load().then(x => x.status?.()).then(t => b.status(t)).catch(() => {}); return b; });
-export const compete = app => h('main', { class: 'screen opaque tabbed' }, h('header', { class: 'topbar' }, h('h2', {}, 'Compete')), h('div', { class: 'rows scroll' }, list(app, 'compete')), tabs(app, 'compete'));
-export const you = app => h('main', { class: 'screen opaque tabbed' }, h('header', { class: 'topbar' }, h('h2', {}, 'You')),
-  h('div', { class: 'rows scroll' }, list(app, 'you'), rowBtn('wheel', 'Driving lesson', '40 seconds: move, shoot, collect, tip', () => app.lesson()), rowBtn('gear', 'Settings', 'Controls, graphics, sound', () => app.settings()),
-    h('div', { class: 'legal2' }, h('p', {}, NOTE), h('p', { class: 'links' }, [['terms', 'Terms'], ['privacy', 'Privacy'], ['credits', 'Credits'], ['owners', 'Robot owners']].map(([id, t]) => h('button', { type: 'button', onclick: () => app.legal(id) }, t))))), tabs(app, 'you'));
+const list = (app, tab, not = []) => MODULES.filter(m => m.tab === tab && m.load && !not.includes(m.id)).map(m => { const b = rowBtn(m.ic, m.name, m.line, () => app.openModule(m)); if (['live', 'ranked', 'event'].includes(m.id)) m.load().then(x => x.status?.()).then(t => b.status(t)).catch(() => {}); return b; });
+/** A page of rows. In the lobby of a public server (lobby = {root, header}) it has the lobby's bar on top instead of the tabs. */
+const page = (app, lobby, id, title, ...rows) => {
+  const kids = [h('header', { class: 'topbar' }, h('h2', {}, title)), h('div', { class: 'rows scroll' }, rows)];
+  if (!lobby) return h('main', { class: 'screen opaque tabbed' }, kids, tabs(app, id));
+  lobby.root.replaceChildren(lobby.header, ...kids); return lobby.root;
+};
+export const compete = (app, lobby) => page(app, lobby, 'compete', lobby ? 'More modes' : 'Compete', list(app, 'compete', lobby ? ['live'] : [])); // the lobby itself is Ranked
+export const you = (app, lobby) => {
+  const settings = rowBtn('gear', 'Settings', 'Controls, graphics, sound', () => app.settings());
+  return page(app, lobby, 'you', lobby ? 'Extras' : 'You', list(app, 'you'), !lobby && [rowBtn('wheel', 'Driving lesson', '40 seconds: move, shoot, collect, tip', () => app.lesson()), settings],
+    h('div', { class: 'legal2' }, h('p', {}, NOTE), h('p', { class: 'links' }, [['terms', 'Terms'], ['privacy', 'Privacy'], ['credits', 'Credits'], ['owners', 'Robot owners']].map(([id, t]) => h('button', { type: 'button', onclick: () => app.legal(id) }, t)))));
+};
 
 /** Match settings as a sheet: robot, side and opponents first; the rest folded away. */
 export function setupSheet(app, close) {
@@ -68,7 +76,7 @@ export function setupSheet(app, close) {
       match && [auto, h('p', { class: 'hint' }, S.driveAuto ? 'You keep the sticks during AUTO. Good for learning, not legal at an event.' : autos.find(a => a.id === routine)?.desc || ''), toggle('Drive AUTO yourself', S.driveAuto, v => upd('driveAuto', v))],
       bots && [h('div', { class: 'two' }, who('Partner', 'partner'), S.partner !== 'none' && level('Partner skill', 'partnerLevel')), foes(S) > 0 && [h('div', { class: 'two' }, who('First opponent', 'opp1'), who('Second opponent', 'opp2')), segmented('Defence on you', [['none', 'None'], ['light', 'One robot'], ['heavy', 'Both']], S.defence, v => upd('defence', v))]],
       segmented('HIVE balance', [['official', 'Official'], ['varied', 'Varied'], ['loose', 'Loose']], S.calibration, v => upd('calibration', v)), h('p', { class: 'hint' }, { official: 'Balanced to pass the official field check.', varied: 'A little different every match, as fields are at real events.' }[S.calibration] || 'Tips about one POLLEN early, and slower. Some event fields feel like this.'))); det.open = more;
-    body.replaceChildren(h('div', { class: 'grp' }, segmented('Mode', [['match', 'Match'], ['practice', 'Practice']], S.mode, v => upd('mode', v)), select('Robot', robots, prefs.robot, v => { prefs.robot = v; save(); app.robotChanged(); draw(); }),
+    body.replaceChildren(h('div', { class: 'grp' }, !app.lobbyHome && segmented('Mode', [['match', 'Match'], ['practice', 'Practice']], S.mode, v => upd('mode', v)), select('Robot', robots, prefs.robot, v => { prefs.robot = v; save(); app.robotChanged(); draw(); }),
         segmented('Side', [['red1', 'Red 1', 'red'], ['red2', 'Red 2', 'red'], ['blue1', 'Blue 1', 'blue'], ['blue2', 'Blue 2', 'blue']], S.alliance + S.slot, v => { S.alliance = v.slice(0, -1); S.slot = +v.at(-1); S.start = null; S.turn = 0; save(); draw(); }),
         match ? segmented('Opponents', [['none', 'None'], ...Object.entries(LEVEL)], foes(S) ? S.oppLevel : 'none', v => { if (v === 'none') S.opp1 = S.opp2 = 'none'; else { S.oppLevel = v; if (!foes(S)) S.opp1 = S.opp2 = 'auto'; } save(); draw(); })
           : toggle('Other robots on the field', S.practiceBots, v => upd('practiceBots', v)), det),

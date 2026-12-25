@@ -13,7 +13,10 @@ export const robotName = id => getSpec(id)?.name || 'Robot', robotList = () => a
 export const autoFor = app => { const A = app.autos || []; return (A.find(a => a.id === prefs.setup.auto) || A.find(a => a.id === 'preloads-leave') || A[0])?.id || ''; };
 export const profile = app => ({ nick: nick(), robot: prefs.robot, variant: prefs.variant[prefs.robot] || '', auto: autoFor(app) });
 export const top = (title, back, ...extra) => h('header', { class: 'topbar' }, btn('Back', back, { ic: 'back', cls: 'flat' }), h('h2', {}, title), h('span', { class: 'sp' }), ...extra);
-let css; export const styles = () => css ||= new Promise(ok => { const l = h('link', { rel: 'stylesheet', href: new URL('./online.css', import.meta.url).href, onload: ok, onerror: ok }); document.head.append(l); });
+let css;
+export const styles = () => css ||= Promise.all([new URL('./online.css', import.meta.url), new URL('./lobby.css', import.meta.url), new URL('./career.css', import.meta.url)].map(url => new Promise(ok => {
+  document.head.append(h('link', { rel: 'stylesheet', href: url.href, onload: ok, onerror: ok }));
+})));
 /** a select that acts and then goes back to its caption */
 export function act(aria, caption, options, run) { const s = h('select', { class: 'on-act', 'aria-label': aria, onchange: () => { const v = s.value; s.value = ''; if (v) run(v); } }, h('option', { value: '' }, caption), options.map(([v, t]) => h('option', { value: v }, t))); return s; }
 /** a button that asks once more */

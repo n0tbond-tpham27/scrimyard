@@ -1,5 +1,5 @@
-// Watches a running sim through its public state and events and turns one match, drill or practice run into plain facts.
-// Every goal, class and record in src/progress is judged from these facts and from nothing else. Headless.
+// Watches a running sim through its public state and events and turns one match or practice run into plain facts.
+// The line after a match is judged from these facts and from nothing else. Headless.
 import { isParked, hasLeft } from '../game/scoring.js';
 import { nectarAlliance } from '../game/geom.js';
 import { compactScore, other } from '../modes/summary.js';

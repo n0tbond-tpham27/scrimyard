@@ -1,6 +1,5 @@
 // How you drove in one match: the "Driving" part of the analysis. First the one or two things that matter, then the map, then everything else on demand.
 import { h, btn, icon, segmented, robotName, getSpec } from '../modes/common.js';
-import { drillById, blockedBy } from '../../modes/drills.js';
 import { clockAt } from '../../analysis/analyse.js';
 import { driving, softly, brief, handsText, LEAST, beyond, numbers, slowed, enough } from '../../driving/report.js';
 import { put } from '../../driving/keep.js';
@@ -12,8 +11,6 @@ const pc = v => v == null ? '-' : Math.round(v * 100) + '%', f1 = v => v == null
 export const points = (p, small = 'points') => h('b', { class: 'pts' }, h('small', {}, 'about'), String(Math.round(p)), h('small', {}, small));
 /** Watch a moment. t: second of the log. */
 export const eye = (watch, log, t, label) => watch && h('button', { type: 'button', class: 'anwatch', 'aria-label': `Watch ${label || clockAt(log, t)} in the replay`, onclick: () => watch(Math.max(0, t - 2)) }, icon('play', 20), clockAt(log, t));
-/** The button to the drill, or null when this robot cannot do it. */
-export const drill = (app, id, bot, back) => { const d = drillById(id), spec = getSpec(bot); if (!d || spec && blockedBy(d, spec)) return null; return btn(d.name, async () => (await import('../progress/index.js')).openDrill(app, id, back), { ic: 'watch', cls: 'alt' }); };
 
 /** The report of a film, once per film and robot. me: another robot than the player's own, for several people at one device. */
 export async function report(app, film, alive, me = film.head.me) {
@@ -29,7 +26,7 @@ export async function fill(box, o, c) {
   const watch = c.film && (t => app.replays.watch(film, { t, follow: log.me })); box.replaceChildren(...view(r, { app, log, watch, again: c.again })); box.dataset.ready = '1'; box.r = r;
 }
 export const NOCOST = 'We could not measure what this habit costs.';
-const row = (a, r, c) => h('li', { class: 'anadv dradv' }, a.pts >= 1 ? points(a.pts) : h('b', { class: 'pts one' }, icon('next', 30)), h('div', {}, h('h4', {}, big(a.name)), h('p', {}, a.say), h('p', { class: 'do' }, a.do), h('p', { class: 'hint' }, a.pts >= 1 ? `Somewhere between ${Math.round(a.lo)} and ${Math.round(a.hi)} points.` : NOCOST), h('p', { class: 'drgo' }, a.at.slice(0, 3).map(t => eye(c.watch, c.log, t)))), drill(c.app, a.drill, r.s.log.robots[r.s.me].id, c.again));
+const row = (a, r, c) => h('li', { class: 'anadv dradv' }, a.pts >= 1 ? points(a.pts) : h('b', { class: 'pts one' }, icon('next', 30)), h('div', {}, h('h4', {}, big(a.name)), h('p', {}, a.say), h('p', { class: 'do' }, a.do), h('p', { class: 'hint' }, a.pts >= 1 ? `Somewhere between ${Math.round(a.lo)} and ${Math.round(a.hi)} points.` : NOCOST), h('p', { class: 'drgo' }, a.at.slice(0, 3).map(t => eye(c.watch, c.log, t)))));
 
 export function view(r, c) {
   const { m, list, good, s } = r, dear = list.filter(a => a.pts >= LEAST), top = dear.slice(0, 2), rest = list.filter(a => !top.includes(a)), head = h('div', { class: 'drhead' }, h('h1', { class: 'anline' }, top.length ? big(top[0].name) + '.' : list.length ? 'No habit cost you much in this match.' : 'No driving habit stands out.'), h('p', { class: 'lead' }, r.style.join(' ')));

@@ -1,6 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import * as E from '../src/modes/event.js'; import { fastMatch } from '../src/modes/model.js'; import * as D from '../src/modes/draft.js'; import * as Rec from '../src/modes/records.js'; import { rngFrom } from '../src/modes/rng.js';
-import { DRILLS, medalFor, better } from '../src/modes/drills.js';
 const robots = ['lambdabot', 'vespa', 'wxyz-ri3d', 'gobilda-6wd', 'gobilda-mecanum', 'robits', 'robits-mecanum', 'swyft-itkan'], player = { robot: 'lambdabot' };
 const side = (o = {}) => ({ total: 100, fouls: 0, tips: 4, tipsAuto: 1, leave: 6, autoPark: 5, auto: 31, cell: 4, flower: 0, garden: 0, park: 5, swarm: 0, p1: 1, p2: 0, win: 0, rp: 1, ...o });
 const clone = x => JSON.parse(JSON.stringify(x));
@@ -54,9 +53,8 @@ test('records: boards, personal bests, 50 match limit', () => {
   assert.deepEqual(Rec.addMatch(e(100, 90)).best, []); assert.deepEqual(Rec.addMatch(e(105, 100)).best, ['score']); assert.deepEqual(Rec.addMatch(e(90, 20)).best, ['margin']); Rec.addMatch(e(300, 0, { legal: false })); Rec.addMatch(e(80, 0, { partner: null }));
   assert.deepEqual(Rec.board('duo', 'margin').map(x => x.margin), [70, 10, 5]); assert.equal(Rec.board('duo', 'score')[0].you, 105); assert.equal(Rec.board('solo', 'margin').length, 1); assert.equal(Rec.robotBests()[0].n, 4);
   for (let i = 0; i < 60; i++) Rec.addMatch(e(50, 60)); assert.equal(Rec.history().length, 50); assert.equal(Rec.board('duo', 'margin')[0].margin, 70, 'the best stays after 50 newer matches');
-  const d = DRILLS.find(x => x.mode === 'time'); assert.equal(Rec.addDrill(d.id, 'vespa', { value: 30, time: 30 }, better(d)), true); assert.equal(Rec.addDrill(d.id, 'vespa', { value: 40, time: 40 }, better(d)), false); assert.equal(Rec.drillBest(d.id).value, 30); Rec.clearRecords();
+  Rec.clearRecords();
 });
-test('medals', () => { const c = DRILLS.find(d => d.mode === 'count'); assert.equal(medalFor(c, c.medals.gold), 'gold'); assert.equal(medalFor(c, 0), null); const t = DRILLS.find(d => d.mode === 'time'); assert.equal(medalFor(t, t.medals.silver), 'silver'); assert.equal(medalFor(t, 999), null); });
 test('draft with three robots: everybody gets one, a robot comes back only after all have been taken', async () => {
   const D = await import('../src/modes/draft.js'); for (let you = 0; you < 4; you++) for (let seed = 1; seed < 20; seed++) { const d = D.createDraft({ seed, robots: ['lambdabot', 'vespa', 'wxyz-ri3d'], you }); assert.equal(d.stage, 'pick'); while (d.stage === 'pick') D.turn(d) === you ? D.pick(d, D.free(d)[0]) : D.botPick(d); assert.equal(d.picks.length, 4); assert.equal(new Set(d.picks.slice(0, 3)).size, 3); }
 });

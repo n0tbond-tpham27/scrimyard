@@ -1,10 +1,9 @@
 // The analysis of one match: summary with the points left on the table, the match as a line, shots and paths, cycles, comparison. Five tabs, each fits a phone held sideways.
-import { h, btn, icon, segmented, page, show as showPage, robotName, getSpec, signed, LEVEL } from '../modes/common.js';
+import { h, icon, segmented, page, show as showPage, robotName, getSpec, signed, LEVEL } from '../modes/common.js';
 import { analyseSoftly, clockAt, canShow, COLOUR } from '../../analysis/analyse.js';
 import { WHY } from '../../analysis/advice.js';
 import { MODEL, actionValue } from '../../analysis/models.js';
 import { linesOf, keepLine } from '../../analysis/store.js';
-import { drillById, blockedBy } from '../../modes/drills.js';
 import { keysOf } from './keys.js';
 import { winLine, fieldMap, timeBar, among, spark, PARTS } from './charts.js';
 
@@ -34,8 +33,7 @@ const VIEW = {
   // ---- summary -----------------------------------------------------------------------------------------------------------------------------------------------------
   sum(o, c) {
     const { log, app } = c, mine = COLOUR[o.a], foes = COLOUR[1 - o.a], spec = getSpec(o.bot);
-    const drill = id => { const d = drillById(id); if (!d || spec && blockedBy(d, spec)) return null; return btn(d.name, async () => (await import('../progress/index.js')).openDrill(app, id, c.again), { ic: 'watch', cls: 'alt' }); };
-    const own = o.story.mine, row = a => h('li', { class: 'anadv' }, a.pts == null ? h('b', { class: 'pts one' }, icon('next', 30)) : h('b', { class: 'pts' }, h('small', {}, a.exact ? '' : 'about'), String(a.pts), h('small', {}, 'points')), h('div', {}, h('h4', {}, a.title[0].toUpperCase() + a.title.slice(1)), h('p', {}, a.why), own && h('p', { class: 'do' }, a.do)), own && drill(a.drill));
+    const own = o.story.mine, row = a => h('li', { class: 'anadv' }, a.pts == null ? h('b', { class: 'pts one' }, icon('next', 30)) : h('b', { class: 'pts' }, h('small', {}, a.exact ? '' : 'about'), String(a.pts), h('small', {}, 'points')), h('div', {}, h('h4', {}, a.title[0].toUpperCase() + a.title.slice(1)), h('p', {}, a.why), own && h('p', { class: 'do' }, a.do)));
     return [h('div', { class: 'anhead' }, h('p', { class: 'anres' }, h('b', { class: o.a ? 'blue' : 'red' }, `${mine} ${o.result.you}`), h('b', { class: o.a ? 'red' : 'blue' }, `${foes} ${o.result.opp}`), h('span', {}, `${log.me === o.me ? '' : 'Robot: ' + who(o, o.me, log) + ', '}${robotName(o.bot)}`)), h('h1', { class: 'anline' }, o.headline + '.'), h('p', { class: 'lead' }, o.sub),
       o.good.length ? h('ul', { class: 'angood' }, o.good.map(t => h('li', {}, t))) : null),
     h('div', { class: 'anlist' }, o.first.length ? [h('h3', {}, own ? 'What to do first' : 'What stood out'), h('ol', {}, o.first.map(row))] : null, o.advice.length ? [h('h3', {}, 'Points left on the table'), h('ol', {}, o.advice.slice(0, 6).map(row))] : o.first.length ? null : [h('h3', {}, o.calm[0]), h('p', {}, o.calm[1])], o.advice.length > 1 ? h('p', { class: 'hint' }, `These overlap, so do not add them up. "About" means worked out from ${own ? 'your' : 'its'} own pace in this match.`) : null)];

@@ -4,6 +4,7 @@ import { h, btn, icon } from '../dom.js';
 import { overlay } from './common.js';
 import { emblem, rankName, robotPic, robotName, place, comb, mmss, about, form } from './kit.js';
 import { after, askLeave } from './after.js';
+import { PUBLIC_MULTIPLAYER } from '../../net/where.js';
 
 const ui = () => document.getElementById('ui'), QN = { ranked1: 'Ranked 1v1', ranked2: 'Ranked 2v2', casual1: 'Quick play 1v1', casual2: 'Quick play 2v2' };
 export const queueName = q => q.length > 1 ? 'Ranked, 1v1 or 2v2' : QN[q[0]] || 'Search';
@@ -14,9 +15,9 @@ export function outlook(q, w = q.for) {
 }
 const need = q => Math.min(...(q.qs || [q.q]).map(x => x.endsWith('1') ? 1 : 3));
 
-/** ctx: {app, back(note)}: back() opens the ranked screen again */
+/** ctx: {app, back(note, kind)}: back() returns to the corresponding matchmaking screen */
 export function search(app, S, { back }) {
-  const off = []; let line = null, ask = null, held = null, vs = null, dead = false; const home = () => !!document.querySelector('.ro-hub');
+  const off = []; let line = null, ask = null, held = null, vs = null, dead = false; const home = () => !!document.querySelector('.ro-hub,.lb');
   // ---- the small line
   const text = h('span', {}), clock = h('b', {}), draw = () => {
     if (dead) return; const q = S.queue; if (q && app.session?.cfg?.ranked && !app.session.cfg.online) { S.stopFinding(); app.notice('This match counts in the Climb, so the search for a ranked match stopped.'); return; } const want = !!q && !home() && !ask; if (want && !line) { line = h('div', { class: 'ro-pill', role: 'group', 'aria-label': 'Search for a match' }, clock, text, btn('Open', () => leaveFor(() => back()), { cls: 'flat' }), btn('Stop', () => S.stopFinding(), { cls: 'flat' })); ui().append(line); } if (!want) { line?.remove(); line = null; return; }
@@ -40,8 +41,8 @@ export function search(app, S, { back }) {
     const status = h('p', { role: 'status' }, 'Loading the field'); vs = h('div', { class: 'ro-vs', role: 'dialog', 'aria-label': 'Who plays' }, h('div', { class: 'red' }, h('h3', {}, 'Red'), rows('red')), h('div', { class: 'mid' }, h('strong', {}, 'vs'), h('span', {}, g.kind === 'ranked' ? 'Ranked' : 'Quick play')), h('div', { class: 'blue' }, h('h3', {}, 'Blue'), rows('blue')), status); document.body.append(vs); const mineEl = vs, t0 = performance.now();
     const t = setInterval(() => { const over = S.game !== g || S.closed || g.sim && g.sim.match.phase !== 'pre' || S.goesIn != null && S.goesIn <= 3.1 && app.screen === 'play'; const w = S.room?.wait || []; status.textContent = S.goesIn != null ? 'Starting' : g.sim && w.length ? `Waiting for ${w.join(', ')}` : 'Loading the field'; if (over || performance.now() - t0 > 90000) { clearInterval(t); mineEl.remove(); if (vs === mineEl) vs = null; } }, 100);
   };
-  const start = g => { if (g.kind === 'custom' || g.role !== 'driver' || g.shown) return; g.shown = true; noAsk(); held = null; line?.remove(); line = null; if (document.hidden) title(true); g.el = overlay(S, g, app); g.onEnd = p => after(app, S, g, p, { back }); g.onLeave = () => askLeave(app, S, g, back); versus(g); leaveFor(() => { if (S.game === g) app.play({ online: g }); }); };
+  const start = g => { const own = g.kind === 'custom'; if (g.shown || (own ? !PUBLIC_MULTIPLAYER : g.role !== 'driver')) return; /* a private match of the lobby starts from here too, wherever its people are */ g.shown = true; noAsk(); for (const b of document.querySelectorAll('.veil>.sheet>header>button')) if (b.textContent.trim() === 'Close') b.click(); /* no dialog over the field */ held = null; line?.remove(); line = null; if (document.hidden) title(true); g.el = overlay(S, g, app); const backToMode = note => back(note, g.kind); if (!own) g.onEnd = p => after(app, S, g, p, { back: backToMode }); g.onLeave = () => askLeave(app, S, g, backToMode); if (!own) versus(g); leaveFor(() => { if (S.game === g) app.play({ online: g }); }); };
   off.push(S.on('found', found), S.on('start', start), S.on('change', () => { if (ask) { if (!S.offer) { noAsk(); if (!S.game) goOn(); } else ask.show(); } draw(); }), S.on('info', t => { if (!home() && t && (ask || S.queue || held)) app.notice(t); }), S.on('closed', () => stop()));
-  let idle = 0; const t = setInterval(() => { draw(); ask?.show(); if (!document.hidden) title(false); idle = S.queue || S.offer || S.room || S.game || S.want || document.querySelector('.online') || !S.up ? 0 : idle + 1; if (idle > 240) S.close(); /* nobody has looked for a minute */ }, 250), stop = () => { if (dead) return; dead = true; clearInterval(t); off.forEach(f => f()); noAsk(); goOn(); line?.remove(); vs?.remove(); title(false); }; return stop;
+  let idle = 0; const t = setInterval(() => { draw(); ask?.show(); if (!document.hidden) title(false); idle = S.queue || S.offer || S.room || S.game || S.want || S.lobby?.people.length > 1 || document.querySelector('.online') || !S.up ? 0 : idle + 1; if (idle > 240) S.close(); /* nobody has looked for a minute */ }, 250), stop = () => { if (dead) return; dead = true; clearInterval(t); off.forEach(f => f()); noAsk(); goOn(); line?.remove(); vs?.remove(); title(false); }; return stop;
 }
 export { need, comb };

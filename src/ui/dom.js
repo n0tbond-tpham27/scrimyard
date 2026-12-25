@@ -33,6 +33,8 @@ const P = {
   reset: '<path d="M5 12a7 7 0 107-7H7"/><path d="M10 1.8L6.5 5 10 8.2"/>', link: '<path d="M10 14l9-9M13 5h6v6M18 14v5H5V6h5"/>',
   draft: '<path d="M4 5h9M4 11h9M4 17h6"/><path d="M15 16l2.5 2.5L22 13"/>',
   person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7.5 8-7.5s8 3 8 7.5"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  addPerson: '<circle cx="10" cy="8" r="4"/><path d="M2 21c0-4.5 3.500-7.500 8-7.500 1.600 0 3 .400 4.200 1M19 13v7M15.5 16.5h7"/>',
   wheel: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M3.2 10.5h6.5M14.3 10.5h6.5M12 14.5V21"/>',
   cone: '<path d="M12 3L6 19h12z"/><path d="M9.6 9.5h4.8M7.9 14h8.2M3.5 21h17"/>',
   watch: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9M9.5 2.5h5M12 2.5V6M18 7l1.5-1.5"/>',

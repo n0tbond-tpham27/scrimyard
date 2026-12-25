@@ -1,6 +1,6 @@
 // You, Your driving: how you drive over your last matches. Works out the matches that are still missing from their films, then reads the kept numbers.
 import { show, page, styles as modeStyles } from '../modes/common.js';
-import { h, btn, icon, more, f1, big, points, drill, styles, report, keep, bars, SHOW, NOCOST, robotName, slowed } from './part.js';
+import { h, btn, icon, more, f1, big, points, styles, report, keep, bars, SHOW, NOCOST, robotName, slowed } from './part.js';
 import { heat } from './map.js';
 import { spark } from '../analysis/charts.js';
 import { lines, has } from '../../driving/keep.js';
@@ -24,7 +24,7 @@ export async function open(app) {
 function view(app, L, c) {
   const again = () => open(app); if (L.length < FEW) return [h('div', { class: 'blank' }, h('p', {}, L.length ? `${L.length === 1 ? 'One match is' : 'Two matches are'} not enough to speak of habits. ` : 'No match to look at yet. ', `Play ${FEW - L.length} more ${FEW - L.length === 1 ? 'match' : 'matches'} with ${c.bot ? robotName(c.bot) : 'one robot'}.`), btn('Play a match', () => app.go('setup', 'match'), { cls: 'go', ic: 'play' })), pickBot(c)].filter(Boolean);
   const o = over(L), W = words(o, robotName(c.bot)), t = o.top, others = o.back.filter(h => h !== t);
-  const row = h0 => h('li', { class: 'anadv dradv' }, h0.pts >= 1 ? points(h0.pts, 'a match') : h('b', { class: 'pts one' }, icon('next', 30)), h('div', {}, h('h4', {}, big(h0.name)), h('p', {}, W.habit(h0)), h('p', { class: 'do' }, h0.do), h0.pts >= 1 ? null : h('p', { class: 'hint' }, NOCOST), look(h0)), drill(app, h0.drill, c.bot, again));
+  const row = h0 => h('li', { class: 'anadv dradv' }, h0.pts >= 1 ? points(h0.pts, 'a match') : h('b', { class: 'pts one' }, icon('next', 30)), h('div', {}, h('h4', {}, big(h0.name)), h('p', {}, W.habit(h0)), h('p', { class: 'do' }, h0.do), h0.pts >= 1 ? null : h('p', { class: 'hint' }, NOCOST), look(h0)));
   const look = h0 => { const x = h0.see.find(x => c.films.has(x.id)); return x ? h('p', { class: 'drgo' }, h('button', { type: 'button', class: 'anwatch', 'aria-label': `Watch: ${h0.name}, in your newest match with it`, onclick: async () => { const { stored } = await import('../replay/index.js'), f = await stored(x.id); app.replays.watch(f, { t: Math.max(0, x.t - 2), follow: f?.head.me }); } }, icon('play', 20), 'Watch it')) : null; }; // the newest match that shows it and whose film is still here
   const shift = h0 => h('li', {}, h('span', {}, SHOW[h0.id]?.[0] || big(h0.name)), spark([...h0.v].reverse()), h('b', {}, SHOW[h0.id] ? SHOW[h0.id][1](h0.now) : f1(h0.now)), h('small', {}, `was ${SHOW[h0.id] ? SHOW[h0.id][1](h0.was) : f1(h0.was)}`));
   const grid = new Array(144).fill(0); for (const l of L) [...l.b.g].forEach((q, i) => { grid[i] += ((q.charCodeAt(0) - 65) / 4) ** 2 / L.length; });

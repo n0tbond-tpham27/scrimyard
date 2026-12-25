@@ -30,7 +30,7 @@ export class MatchRun {
     this.sim.step(); for (const e of this.sim.drainEvents()) if (e.type === 'shot') this.shots[e.robot]++; if (this.link.over && !this.ended) this.close();
   }
   close(aborted = null) {
-    if (this.ended) return; if (!aborted) this.link.publish(); this.ended = true; const m = this.sim.match, sc = m.score, side = a => ({ total: sc[a].total, tips: sc[a].tips, auto: sum(sc[a].auto), tele: sum(sc[a].tele), foulsFor: sc[a].foulsFor, rp: sc[a].rp.total });
+    if (this.ended) return; if (!aborted) this.refresh(); /* a whole one: it may be all that somebody sees who was offline */ this.ended = true; const m = this.sim.match, sc = m.score, side = a => ({ total: sc[a].total, tips: sc[a].tips, auto: sum(sc[a].auto), tele: sum(sc[a].tele), foulsFor: sc[a].foulsFor, rp: sc[a].rp.total });
     this.result = { aborted, red: side('red'), blue: side('blue'), winner: m.result?.winner ?? null, fouls: m.log.filter(l => l.type === 'foul').length, shots: this.shots, steps: this.sim.steps, hash: this.hash() }; this.onEnd(this.result);
   }
   /** fingerprint of the final state */

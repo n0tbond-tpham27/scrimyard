@@ -86,7 +86,7 @@ export const sfx = {
   end: () => cue('end', { plain: () => tone(220, 3, { type: 'sawtooth', vol: .18 }) }),
   abort: () => cue('abort', { plain: () => tone(93, 2.2, { type: 'sawtooth', vol: .3 }) }),
   tick: () => { const e = bufs.count; if (!live()) return; if (!e) return tone(880, .12, { vol: .25 }); const s = ac.createBufferSource(); s.buffer = e.b; s.connect(master); s.start(0, e.from); },
-  done: () => { thud(700, .3, .1, 1); [311, 392].forEach(f => tone(f, .5, { type: 'square', vol: .08 })); }, // a drill is over
+  done: () => { thud(700, .3, .1, 1); [311, 392].forEach(f => tone(f, .5, { type: 'square', vol: .08 })); }, // a race is over
   ring: () => [784, 988, 784, 988].forEach((f, i) => tone(f, .24, { at: i * .16, vol: .17 })), // an opponent was found
   ready: () => { thud(3200, .018, .12, 4); tone(1480, .05, { type: 'sine', vol: .05 }); }, // flywheel up to speed
   foul: () => { tone(233, .22, { type: 'square', vol: .15 }); tone(196, .32, { type: 'square', vol: .15, at: .2 }); },

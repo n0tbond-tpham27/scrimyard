@@ -1,7 +1,7 @@
 // Pieces of the screens for ranked against people: rank card, faces, driver card, countries, the comb that shows who searches.
 import { h, btn, icon } from '../dom.js';
 import { emblem } from './emblem.js';
-import { rankName, rewardsFor } from '../../ranked/points.js';
+import { rankName, rankOf } from '../../ranked/points.js';
 import { sheet, robotPic, robotName } from '../modes/common.js';
 import { sure } from './common.js';
 export { emblem, rankName, sheet, robotPic, robotName };
@@ -17,12 +17,14 @@ export const about = s => s < 55 ? `${Math.max(5, Math.round(s / 5) * 5)} s` : `
 export const badge = (k, size = 64) => h('span', { class: 'ro-em', html: emblem(k, size) });
 export const form = f => f ? h('span', { class: 'ro-form', role: 'img', 'aria-label': 'Last matches, newest first: ' + [...f].map(c => ({ W: 'won', L: 'lost', T: 'tie' }[c])).join(', ') }, [...f].map(c => h('i', { class: c.toLowerCase() }, c))) : null;
 
+/** '40 % of the way to Gold II' */
+export const toNext = k => k.need ? `${k.in} % of the way to ${rankName(rankOf(k.pts - k.in + k.need))}` : `${k.in} % into Royal`;
 /** Your rank with the way to the next one. L = a ladder from the server ({k, games, wins, losses, ties, rank}) */
 export function rankCard(L, size = 96) {
-  const k = L.k, p = k.placed; return h('div', { class: 'ro-rank' }, badge(k, size), h('div', {}, h('b', { class: 'ro-name' }, p ? rankName(k) : `Placement ${k.done + 1} of ${k.done + k.left}`),
-    p ? h('span', {}, h('strong', {}, String(k.need ? k.in : k.in)), k.need ? ' of 100 points' : ' points above the start of Royal') : h('span', {}, 'Five matches, then you get your rank.'),
-    h('div', { class: 'ro-bar', role: 'img', 'aria-label': p ? 'Way to the next division' : 'Placement matches played' }, h('i', { style: { width: `${p ? k.need ? k.in : 100 : 20 * k.done}%` } })),
-    h('small', {}, [L.games ? `${L.wins} won, ${L.losses} lost${L.ties ? `, ${L.ties} tied` : ''}` : 'No ranked match yet', L.rank && `number ${L.rank}`, p && L.shield ? 'shield on' : null].filter(Boolean).join(', '))));
+  const k = L.k, p = k.placed; return h('div', { class: 'ro-rank' }, badge(k, size), h('div', {}, h('b', { class: 'ro-name' }, rankName(k)),
+    h('span', {}, p ? toNext(k) : 'Play one ranked match to get your rank.'),
+    h('div', { class: 'ro-bar', role: 'img', 'aria-label': 'Way to the next division' }, h('i', { style: { width: `${p ? k.need ? k.in : 100 : 0}%` } })),
+    h('small', {}, [L.games ? `${L.wins} won, ${L.losses} lost${L.ties ? `, ${L.ties} tied` : ''}` : 'No ranked match yet', L.rank && `number ${L.rank}`].filter(Boolean).join(', '))));
 }
 /** The comb: you, the others who search, and the empty cells that are still missing for a match. */
 export const comb = (others, need) => { const n = Math.min(12, Math.max(need, others) + 1); return h('div', { class: 'ro-comb', 'aria-hidden': 'true' }, [...Array(n)].map((_, i) => h('i', { class: i === 0 ? 'me' : i <= others ? 'on' : '' }))); };
@@ -32,12 +34,10 @@ export function driverCard(S, id) {
   const box = h('div', { class: 'ro-card' }, h('p', { class: 'hint' }, 'Loading')); let off = S.on('who', d => {
     if (d.p !== id) return; const L = ['r1', 'r2'].map(l => h('div', {}, h('h4', {}, l === 'r1' ? '1v1' : '2v2'), rankCard(d.ladders[l], 60))), facts = [d.team && `FTC ${d.team}`, place(d), d.robot && `mostly drives ${robotName(d.robot)}`, d.best && `best rank ever: ${rankName(d.best)}`, `here since ${new Date(d.since).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}`].filter(Boolean);
     const say = h('p', { class: 'hint', role: 'status' }), why = [['name', 'The name'], ['chat', 'Phrases, spam'], ['unfair', 'Cheating'], ['left', 'Leaves on purpose']];
-    box.replaceChildren(...[h('h3', {}, d.name, h('small', {}, ` #${d.tag}`)), h('p', {}, facts.join(', ') + '.'), d.form && h('p', { class: 'ro-line' }, 'Last ranked matches ', form(d.form)), h('div', { class: 'ro-two' }, L), !d.me && d.against.w + d.against.l > 0 && h('p', {}, `You against ${d.name}: ${d.against.w} won, ${d.against.l} lost.`),
+    box.replaceChildren(...[h('h3', {}, d.name, !S.lobby && h('small', {}, ` #${d.tag}`)), h('p', {}, facts.join(', ') + '.'), d.form && h('p', { class: 'ro-line' }, 'Last ranked matches ', form(d.form)), h('div', { class: 'ro-two' }, L), !d.me && d.against.w + d.against.l > 0 && h('p', {}, `You against ${d.name}: ${d.against.w} won, ${d.against.l} lost.`),
       ...(d.me ? [] : [h('div', { class: 'on-row' }, sure(d.blocked ? 'Free again' : 'Block', d.blocked ? 'Really free?' : 'Really block?', () => { S.block(id, !d.blocked); say.textContent = d.blocked ? 'Not blocked any more.' : 'Blocked: no phrases from this driver, and never on your side.'; }, { cls: 'flat' })), h('details', { class: 'more' }, h('summary', {}, 'Report'), h('p', { class: 'hint' }, 'What is wrong? A person reads it later. If it is urgent, tell an adult you trust.'), h('div', { class: 'on-row' }, why.map(([w, t]) => btn(t, () => { S.report(id, w); say.textContent = 'Sent. Thank you.'; }, { cls: 'flat' })))), say])].filter(Boolean));
   });
   const done = sheet('Driver', box, null, () => { off?.(); off = null; }); S.send('who', { p: id }) || (box.firstChild.textContent = 'No connection right now.'); return done;
 }
 /** A name that opens the card. */
 export const driver = (S, p, name, more = {}) => p ? h('button', { type: 'button', class: 'ro-who', onclick: () => driverCard(S, p), ...more }, name) : h('span', {}, name);
-/** Looks that a rank has opened go into the workshop; returns the names of new ones. */
-export async function gifts(best) { if (best == null) return []; try { const { grant } = await import('../../progress/looks.js'); return grant(rewardsFor(best)); } catch (e) { console.warn('looks', e); return []; } }

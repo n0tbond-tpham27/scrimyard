@@ -31,12 +31,14 @@ If others cannot connect:
 | TRUST_PROXY | off | 1 behind a host's proxy, so limits use the visitor's address |
 | ALLOW_ORIGIN | none | other sites whose pages may connect, comma separated |
 | MAX_PER_IP | 60 | connections from one address (a school shares one) |
-| FREE_CHAT | off | 1 lets room hosts allow typed messages |
+| PUBLIC_MULTIPLAYER | off | 1 opens the public Online lobby: accounts with username and password, friends, Ranked, Quick Play and Private; no open rooms, fixed phrases only |
+| INSECURE_LAN | off | **testing only.** 1 lets devices on the same private network log in without https. Passwords can then be read on that network, so use throwaway ones. Never on a server that is on the internet |
+| FREE_CHAT | off | 1 lets room hosts allow typed messages for LAN or self-hosted play with public multiplayer off |
 | KEEP_REPLAYS | 2000 | stored matches, about 10 to 100 kB each |
 | SOLO | off | 1 switches on `/api/solo`, ranked matches against AI drivers checked by the server |
 | TLS_CERT, TLS_KEY | none | https without a proxy |
 
-Commands: `npm test`, `node test/chrome.mjs match | shots | join | void` (a real browser; needs Chrome and the app's puppeteer-core), `npm run fonts` (fetch the page's fonts for offline use, after a font change), `npm run bundle`, `npm run replay -- data/replays/ID.json.gz`, `npm run admin` (lists what it can), `npm run capacity`, `npm run share`. A ban counts from the next connection on. `kill -USR2` lets the running matches end, then stops.
+Commands: `npm test`, `node test/chrome.mjs match | shots | join | void | public` (a real browser; needs Chrome and the app's puppeteer-core), `npm run fonts` (fetch the page's fonts for offline use, after a font change), `npm run bundle`, `npm run replay -- data/replays/ID.json.gz`, `npm run admin` (lists what it can), `npm run capacity`, `npm run share`. A ban ends the visit within seconds on a public server, elsewhere it counts from the next connection on. `kill -USR2` lets the running matches end, then stops.
 
 ## How it works
 - **Authoritative.** Each match is one simulation at 240 steps per second in a worker thread. Browsers send only stick positions, limited in range and rate. Scores, fouls and ratings come from the server.
@@ -52,7 +54,7 @@ Commands: `npm test`, `node test/chrome.mjs match | shots | join | void` (a real
 - **Limit.** A match that begins has its share of the processor until its end. When nothing is left, people wait in the search and are told so.
 - **Search.** In one queue or in several at once. Starts at about 90 rating points either way (more while a rating is uncertain) and grows by 6 points a second up to 600. A duo counts as 40 points stronger (estimate).
 - **Not accepting, not loading, leaving:** ranked closes for 1, 5, 15, then 30 minutes; a day without it forgets. Leaving a running match is always a loss. A partner left alone loses half as much. If a whole ALLIANCE leaves, the others win.
-- **Seasons.** Ten weeks. Then ratings move a quarter of the way back to 1500 and placement starts again.
+- **Seasons.** From 1 September to 31 August, named like FTC's: 2026-2027. They change by themselves: ratings move a quarter of the way back to 1500, and everyone starts again in Bronze. A database from before (seasons of ten weeks, six ranks) is taken along at the first start.
 
 ## Ranked against AI drivers, checked by the server (not switched on)
 The page has a ranked mode against AI drivers (docs/RANKED.md). Its rating lives on the player's device and can be edited there. With `SOLO=1` this server can keep one that others may trust: it hands out the match, the page plays it at home and sends the inputs, and the server plays them again. **Only what comes out of the server's own run counts.** The page does not use these addresses yet, and nothing is deployed.
@@ -86,10 +88,28 @@ Older notes said 0.26 and 0.88 of a core; they counted the simulated players in 
 ## On a public host
 Steps, prices and a script for a fresh Ubuntu machine: docs/RANKED_ONLINE.md. Every host needs one always-running machine with a disk, and **one instance only**: people, rooms and queues live in memory. With Docker: `docker build -f server/Dockerfile -t scrimyard .` from the game folder, a volume at `/data`, `ALLOW_ORIGIN` set to the address of the page, health check `/healthz`. Check that the last `X-Forwarded-For` entry is the visitor on your host; if not, `TRUST_PROXY=0`.
 
+### Public multiplayer pilot
+
+Start locally with `PUBLIC_MULTIPLAYER=1 npm start` from `server/`. The game opens in the lobby. Choose **Solo** in the top bar to drive without an account, or log in to try multiplayer in separate browser profiles. How it works is under [Accounts, lobby and friends](#accounts-lobby-and-friends). The server serves both the game and its WebSocket.
+
+For a fresh public Ubuntu host, use the [deployment walkthrough](RANKED_ONLINE.md#setting-up-the-free-machine-step-by-step) and run the setup command with `sudo env PUBLIC_MULTIPLAYER=1 bash scrimyard/server/deploy/setup.sh`. On an existing host, set `PUBLIC_MULTIPLAYER=1` in `/etc/scrimyard/server.env`. This keeps driver data in `/var/lib/scrimyard` and uses `PUBLIC_URL` for the invite QR destination. Keep Caddy and the game on the same public hostname.
+
+- Check `/healthz`, then complete private, Quick Play, and Ranked matches on the hosted page from different networks. Confirm storage survives a restart and a copied invite works in a fresh browser.
+- Set the first ranked session with `npm run admin -- night "Sat 20:00 +07:00 120"` using the deployed server's data directory. Replace the example with the pilot team's agreed time.
+- After the pilot, point the public **Play the open beta** link at the hosted game. Leave the static site's `online.json` ranked address empty when using the hosted game as the single online entry. Players' browser keys are scoped to the site they use.
+
+## Accounts, lobby and friends
+Only with `PUBLIC_MULTIPLAYER=1`. A classroom server without it keeps drivers without a password, and rooms.
+- **Accounts** (`lib/accounts.js`). Username (3 to 16 of `A-Z a-z 0-9 _`, unique in any case) and password (8 or more, scrypt). No email. A device stays logged in through its key, which is new after every login; changing the password logs out all others. Eight wrong passwords in 15 minutes from one address close the login for that name there, sixty close it for that address (a whole school may share one), and 200 from everywhere close the name. Passwords are only taken over https, or on this computer: a proxy has to send `X-Forwarded-Proto`, as Caddy does, and needs `TRUST_PROXY=1` when it runs on another machine. A driver from before keeps ranks when its browser signs up.
+- **Forgotten password:** `npm run admin -- reset USERNAME` prints a new one, which has to be changed at the next login. A page that is open is logged out within seconds. Make sure who is asking. All commands take a plain username.
+- **Lobby** (`lib/lobby.js`). Everybody online stands in one lobby of up to four, with a code. The leader picks Ranked, Quick Play or Private; the others press Ready. Any change clears Ready and ends a search. While a found match waits for Accept nothing can change. After the match everybody is back in the same lobby. A lost place is held for 30 s. Lobbies are not stored, so a restart ends them. A private match ends after 20 minutes and a pause after 3, and the last free field is kept for Ranked and Quick Play.
+- **Friends.** Up to 100; only they see who is online. They can join unless the lobby is invite only. Blocking ends the friendship, and the other person is not told.
+- **Tests:** `test/lobby.test.mjs`; `node test/lobby-ui.mjs` plays all of it with four real browsers and leaves screenshots in `/tmp/lobbyui`.
+
 ## Moderation and privacy
 - Many players are minors. Quick phrases are the default, typed chat has to be switched on twice (server and room). Names pass a small word filter, which misses things.
 - Players can report a name, messages or play. Reports only land in the database: **somebody has to read them** (`npm run admin -- reports`). Players can block each other. The server does not keep chat.
-- Stored per driver: random id, chosen name and number, optional region, country and FTC team, blocked drivers, a hash of the device key, an optional scrypt hash of the passphrase, ratings, matches, replays with stick inputs, times. No email address, no real name. Network addresses are used in memory for limits and are not written down; your host may log them.
+- Stored per driver: random id, chosen name and number, optional region, country and FTC team, blocked drivers, a hash of the device key, a scrypt hash of the password (on a server without accounts an optional passphrase), friends, ratings, matches, replays with stick inputs, times. No email address, no real name. Network addresses are used in memory for limits and are not written down; your host may log them.
 - A driver can delete themselves on the Driver tab. Old matches then stay without the name. Replay files hold no names.
 - Before a public launch: the list for an adult in docs/RANKED_ONLINE.md.
 - The device key is the login. On plain `http` somebody on the same Wi-Fi could read it, so do not reuse a passphrase from elsewhere.

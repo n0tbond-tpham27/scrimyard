@@ -7,7 +7,7 @@ import * as Store from '../../analysis/store.js';
 import { keysOf } from './keys.js';
 
 const quiet = f => (...a) => { try { return f(...a); } catch (e) { console.warn('analysis', e); } };
-/** Watches one session. Practice and drills have no analysis. */
+/** Watches one session. Practice has no analysis. */
 export function attach(app, play) {
   if (play.analysis || play.practice || play.cfg?.online && !play.sim?.match) return null; const me = play.cfg?.watch || play.cfg?.couch ? -1 : 0, rec = new Recorder(play.sim, { me, balance: play.sim.options?.hiveCalibration || 'official' }), A = play.analysis = { rec, off: false, log: null, at: null }, { event, step } = play;
   const safe = f => (...a) => { if (!A.off) try { f(...a); } catch (e) { A.off = true; console.warn('analysis', e); } }, ev = safe(e => rec.event(e)), sm = safe(() => rec.sample()); play.event = e => { event.call(play, e); ev(e); }; play.step = dt => { step.call(play, dt); sm(); };

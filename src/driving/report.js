@@ -7,43 +7,43 @@ const f1 = v => (Math.round(v * 10) / 10).toFixed(1), pc = v => Math.round(v * 1
 export const LEAST = 3, OUT = 1.2, CLEAR = 1.3, V = 1;              // OUT: how far beyond the bots (see beyond) a number has to be; CLEAR: so far that it is said even when it costs little; points from which a habit is worth a line; version of the kept numbers
 /** Every habit: get(m) -> the number, n(m) -> cases, few: cases it needs, up: more is worse, least: smallest difference to the middle bot that a driver can do something about. secs(m): seconds it cost above what bots lose too. */
 export const HABITS = {
-  back: { up: 1, few: 6, name: 'driving the wrong way first', get: m => m.back.v, n: m => m.back.n, drill: 'cycle', do: 'Choose the next ball while you still shoot. Then go, and do not look back.',
+  back: { up: 1, few: 6, name: 'driving the wrong way first', get: m => m.back.v, n: m => m.back.n, do: 'Choose the next ball while you still shoot. Then go, and do not look back.',
     say: m => `On ${m.back.v} of ${m.back.n} longer drives you first went away from the place you ended at, ${f1(m.back.more)} m in all.` },
-  weave: { up: 1, few: 6, name: 'swinging left and right', get: m => m.weave.v, n: m => m.weave.n, drill: 'cycle', do: 'Pick a point on the TILES, push the stick once towards it and hold it still.',
+  weave: { up: 1, few: 6, name: 'swinging left and right', get: m => m.weave.v, n: m => m.weave.n, do: 'Pick a point on the TILES, push the stick once towards it and hold it still.',
     say: m => `You changed from a left bend to a right bend or back ${m.weave.count} times, about ${Math.round(m.weave.v)} times in 10 m. Bots do it about ${Math.round(REF.weave[0])} times.` },
-  direct: { up: -1, few: 8, name: 'long ways round', get: m => m.direct.v, n: m => m.direct.n, drill: 'cycle', do: 'Before you go, find the straight line. Pass close to the HIVE frame, not along the wall.',
+  direct: { up: -1, few: 8, name: 'long ways round', get: m => m.direct.v, n: m => m.direct.n, do: 'Before you go, find the straight line. Pass close to the HIVE frame, not along the wall.',
     say: m => `${m.direct.bad} of ${m.direct.n} longer drives were much longer than the shortest free way, together ${f1(m.direct.more)} m more.` },
-  peak: { up: -1, few: 5, name: 'not using the full speed', get: m => m.peak.v, n: m => m.peak.n, drill: 'cycle', do: 'On every drive longer than two TILES push the stick all the way.',
+  peak: { up: -1, few: 5, name: 'not using the full speed', get: m => m.peak.v, n: m => m.peak.n, do: 'On every drive longer than two TILES push the stick all the way.',
     say: m => `On long drives you reached ${pc(m.peak.v)} of the speed that is possible there (middle of ${m.peak.n} drives). Bots reach ${pc(REF.peak[0])}.` },
-  brake: { up: 1, few: 3, least: .2, name: 'braking too early', get: m => m.brake.v, n: m => m.brake.n, drill: 'park', do: 'Stay fast until one TILE before the goal, then let go of the stick.',
+  brake: { up: 1, few: 3, least: .2, name: 'braking too early', get: m => m.brake.v, n: m => m.brake.n, do: 'Stay fast until one TILE before the goal, then let go of the stick.',
     say: m => `The last 0.9 m took you ${f1(m.brake.v)} s longer than the robot needs to brake (middle of ${m.brake.n} drives).` },
-  stops: { up: 1, few: 1, name: 'standing still for no reason', get: m => m.stops.secs, n: m => m.stops.n, drill: 'cycle', do: 'Never stop to think. Drive towards the balls and decide on the way.',
+  stops: { up: 1, few: 1, name: 'standing still for no reason', get: m => m.stops.secs, n: m => m.stops.n, do: 'Never stop to think. Drive towards the balls and decide on the way.',
     say: m => `You stood still ${m.stops.n === 1 ? 'once' : m.stops.n + ' times'} with nothing to wait for, ${f1(m.stops.secs)} s in all.` },
-  creep: { up: 1, few: 3, name: 'creeping along', get: m => m.creep.v, n: m => m.creep.n, drill: 'corner', do: 'Line up with the ball while you are still far away. Then drive through it without slowing down.',
+  creep: { up: 1, few: 3, name: 'creeping along', get: m => m.creep.v, n: m => m.creep.n, do: 'Line up with the ball while you are still far away. Then drive through it without slowing down.',
     say: m => `You crept along for ${f1(m.creep.v)} s, slower than 0.35 m/s, with no opponent near and not at the shooting place.` },
-  after: { up: 1, few: 4, least: .2, name: 'a slow start after shooting', get: m => m.after.v, n: m => m.after.n, drill: 'cycle', do: 'Hold the stick towards the next ball while the last ball leaves the robot.',
+  after: { up: 1, few: 4, least: .2, name: 'a slow start after shooting', get: m => m.after.v, n: m => m.after.n, do: 'Hold the stick towards the next ball while the last ball leaves the robot.',
     say: m => `After the last ball was out you stood still for ${f1(m.after.v)} s (middle of ${m.after.n} loads). Bots stand ${f1(REF.after[0])} s.` },
-  bumps: { up: 1, few: 1, name: 'hitting walls and bars', get: m => m.bumps.v, n: m => m.bumps.n, drill: 'corner', do: 'Look one TILE ahead of the robot. Let go of the stick before a wall.',
+  bumps: { up: 1, few: 1, name: 'hitting walls and bars', get: m => m.bumps.v, n: m => m.bumps.n, do: 'Look one TILE ahead of the robot. Let go of the stick before a wall.',
     say: m => `You hit a wall or a bar of the HIVE frame ${many(m.bumps.v, 'time')} at speed.` },
-  jerk: { up: 1, few: 6, name: 'turning to and fro while driving', get: m => m.jerk.v, n: m => m.jerk.n, drill: 'accuracy', do: 'Turn once, then leave the turn stick alone until you arrive.',
+  jerk: { up: 1, few: 6, name: 'turning to and fro while driving', get: m => m.jerk.v, n: m => m.jerk.n, do: 'Turn once, then leave the turn stick alone until you arrive.',
     say: m => `On your drives the robot changed its turning direction ${m.jerk.count} times.` },
-  spin: { up: 1, few: 2, least: .1, name: 'stopping to turn', get: m => m.spin.v, n: m => m.spin.n, drill: 'accuracy', do: 'Use both thumbs at once: drive and turn at the same time.',
+  spin: { up: 1, few: 2, least: .1, name: 'stopping to turn', get: m => m.spin.v, n: m => m.spin.n, do: 'Use both thumbs at once: drive and turn at the same time.',
     say: m => `On ${m.spin.n} of ${m.spin.of} longer drives you turned on the spot, ${f1(m.spin.secs)} s in all.` },
-  side: { up: -1, few: 8, name: 'never driving sideways', get: m => m.side.tank ? null : m.side.v, n: m => m.side.n, drill: 'accuracy', do: 'This robot can drive sideways. Slide to the next ball instead of turning first.',
+  side: { up: -1, few: 8, name: 'never driving sideways', get: m => m.side.tank ? null : m.side.v, n: m => m.side.n, do: 'This robot can drive sideways. Slide to the next ball instead of turning first.',
     say: m => `Only ${pc(m.side.v)} of your metres went sideways. This robot can do it, and bots do it on ${pc(REF.side[0])}.` },
-  over: { up: 1, few: 3, name: 'driving past the shooting place', get: m => m.over.bad >= 2 ? m.over.v : 0, n: m => m.over.n, drill: 'accuracy', do: 'Let go of the stick half a TILE before the place. The robot rolls the rest.',
+  over: { up: 1, few: 3, name: 'driving past the shooting place', get: m => m.over.bad >= 2 ? m.over.v : 0, n: m => m.over.n, do: 'Let go of the stick half a TILE before the place. The robot rolls the rest.',
     say: m => `On ${m.over.bad} of ${m.over.n} ways to the shot you drove past your place and came back, ${f1(m.over.secs)} s in all.` },
-  again: { up: 1, few: 6, name: 'a second try at the ball', get: m => m.again.bad >= 2 ? m.again.v : 0, n: m => m.again.n, drill: 'corner', do: 'Line up half a TILE before the ball, then drive straight through it.',
+  again: { up: 1, few: 6, name: 'a second try at the ball', get: m => m.again.bad >= 2 ? m.again.v : 0, n: m => m.again.n, do: 'Line up half a TILE before the ball, then drive straight through it.',
     say: m => `${m.again.bad} of ${m.again.n} balls needed a second try, ${f1(m.again.secs)} s in all.` },
-  hold: { up: 1, few: 4, least: .2, name: 'waiting before you shoot', get: m => m.aim.hold, n: m => m.aim.n, drill: 'accuracy', do: 'Hold the Shoot button while you arrive. The robot fires as soon as it can.',
+  hold: { up: 1, few: 4, least: .2, name: 'waiting before you shoot', get: m => m.aim.hold, n: m => m.aim.n, do: 'Hold the Shoot button while you arrive. The robot fires as soon as it can.',
     say: m => `The robot stood still at the shooting place, and you waited ${f1(m.aim.hold)} s before you pressed Shoot (middle of ${m.aim.n} loads).` },
-  pick: { up: 1, few: 4, name: 'going to the wrong ball', get: m => m.pick.v, n: m => m.pick.n, drill: 'cycle', do: 'Take the ball that lies on the way to more balls and to the HIVE.',
+  pick: { up: 1, few: 4, name: 'going to the wrong ball', get: m => m.pick.v, n: m => m.pick.n, do: 'Take the ball that lies on the way to more balls and to the HIVE.',
     say: m => `For ${m.pick.bad} of ${m.pick.n} balls another ball was the better start: about ${Math.round(m.pick.secs)} s in all.` },
-  part: { up: 1, few: 5, name: 'leaving with room for more', get: m => m.part.bad >= 2 ? m.part.v : 0, n: m => m.part.n, drill: 'cycle', do: 'Leave with a full robot when a ball lies on your way to the HIVE.',
+  part: { up: 1, few: 5, name: 'leaving with room for more', get: m => m.part.bad >= 2 ? m.part.v : 0, n: m => m.part.n, do: 'Leave with a full robot when a ball lies on your way to the HIVE.',
     say: m => `${m.part.bad} times you went to shoot with room on board and a ball close by. One more took about ${f1(median(m.part.list.map(o => o.e)))} s, and a ball costs you ${f1(m.part.per)} s on average.` },
-  place: { up: 1, few: 4, name: 'far shooting places', get: m => m.place.v, n: m => m.place.n, drill: 'accuracy', do: 'Shoot from the first good place you reach, not always from the same one.',
+  place: { up: 1, few: 4, name: 'far shooting places', get: m => m.place.v, n: m => m.place.n, do: 'Shoot from the first good place you reach, not always from the same one.',
     say: m => `${m.place.bad} of ${m.place.n} times a place that is just as good was more than 0.5 m closer.` },
-  react: { up: 1, few: 2, name: 'watching the HIVE tip', get: m => m.react.v, n: m => m.react.n, drill: 'cycle', do: 'The HIVE goes over by itself. Drive to the next balls as soon as it moves.',
+  react: { up: 1, few: 2, name: 'watching the HIVE tip', get: m => m.react.v, n: m => m.react.n, do: 'The HIVE goes over by itself. Drive to the next balls as soon as it moves.',
     say: m => `When your HIVE began to tip you stood ${f1(m.react.v)} s before you drove on (middle of ${m.react.n} TIPS). Bots stand ${f1(REF.react[0])} s.` },
 };
 const COST = { back: m => m.back.secs, weave: m => m.weave.extra / Math.max(.6, m.fast * .6), direct: m => m.direct.secs, peak: m => m.pace.v ? m.pace.secs : 0, brake: m => m.brake.secs, stops: m => m.stops.secs, creep: m => m.creep.secs, after: m => m.after.secs, bumps: m => m.bumps.secs, spin: m => m.spin.secs, over: m => m.over.secs, again: m => m.again.secs, hold: m => m.aim.secs, pick: m => m.pick.secs, part: m => m.part.secs, place: m => m.place.secs, react: m => m.react.secs };
@@ -60,7 +60,7 @@ export const price = (id, v, m) => { const P = PRICE[id]; if (!P) return null; c
 
 /** m -> {list: habits that stand out, dearest first, good: [...], style, lanes, press, best} */
 export function judge(m) {
-  const list = []; for (const id in HABITS) { const h = HABITS[id], v = h.get(m), n = h.n(m); if (v == null || !enough(id, v, n)) continue; const z = beyond(id, v); if (z < OUT) continue; const secs = costOf(id, m), [pts, lo, hi] = price(id, v, m) || [0, 0, 0]; if (pts < LEAST && z < CLEAR) continue; list.push({ id, z, secs, pts, lo, hi, n, name: h.name, say: h.say(m), do: h.do, drill: h.drill, at: at(id, m) }); }
+  const list = []; for (const id in HABITS) { const h = HABITS[id], v = h.get(m), n = h.n(m); if (v == null || !enough(id, v, n)) continue; const z = beyond(id, v); if (z < OUT) continue; const secs = costOf(id, m), [pts, lo, hi] = price(id, v, m) || [0, 0, 0]; if (pts < LEAST && z < CLEAR) continue; list.push({ id, z, secs, pts, lo, hi, n, name: h.name, say: h.say(m), do: h.do, at: at(id, m) }); }
   list.sort((a, b) => b.pts - a.pts || b.z - a.z); return { list, good: good(m), style: style(numbers(m)), lane: laneText(m), unused: unused(m.ninth, m.lay), press: pressText(m), best: bestText(m), enough: m.drives >= 4 && m.dist > 10 };
 }
 /** habit -> [number, cases, seconds] */
