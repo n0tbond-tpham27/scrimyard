@@ -3,7 +3,7 @@ import { STATIC } from './contact.js';
 export const MODULES = [
   { id: 'live', tab: 'compete', name: 'Ranked', ic: 'bolt', line: 'Against real people near your level: ranks, seasons, a leaderboard', load: () => import('./live.js') },
   { id: 'ranked', tab: 'compete', name: 'Climb', ic: 'chart', line: 'Against AI drivers, whenever you like: a rating of your own', load: () => import('./ranked/index.js') },
-  { id: 'board', tab: 'compete', name: 'Leaderboard', ic: 'podium', line: 'One for each robot: full match alone, or the race to 3 TIPS', load: () => import('./board/index.js') },
+  { id: 'board', tab: 'compete', name: 'Solo leaderboard', ic: 'podium', line: 'One for each robot: full match alone, or the race to 3 TIPS', load: () => import('./board/index.js') },
   { id: 'together', tab: 'compete', name: 'Play together', ic: 'link2', line: 'With and against friends: on this device or online', load: () => import('./together.js') },
   { id: 'tourney', tab: 'compete', name: 'Tournament', ic: 'bracket', line: 'For your team at one device: who drives best?', load: () => import('./tourney/index.js') },
   { id: 'online', tab: '' /* reached through Play together */, name: 'Online', ic: 'link2', line: 'Drive with and against people in a room', load: () => import('./online.js') },

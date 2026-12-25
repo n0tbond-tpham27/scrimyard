@@ -114,3 +114,22 @@ test('launch: names and addresses', async () => {
   const { userProblem } = await import('../../src/shared/names.js'), { network } = await import('../index.js'); for (const n of ['0903_123_456', 'Admin_', 'Scrimyard_Staff']) assert.ok(userProblem(n), n); for (const n of ['Admiral_1', 'Team_36789', 'firstly']) assert.equal(userProblem(n), null, n);
   assert.equal(network('2001:db8:1:2:3:4:5:6'), network('2001:db8:1:2::9')); assert.notEqual(network('2001:db8:1:2::9'), network('2001:db8:1:3::9')); assert.equal(network('::ffff:10.0.0.1'), '::ffff:10.0.0.1'); assert.equal(network('10.0.0.1'), '10.0.0.1');
 });
+const either = async p => { p.S.inLobby('mode', { mode: 'ranked', format: 'any' }); await until(() => p.S.lobby.format === 'any'); }, accept = (...l) => Promise.all(l.map(async p => { await until(() => p.S.offer); p.S.accept(true); }));
+test('launch: Either finds whoever searches 1v1 or 2v2, a friend who joins makes it 2v2', () => world(async (srv, enter) => {
+  const [a, b, c, d] = [await enter('Ann'), await enter('Bob'), await enter('Cat'), await enter('Dan')], solo = async (p, format) => { p.S.inLobby('mode', { mode: 'ranked', format }); await until(() => p.S.lobby.format === format && p.S.lobby.mode === 'ranked'); };
+  a.S.inLobby('mode', { mode: 'quick', format: 'any' }); await either(a); assert.equal(a.S.lobby.mode, 'ranked'); a.S.inLobby('play'); await until(() => a.S.queue?.qs?.length === 2);
+  await solo(b, '1v1'); b.S.inLobby('play'); await accept(a, b); await until(() => a.sim && b.sim); assert.equal(a.g.format, '1v1');
+  await either(c); await together(c, d); await until(() => c.S.lobby.format === '2v2'); c.S.inLobby('mode', { mode: 'ranked', format: 'any' }); await sleep(200); assert.equal(c.S.lobby.format, '2v2', 'Either is for one');
+  srv.hub.mm.penalise(d.S.me, Date.now() / 1000); await ready(c, d); c.S.inLobby('play'); await said(c, /Dan left a match/);
+}));
+test('launch: three in 2v2 and one with Either make a match', async () => {
+  const { Matchmaker } = await import('../lib/matchmaker.js'), P = (id) => [{ id, rating: { r: 1500, rd: 60 } }], m = new Matchmaker(); for (const id of ['a', 'b', 'c']) m.join('ranked2', P(id), 0); m.joinAll(['ranked1', 'ranked2'].map(queue => ({ queue, players: P('d') })), 0); assert.equal(m.tick(1).length, 1); assert.equal(m.tickets.size, 0);
+});
+test('launch: a short break while the field loads costs nothing, staying away does', () => world(async (srv, enter) => {
+  const [a, b] = [await enter('Ann'), await enter('Bob')]; for (const p of [a, b]) { p.S.inLobby('mode', { mode: 'ranked', format: '1v1' }); await until(() => p.S.lobby.format === '1v1'); p.S.inLobby('play'); } b.noLoad = true; await accept(a, b); await until(() => a.sim && b.g); const r = [...srv.hub.matches.values()][0];
+  await sleep(1200); await b.drop(); await sleep(1600); assert.ok(r.run && !r.run.going && !r.run.left.size, 'time goes on for them'); b.noLoad = false; await b.start(b.g); await until(() => r.run?.going); assert.equal(srv.hub.mm.blocked(b.S.me, Date.now() / 1000), 0);
+}, { load: 2, reconnect: 4 }));
+test('launch: nobody holds up a match for ever by dropping out', () => world(async (srv, enter) => {
+  const [a, b] = [await enter('Ann'), await enter('Bob')]; for (const p of [a, b]) { p.S.inLobby('mode', { mode: 'ranked', format: '1v1' }); await until(() => p.S.lobby.format === '1v1'); p.S.inLobby('play'); } b.noLoad = true; await accept(a, b); await until(() => a.sim && b.g); const t = Date.now(), iv = setInterval(() => b.S.ws?.terminate(), 900);
+  try { await until(() => srv.hub.mm.blocked(b.S.me, Date.now() / 1000) > 0, 9000); } finally { clearInterval(iv); } assert.ok(Date.now() - t < 7000); assert.equal(srv.hub.mm.blocked(a.S.me, Date.now() / 1000), 0);
+}, { load: 1, reconnect: 2 }));

@@ -23,7 +23,7 @@ const empty = (app, t) => h('div', { class: 'blank' }, h('p', {}, t), btn('Play 
 
 function records(app) {
   const body = h('div', { class: 'pane scroll' }), draw = () => {
-    const tabs = segmented('Show', [['board', 'Leaderboard'], ['robots', 'By robot'], ['log', 'Last 50']], S.tab, v => { S.tab = v; draw(); }); let c;
+    const tabs = segmented('Show', [['board', 'Best matches'], ['robots', 'By robot'], ['log', 'Last 50']], S.tab, v => { S.tab = v; draw(); }); let c;
     if (S.tab === 'board') { const l = Rec.board(S.format, S.sort).filter(e => getSpec(e.robot)); c = [h('div', { class: 'two' }, segmented('Drivers', [['duo', 'With partner'], ['solo', 'Alone']], S.format, v => { S.format = v; draw(); }), segmented('Rank by', [['margin', 'Margin'], ['score', 'Score']], S.sort, v => { S.sort = v; draw(); })), l.length ? h('div', { class: 'recs' }, l.map(row)) : empty(app, S.format === 'duo' ? 'Your best matches with a partner show up here.' : 'Set your partner to Nobody in match setup, and the result lands here.')]; }
     else if (S.tab === 'robots') { const l = Rec.robotBests(); c = [l.length ? h('table', { class: 'tbl grid bests' }, h('thead', {}, h('tr', {}, ['Robot', 'Won', 'Best margin', 'Best score', 'Most tips'].map(t => h('th', { scope: 'col' }, t)))), h('tbody', {}, l.map(r => h('tr', {}, h('th', { scope: 'row' }, robotName(r.robot)), h('td', {}, `${r.wins} of ${r.n}`), h('td', {}, r.margin == null ? '-' : signed(r.margin)), h('td', {}, String(r.score ?? '-')), h('td', {}, String(r.tips ?? '-')))))) : empty(app, 'Every robot you play gets a line with its best results.')]; }
     else { const l = Rec.history(); c = [l.length ? h('div', { class: 'recs' }, l.map(e => row(e))) : empty(app, 'No matches yet.')]; }

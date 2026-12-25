@@ -3,8 +3,8 @@
 import { randomInt } from 'node:crypto';
 import { SEATS, LEVELS } from '../../src/net/shared.js';
 
-const no = t => { throw Object.assign(new Error(t), { say: true }); }, MODES = ['quick', 'ranked', 'private'], FORMATS = ['1v1', '2v2'];
-export const CAP = 4, INVITE = 60, FRIENDS = 100, OPEN = 50, SIZE = { '1v1': 1, '2v2': 2 }, NAME = { quick: 'Quick Play', ranked: 'Ranked', private: 'Private' };
+const no = t => { throw Object.assign(new Error(t), { say: true }); }, MODES = ['quick', 'ranked', 'private'], FORMATS = ['1v1', '2v2', 'any']; // any: ranked alone, in both queues at once
+export const CAP = 4, INVITE = 60, FRIENDS = 100, OPEN = 50, SIZE = { '1v1': 1, '2v2': 2, any: 1 }, NAME = { quick: 'Quick Play', ranked: 'Ranked', private: 'Private' };
 const usable = (y, i) => y.format === '2v2' || SEATS[i][1] === 1;
 
 export const LOBBY = {
@@ -20,7 +20,7 @@ export const LOBBY = {
   seatFree(y) { y.seats = y.seats.map((s, i) => s && usable(y, i) && (!s.p || y.members.some(p => p.id === s.p)) ? s : null); for (const p of y.members) if (!y.bench.has(p.id) && !y.seats.some(s => s?.p === p.id)) { const order = [0, 2, 1, 3], i = order.find(i => usable(y, i) && !y.seats[i]); if (i != null) y.seats[i] = { p: p.id }; } },
   lobbyJoin(p, y) {
     if (p.lobby === y) return; const invited = (y.invited.get(p.id) || 0) > this.now(); if (y.kicked.has(p.id) && !invited) no('The leader removed you. You need a new invitation.'); if (y.members.length >= CAP) no('That lobby is full.'); if (y.members.some(m => this.blocks(m.id).has(p.id))) no('You cannot join that lobby.');
-    if (this.playing(p)) no('Finish your match first.'); if (p.lobby && this.offered(p.lobby)) no('A match was just found. Try again in a moment.'); this.shake(y); this.lobbyLeave(p, { fresh: false }); this.exit(p); y.invited.delete(p.id); y.kicked.delete(p.id); y.members.push(p); p.lobby = y; this.seatFree(y); for (const x of y.members) if (x !== p) this.to(x, { k: 'chat', note: true, text: `${p.name} joined.` });
+    if (this.playing(p)) no('Finish your match first.'); if (p.lobby && this.offered(p.lobby)) no('A match was just found. Try again in a moment.'); this.shake(y); this.lobbyLeave(p, { fresh: false }); this.exit(p); y.invited.delete(p.id); y.kicked.delete(p.id); y.members.push(p); if (y.format === 'any') y.format = '2v2'; p.lobby = y; this.seatFree(y); for (const x of y.members) if (x !== p) this.to(x, { k: 'chat', note: true, text: `${p.name} joined.` });
   },
   /** fresh: into a new lobby of their own; false when they go somewhere else or offline */
   lobbyLeave(p, { fresh = true, text = '' } = {}) {
@@ -39,7 +39,7 @@ export const LOBBY = {
   },
   lobbyPlay(p) {
     const y = p.lobby, why = this.lobbyWhy(y); if (why) no(why); if (this.offered(y) || this.searching(y)) return;
-    if (y.mode !== 'private') this.seek(y.members, [(y.mode === 'ranked' ? 'ranked' : 'casual') + SIZE[y.format]]);
+    if (y.mode !== 'private') this.seek(y.members, y.format === 'any' ? ['ranked1', 'ranked2'] : [(y.mode === 'ranked' ? 'ranked' : 'casual') + SIZE[y.format]], p);
     else { if (this.full() || this.pool.total > 1 && this.pool.spare() - this.offers.size <= 1) /* the last field is for the search */ no('Every field on this server is in use. Try again in a minute.'); const r = this.newRoom('custom', { ...y.set, format: y.format }), l = [...y.members]; r.host = y.leader; try { for (const x of l) this.enter(x, r, false); r.seats = y.seats.map(s => s && { ...s }); this.begin(r); } catch (e) { for (const x of l) this.exit(x); throw e; } }
     y.ready.clear(); this.dirtyLobby.add(y);
   },
@@ -68,7 +68,7 @@ const DO = {
   join(p, d) { const code = typeof d.code === 'string' ? d.code.trim().toUpperCase() : '', y = /^[A-Z]{4}$/.test(code) && this.lobbies.get(code); if (!y) { this.limit('code:' + p.id, 20, 60, 'Too many tries. Wait a minute.'); no(`No lobby has the code ${/^[A-Z]{1,4}$/.test(code) ? code : 'you typed'}.`); } this.lobbyJoin(p, y); },
   friend(p, d) { if (typeof d.p !== 'string' || !this.isFriend(p, d.p)) no('That player is not your friend.'); const q = this.people.get(d.p), y = q?.conn && q.lobby; if (!y) no('That friend is offline now.'); if (y.closed && !((y.invited.get(p.id) || 0) > this.now())) no('That lobby is invite only.'); this.lobbyJoin(p, y); },
   leave(p) { if (p.lobby.members.length > 1) this.lobbyLeave(p); },
-  mode(p, d) { const y = lead(this, p); if (!MODES.includes(d.mode) || !FORMATS.includes(d.format) || d.mode === y.mode && d.format === y.format) return; this.shake(y); y.bench.clear(); y.mode = d.mode; y.format = d.format; this.seatFree(y); },
+  mode(p, d) { const y = lead(this, p); if (!MODES.includes(d.mode) || !FORMATS.includes(d.format) || d.format === 'any' && (d.mode !== 'ranked' || y.members.length > 1) || d.mode === y.mode && d.format === y.format) return; this.shake(y); y.bench.clear(); y.mode = d.mode; y.format = d.format; this.seatFree(y); },
   ready(p, d) { const y = p.lobby; if (d.on === true && !this.playing(p)) y.ready.add(p.id); else if (this.searching(y)) this.shake(y); else y.ready.delete(p.id); },
   play(p) { lead(this, p); this.lobbyPlay(p); },
   cancel(p) { if (this.searching(p.lobby)) this.shake(p.lobby); },

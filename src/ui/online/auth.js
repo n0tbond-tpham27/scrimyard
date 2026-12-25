@@ -3,9 +3,10 @@ import { h, btn, segmented, toggle } from '../dom.js';
 import { userProblem, passProblem, PASS_MIN } from '../../shared/names.js';
 import { mem, remember } from './common.js';
 
+let typed = null; // what stood in the form when Privacy was opened. Only in memory, and only until the form is back
 /** ctx: {app, invited: came with a link to a lobby, note}; returns a function that takes the screen down */
 export function authScreen(root, S, { app, header, reopen, back, invited = false, note = '' }) {
-  const { guest, must } = S.auth, off = []; let mode = must ? 'new' : mem.user && !guest ? 'in' : 'up', busy = null; const val = {};
+  const { guest, must } = S.auth, off = []; let mode = must ? 'new' : mem.user && !guest ? 'in' : 'up', busy = null; const val = typed?.val || {}; if (typed && !must) mode = typed.mode; typed = null;
   const say = h('p', { class: 'on-err', role: 'alert' }, note), box = h('div', { class: 'on-plain au scroll' }), idle = () => { clearTimeout(busy); busy = null; const b = box.querySelector('[type=submit]'); if (b) b.disabled = false; };
   const field = (label, name, props, hint) => { const i = h('input', { name, required: true, value: val[name] || '', autocapitalize: 'none', spellcheck: 'false', oninput: () => { val[name] = i.value; }, ...props }); for (const k of ['keydown', 'keyup']) i.addEventListener(k, e => { if (e.key !== 'Escape' && e.key !== 'Tab') e.stopPropagation(); }); return h('label', { class: 'field' }, h('span', { class: 'lab' }, label), i, hint && h('small', {}, hint)); };
   const submit = e => {
@@ -19,10 +20,10 @@ export function authScreen(root, S, { app, header, reopen, back, invited = false
     box.replaceChildren(h('h3', {}, mode === 'new' ? 'Choose a new password' : invited ? 'You are invited. Log in to join.' : 'Play online'), guest && mode === 'up' && h('p', { class: 'hint' }, `Your ranks and matches as ${guest} move to the new account.`) || '',
       mode === 'new' ? '' : segmented('Account', [['up', 'Create account'], ['in', 'Log in']], mode, v => { mode = v; say.textContent = ''; draw(); }),
       h('form', { class: 'au-form', onsubmit: submit, novalidate: true }, mode !== 'new' && field('Username', 'username', { type: 'text', autocomplete: 'username', maxlength: mode === 'up' ? '16' : '40' }, mode === 'up' && 'Others see it. 3 to 16 letters, digits or _. Not your real full name.'),
-        field(mode === 'new' ? 'New password' : 'Password', 'password', { type: 'password', autocomplete: mode === 'in' ? 'current-password' : 'new-password', maxlength: '200' }, mode !== 'in' && `At least ${PASS_MIN} characters. We never ask for an email, so write it down: only the people who run this server can reset it.`), mode !== 'in' && again(), old, h('div', { class: 'on-row' }, go(mode === 'up' ? 'Create account' : mode === 'in' ? 'Log in' : 'Save and play'), h('button', { type: 'button', class: 'lk', onclick: () => app.legal('privacy', { onBack: reopen }) }, 'Privacy'))));
+        field(mode === 'new' ? 'New password' : 'Password', 'password', { type: 'password', autocomplete: mode === 'in' ? 'current-password' : 'new-password', maxlength: '200' }, mode !== 'in' && `At least ${PASS_MIN} characters. We never ask for an email, so write it down: only the people who run this server can reset it.`), mode !== 'in' && again(), old, h('div', { class: 'on-row' }, go(mode === 'up' ? 'Create account' : mode === 'in' ? 'Log in' : 'Save and play'), h('button', { type: 'button', class: 'lk', onclick: () => { typed = { val, mode }; app.legal('privacy', { onBack: reopen }); } }, 'Privacy'))));
     if (matchMedia('(hover:hover)').matches) box.querySelector('input')?.focus({ preventScroll: true });
   };
-  off.push(S.on('error', t => { idle(); say.textContent = t; }), S.on('auth', a => { idle(); if (a.must && mode !== 'new') { mode = 'new'; val.password = val.again = ''; say.textContent = ''; draw(); } else if (!a.must && mode === 'new') { mode = 'in'; val.password = val.again = ''; draw(); say.textContent = 'The connection broke. Log in again with the password you were given.'; } }), S.on('welcome', () => remember({ user: S.self.name })));
+  off.push(S.on('error', t => { idle(); say.textContent = t; }), S.on('auth', a => { idle(); if (a.must && mode !== 'new') { mode = 'new'; val.password = val.again = ''; say.textContent = ''; draw(); } else if (!a.must && mode === 'new') { mode = 'in'; val.password = val.again = ''; draw(); say.textContent = 'The connection broke. Log in again with the password you were given.'; } else say.textContent = ''; /* the server is back */ }), S.on('welcome', () => remember({ user: S.self.name })));
   root.padBack = back;
   root.replaceChildren(header, say, box); draw(); return () => { clearTimeout(busy); off.forEach(f => f()); delete root.padBack; };
 }

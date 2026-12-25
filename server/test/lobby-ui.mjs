@@ -72,7 +72,7 @@ try {
   await click(a, 'Play', '.lb-nav');
   await a.waitForFunction(() => __game.app.lobbyStage.pads[0].view?.spec.id === 'wxyz-ri3d');
   await click(b, 'Robots', '.lb-nav'); await look(b, 'robots-phone', '.garage'); await click(b, 'Play', '.lb-nav');
-  await click(a, 'Career', '.lb-nav'); await has(a, 'Play one ranked match'); await has(a, '2026-2027'); await look(a, 'rank-new-desktop', '.career'); await a.click('.ca-rail [aria-label="How ranks work"]'); await has(a, 'Champion'); await look(a, 'how-ranks-desktop', '.sheet'); await click(a, 'Close', '.sheet'); await a.click('.ca-rail [aria-label=Leaderboard]'); await has(a, 'Nobody has played'); assert.deepEqual(await tabs(a), mainTabs);
+  await click(a, 'Career', '.lb-nav'); await has(a, 'Play one ranked match'); await has(a, '2026-2027'); await look(a, 'rank-new-desktop', '.career'); await a.click('.ca-rail [aria-label="How ranks work"]'); await has(a, 'Champion'); await look(a, 'how-ranks-desktop', '.sheet'); await click(a, 'Close', '.sheet'); await a.click('.ca-rail [aria-label="Ranked leaderboard"]'); await has(a, 'Nobody has played'); assert.deepEqual(await tabs(a), mainTabs);
   await click(a, 'Career', '.lb-nav'); await a.waitForSelector('.ca-rail'); await a.click('.ca-rail [aria-label="Your matches"]'); await has(a, 'Your matches on this server'); assert.deepEqual(await tabs(a), mainTabs);
   await click(a, 'Play', '.lb-nav'); await has(a, 'Copy invite link');
   const code = (await lob(a)).code, [c, d] = await Promise.all([open('Cat', { width: 1024, height: 700 }, '/?join=' + code, 'lambdabot'), open('Dan', { ...phone, width: 390, height: 844 }, '/#upright')]);

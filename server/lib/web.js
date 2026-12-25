@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { ROOT, forPlayers } from './content.js';
 import { qrSvg } from './qr.js';
 const HERE = fileURLToPath(new URL('../', import.meta.url)), TYPE = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webmanifest: 'application/manifest+json', glb: 'model/gltf-binary', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', svg: 'image/svg+xml', woff2: 'font/woff2', wasm: 'application/wasm', txt: 'text/plain; charset=utf-8' };
-const HEAD = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss: data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" };
+const HEAD = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://raw.githubusercontent.com ws: wss: data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /** POST api/robots: JSON up to 8 kB, only from our own pages */
 function robotForm(q, s, send, requests, ipOf) {
@@ -18,7 +18,7 @@ export function webHandler({ build, urls, status, publicMultiplayer = false, onl
   const cache = new Map(), page = () => { // the page learns that it comes from a server, and gets local fonts
     const own = path.join(ROOT, 'src/page.html'); /* the public copy: its index.html is packed for the web page and knows no server */ let t = fs.readFileSync(fs.existsSync(own) ? own : path.join(ROOT, 'index.html'), 'utf8').replace(/<link[^>]+fonts\.(googleapis|gstatic)\.com[^>]*>\s*/g, ''); const extra = `<meta name="scrimyard-server" content="${build}">\n${publicMultiplayer ? '<meta name="scrimyard-public-multiplayer" content="1">\n' : ''}${fs.existsSync(path.join(HERE, 'fonts/fonts.css')) ? '<link rel="stylesheet" href="./server/fonts/fonts.css">\n' : ''}`; return t.replace(/<meta charset="utf-8">\s*/i, m => m + extra); };
   const send = (q, s, code, type, body, extra = {}) => { s.writeHead(code, { ...HEAD, 'content-type': type, 'content-length': Buffer.byteLength(body), ...extra }); s.end(q.method === 'HEAD' ? undefined : body); };
-  const file = (rel) => { let base = ROOT; if (rel.startsWith('server/fonts/')) base = path.dirname(path.resolve(HERE)); else if (!/^(src|vendor|assets)\//.test(rel)) return null; const f = path.join(base, rel); return f.startsWith(base) && !/(^|\/)\./.test(rel) ? f : null; };
+  const file = (rel) => { let base = ROOT; if (rel.startsWith('server/fonts/')) base = path.dirname(path.resolve(HERE)); else if (!/^(src|vendor|assets)\/|^board\.json$/.test(rel)) return null; const f = path.join(base, rel); return f.startsWith(base) && !/(^|\/)\./.test(rel) ? f : null; };
   return (q, s) => {
     try {
       if (solo && q.url.startsWith('/api/solo/')) return void solo(q, s);

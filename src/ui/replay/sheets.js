@@ -1,8 +1,7 @@
 // Sheets over the replay: more choices and keys, and racing a ghost (another match, or a Hard bot that is simulated in the background).
-import { h, btn, icon, segmented, toggle, select } from '../dom.js';
+import { h, btn, icon, segmented, toggle } from '../dom.js';
 import { sheet, robotName, getSpec } from '../modes/common.js';
 import { withVariant } from '../../render/assets.js';
-import { VIEWS } from './rig.js';
 import { stored } from './index.js';
 import { load } from '../../replay/code.js';
 import * as Store from '../../replay/store.js';
@@ -17,9 +16,9 @@ export function over(title, body, foot, close) { const done = sheet(title, body,
 const day = t => new Date(t).toLocaleDateString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export function more(v) {
-  const P = v.panel, I = v.app.input, B = v.buttons(), K = v.keys(), kn = (...l) => l.map(keyName).join(', '), g = i => glyph(i, I), pad = I.device === 'gamepad'; let done; const go = f => () => { done(); f(); }, key = (a, b) => h('div', {}, h('dt', {}, a), h('dd', {}, b));
-  const jump = segmented('Next and Previous stop at', [['main', 'Big moments'], ['tips', 'TIPs'], ['shots', 'Shots of this robot']], v.jump, x => { v.jump = x; v.remember(); }), who = select('Robot', v.stage.robots.map((r, i) => [i, `${v.name(i)}, ${v.film.head.robots[i].name}`]), v.who, x => v.select(+x)), cam = select('Camera', VIEWS, v.rig.mode === 'show' ? 'broadcast' : v.rig.mode, x => v.setCamera(x));
-  done = over('Replay', [h('div', { class: 'rpmore' }, h('div', { class: 'rpacts' }, btn(v.show ? 'Stop the highlights' : 'Highlights', go(() => v.show ? v.endShow() : v.startShow()), { ic: 'bolt' }), btn('Compare', go(() => P.compare()), { ic: 'ghost' }), btn('Share', go(() => P.share()), { ic: 'link' })), h('div', { class: 'two' }, who, cam), jump, toggle('Slow motion at a TIP', v.slowTips, x => { v.slowTips = x; v.remember(); }, 'At normal speed and slower'),
+  const I = v.app.input, B = v.buttons(), K = v.keys(), kn = (...l) => l.map(keyName).join(', '), g = i => glyph(i, I), pad = I.device === 'gamepad'; const key = (a, b) => h('div', {}, h('dt', {}, a), h('dd', {}, b));
+  const jump = segmented('Next and Previous stop at', [['main', 'Big moments'], ['tips', 'TIPs'], ['shots', 'Shots of this robot']], v.jump, x => { v.jump = x; v.remember(); });
+  over('Replay', [h('div', { class: 'rpmore' }, jump, toggle('Slow motion at a TIP', v.slowTips, x => { v.slowTips = x; v.remember(); }, 'At normal speed and slower'),
     v.film.head.thin && h('p', { class: 'hint' }, 'There is no full replay of this match. So you see robots and HIVES, but no balls.'), v.ok === false && h('p', { class: 'hint' }, 'It was played again from the inputs.'),
     pad ? h('dl', { class: 'rpkeys' }, key(g(B.play), 'Play or pause'), key(g(B.back), 'Back'), key(g(B.show), 'Highlights'), key(g(B.camera), 'Next camera'), key(g(B.robot), 'Next robot'), key([g(4), g(5)], 'Previous, next event'), key([g(6), g(7), stick('L')], 'Wind through the match'), key(stick('R'), 'Turn the camera'), key([stick('L'), ' up, down'], 'Zoom'), key([g(14), g(15)], 'One step'), key([g(12), g(13)], 'Speed'))
       : v.app.mobile ? h('dl', { class: 'rpkeys' }, key('One finger', 'Turn the camera'), key('Two fingers', 'Zoom and move'), key('Tap a robot', 'Follow it'), key('Timeline', 'Drag anywhere, or tap a mark')) : h('dl', { class: 'rpkeys' }, key(kn(...K.play), 'Play or pause'), key(kn('ArrowLeft', 'ArrowRight'), '2 s, with Shift 10 s'), key(kn(...K.step), 'One step'), key(kn('ArrowUp', 'ArrowDown'), 'Speed'), key(kn(...K.event), 'Previous, next event'), key(`1 to ${v.stage.robots.length}`, 'Robot'), K.camera.length && key(kn(...K.camera), 'Next camera'), key(kn(K.show), 'Highlights'), key(kn(K.compare), 'Compare'), key('Mouse', 'Drag turns, right button moves, wheel zooms'), key('Esc', 'Back')))]);
