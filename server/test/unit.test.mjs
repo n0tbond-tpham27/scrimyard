@@ -54,5 +54,5 @@ test('a match on the server tells which robots have a RED CARD, for the order of
 });
 test('the parts of the hub do not overwrite each other', async () => {
   const src = fs.readFileSync(new URL('../lib/hub.js', import.meta.url), 'utf8'), own = [...src.matchAll(/^  (?:async )?(\w+)\([^)]*\) \{/gm)].map(m => m[1]), seen = new Map(own.map(k => [k, 'hub.js']));
-  for (const [file, name] of [['kept', 'KEPT'], ['outage', 'OUTAGE'], ['stopped', 'STOPPED']]) for (const k of Object.keys((await import(`../lib/${file}.js`))[name])) { assert.ok(!seen.has(k), `${k} is in ${seen.get(k)} and in ${file}.js`); seen.set(k, file + '.js'); }
+  for (const [file, name] of [['lobby', 'LOBBY'], ['outage', 'OUTAGE'], ['stopped', 'STOPPED']]) for (const k of Object.keys((await import(`../lib/${file}.js`))[name])) { assert.ok(!seen.has(k), `${k} is in ${seen.get(k)} and in ${file}.js`); seen.set(k, file + '.js'); }
 });
