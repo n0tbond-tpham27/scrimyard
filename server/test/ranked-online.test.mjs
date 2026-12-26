@@ -23,9 +23,9 @@ test('a season from before there were years is taken along, in both stores', asy
 });
 
 /** two (or four) drivers through queue, accept, match. win: 'red' | 'blue' | 'tie' */
-async function play(W, D, { q = 'ranked' + D.length / 2, red = 90, blue = 60, winner = 'red', leave = null } = {}) {
+async function play(W, D, { q = 'ranked' + D.length / 2, red = 90, blue = 60, winner = 'red', leave = null, to = null } = {}) {
   for (const d of D) { d.last.found = null; d.say('queue', { q }); } for (let i = 0; i < 200 && !D.every(d => d.last.found); i++) W.run(1000); for (const d of D) { assert.ok(d.last.found, 'offered to ' + d.name); d.say('accept', { id: d.last.found.id, on: true }); } W.run(200); for (const d of D) d.say('loaded', { m: d.last.start.m }); W.run(8000); const [[id, r]] = W.hub.matches; assert.ok(r.run.going); W.run(60000, 1000);
-  const start = D[0].last.start; if (leave) { leave.say('leave'); await new Promise(f => setImmediate(f)); } W.run(100000, 1000); W.pool.end(id, { red: { total: red }, blue: { total: blue }, winner }); W.run(100); return { start, reds: start.cfg.filter(c => c[0] < 2).map(c => c[1]) };
+  const start = D[0].last.start; if (leave) { leave.say('leave'); await new Promise(f => setImmediate(f)); } W.run(100000, 1000); if (to) { const r = start.cfg.find(c => c[1] === to.id)[0] < 2; winner = r ? 'red' : 'blue'; red = r ? 90 : 30; blue = r ? 30 : 90; } W.pool.end(id, { red: { total: red }, blue: { total: blue }, winner }); W.run(100); return { start, reds: start.cfg.filter(c => c[0] < 2).map(c => c[1]) };
 }
 test('a ranked match from the queue to the history', async () => {
   const W = await world(), a = W.driver('Ann'), b = W.driver('Ben'); a.say('profile', { team: 36789, country: 'VN', region: 'as' }); b.say('profile', { team: 19705, country: 'US' }); same(a.last.me.me.team, 36789); a.say('profile', { team: 'x', country: 'usa' }); same(a.last.me.me.country, null); a.say('profile', { team: 36789, country: 'VN' });
@@ -106,3 +106,20 @@ test('the page: logging out offline keeps the guest driver', async () => {
   const [S, hear] = mk(); hear({ k: 'welcome', me: { id: 'p', name: 'P' } });
   S.up = false; S.logout(); same(S.closed, true); same(box.key, 'g'.repeat(40)); same(box.guest, null);
 });
+// ---- few people online: anybody can meet anybody, and beating somebody far below or a new account brings nothing
+const rated = (W, d, r, rd, pts, games = 30) => W.store.setRating(d.id, W.hub.s, 'r1', { r, rd, vol: .06, games, wins: 0, ties: 0, losses: 0, at: W.clock.t, pts, peak: pts });
+test('search: two people who search the same meet within two minutes, however far apart; near levels go first', async () => {
+  const { search } = await import('../lib/matchmaker.js').then(async m => ({ search: (rs, at) => { const M = new m.Matchmaker(); rs.forEach((r, i) => M.join(rs.length > 3 ? 'ranked2' : 'ranked1', [{ id: 'p' + i, rating: { r, rd: 60 } }], 0)); for (let t = 0; t <= at; t++) { const [x] = M.tick(t); if (x) return { t, ids: [...x.red, ...x.blue].flatMap(k => k.players.map(p => p.id)).sort().join() }; } return null; } }));
+  for (const gap of [610, 750, 1500, 2500]) { const x = search([1000, 1000 + gap], 1800); assert.ok(x && x.t <= 125, `${gap}: ${x?.t}`); } assert.ok(search([800, 1300, 1900, 2600], 1800)?.t <= 125, '2v2'); same(search([1000, 2400, 1100], 1800).ids, 'p0,p2', 'near levels first');
+  const W = await world(), a = W.driver('Ann'), b = W.driver('Ben'); rated(W, a, 2300, 60, 2100); rated(W, b, 1100, 60, 100); for (const d of [a, b]) d.say('queue', { q: 'ranked1' }); W.run(3000); const q = a.last.queue.queue; same(q.why, 'now'); assert.ok(q.wait > 90 && q.wait <= 120 && Number.isFinite(q.window), JSON.stringify(q)); W.run(q.wait * 1000 + 3000); assert.ok(a.last.found && b.last.found, 'the promise is kept');
+});
+test('uneven matches: the favourite gains nothing, the others lose nothing, an upset counts in full', () => {
+  same(move(900, { score: 1, foes: 1500 }).by, 20); same(move(900, { score: 1, foes: 1500, lead: 300 }).by, 20); same(move(900, { score: 1, foes: 1500, lead: 450 }).by, 10); same(move(900, { score: 1, foes: 900, lead: 600, margin: 1 }).by, 0); same(move(0, { score: .5, foes: 1500, lead: 700 }).by, 0, 'a tie neither');
+  same(move(300, { score: 0, foes: 2100, lead: -600, margin: 1 }).by, 0); same(move(300, { score: 1, foes: 2100, lead: -600 }).by, 32, 'an upset'); same(move(2100, { score: 0, foes: 1200, lead: 600, margin: 1 }).by, -32); same(move(300, { score: 0, foes: 2100, lead: -600, left: true }).by, -30, 'leaving always costs');
+  same(move(900, { score: 1, foes: 1500, lead: 100, own: 600 }).by, 0, 'a new account as partner does not hide a strong driver'); assert.match(why({ ...move(900, { score: 1, foes: 1500, lead: 450 }), score: 1 }).join(), /far below you or new: this win counts 50 %/); assert.match(why({ ...move(900, { score: 0, foes: 1500, lead: -450 }), score: 0 }).join(), /this loss counts 50 %/); same(why({ ...move(900, { score: 1, foes: 1500 }), score: 1 }).length, 1);
+});
+test('new accounts are no source of progress, in 1v1 and with a new account as partner in 2v2', async () => {
+  for (const leave of [false, true]) { const W = await world(), a = W.driver('Main'); rated(W, a, 1650, 70, 900); for (let i = 0; i < 12; i++) { const b = W.driver('New' + i); await playTo(W, [a, b], a, leave ? b : null); } const x = W.hub.rating(a.id, 'r1'); assert.ok(x.pts <= 905, `${leave} ${x.pts}`); }
+  const W = await world(), a = W.driver('Ann'), b = W.driver('Ben'); await playTo(W, [a, b], a); same(a.last.end.change.fair, 1, 'two new drivers: full'); assert.ok(a.last.end.change.by >= 20);
+});
+async function playTo(W, D, win, leave = null) { const { reds } = await play(W, D, { red: 60, blue: 60, winner: 'tie', leave, to: win }); D.forEach(d => d.say('leave')); W.run(1000); return reds; }
