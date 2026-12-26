@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib';
+import net from 'node:net';
 import { WebSocket } from 'ws';
 import * as R from '../../vendor/rapier.mjs';
 import { serve, badNetwork, Player, until, sleep, pct, content } from './kit.mjs';
@@ -75,4 +76,13 @@ test('the page on another address: only sites that are allowed, and one look bef
   const srv = await serve({ origins: ['https://someone.github.io'] }), get = o => fetch(`http://127.0.0.1:${srv.port}/api/online`, { headers: o ? { origin: o } : {} }), ws = o => new Promise(r => { const w = new WebSocket(`ws://127.0.0.1:${srv.port}/ws`, { origin: o }); w.on('open', () => { w.terminate(); r(true); }); w.on('error', () => r(false)); }); try {
     const a = await get('https://someone.github.io'), d = await a.json(); assert.equal(a.headers.get('access-control-allow-origin'), 'https://someone.github.io'); assert.equal(d.wire.at(-1), WIRE); assert.equal(d.searching, 0); assert.ok(!JSON.stringify(d).includes('name')); assert.equal((await get('https://evil.example')).headers.get('access-control-allow-origin'), null); assert.equal(await ws('https://someone.github.io'), true); assert.equal(await ws('https://evil.example'), false); assert.ok(srv.backup() && fs.existsSync(srv.backup()));
   } finally { await srv.stop(); }
+});
+
+test('a line that dies silently in a match: the page dials again and keeps the seat', async () => {
+  const srv = await serve({}, { reconnect: 30 }), lines = [], proxy = net.createServer(a => { const b = net.connect(srv.port, '127.0.0.1'), line = { dead: false, a, b }; lines.push(line); a.on('data', d => { if (!line.dead) b.write(d); }); b.on('data', d => { if (!line.dead) a.write(d); }); for (const [x, y] of [[a, b], [b, a]]) { x.on('error', () => {}); x.on('close', () => { if (!line.dead) y.destroy(); }); } });
+  await new Promise(r => proxy.listen(0, '127.0.0.1', r)); const a = new Player(srv, 'Host one'), b = new Player(srv, 'Second', { port: proxy.address().port }); try {
+    await all(a, b); a.S.create({}); await until(() => a.S.room); b.S.join(a.S.code); await until(() => b.S.mySeat >= 0); a.S.setSettings({ mode: 'practice' }); b.S.setReady(true); await until(() => a.S.allReady && a.S.settings.mode === 'practice'); a.S.startMatch(); await until(() => a.sim && b.sim && b.sim.newest?.t > 0.5);
+    const seat = b.S.mySeat, sim = b.sim, me = b.S.me, was = b.S.ws; lines[0].dead = true; const at = Date.now(); await until(() => b.S.ws !== was && b.S.up, 20000); const took = Date.now() - at; assert.ok(took < 12000, `${took} ms`); console.log(`back after ${took} ms of silence`);
+    const t = b.sim.newest.t; await until(() => b.sim.newest.t > t + 0.5); assert.equal(b.sim, sim); assert.equal(b.S.me, me); assert.equal(b.S.mySeat, seat); assert.equal(srv.hub.people.size, 2); assert.equal(srv.hub.rooms.get(a.S.code).run.bots.size, 0); await until(() => srv.wss.clients.size === 2, 20000);
+  } finally { [a, b].forEach(p => p.stop()); for (const l of lines) { l.a.destroy(); l.b.destroy(); } proxy.close(); await srv.stop(); }
 });

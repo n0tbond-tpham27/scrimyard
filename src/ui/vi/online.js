@@ -281,6 +281,7 @@ export default {
   'Report unfair play': 'Báo cáo chơi gian',
   'Host': 'Chủ phòng',
   'Reconnecting': 'Đang kết nối lại',
+  'Connection lost. Reconnecting.': 'Mất kết nối. Đang kết nối lại.',
   'Wants a rematch': 'Muốn đấu lại',
   'Runs the match': 'Đang chạy trận',
   'Not ready': 'Chưa sẵn sàng',
