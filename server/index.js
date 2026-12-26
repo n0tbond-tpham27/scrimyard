@@ -55,7 +55,7 @@ function open(url) { const [c, a] = process.platform === 'win32' ? ['cmd', ['/c'
 
 process.stdout.on('error', () => {});
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  let s; try { s = await startServer(); } catch (e) { console.error(e.code === 'EADDRINUSE' ? `Port ${process.env.PORT || 8080} is in use. Try another one: PORT=8090 npm start` : e); process.exit(1); }
+  let s; try { s = await startServer(); } catch (e) { console.error(e.code === 'EADDRINUSE' ? `Port ${process.env.PORT || 8080} is in use. Try another one: PORT=8090 npm start` : e.code === 'STORE' ? e.message : e); process.exit(1); }
   console.log(`\nScrimyard server ${s.build}, ${s.pool.size} match ${s.pool.size === 1 ? 'thread' : 'threads'}, ${s.store.kind} storage, ${s.pool.total} ${s.pool.total === 1 ? 'match' : 'matches'} 2v2 at the same time (${s.pool.limit.from})\n\nOpen on phones and laptops on the same Wi-Fi:\n${s.urls.map(u => '  ' + u).join('\n')}\n\nOn this computer: http://localhost:${s.port}    Big code for a projector: http://localhost:${s.port}/host\n`); if (process.stdout.isTTY || process.env.QR === '1') console.log(qrText(s.urls[0])); console.log('Ctrl+C stops the server.\n'); if (process.env.OPEN === '1') open(`http://localhost:${s.port}/host`);
   let stopping = false; for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, async () => { if (stopping) process.exit(1); stopping = true; console.log('Stopping'); await s.close(); process.exit(0); }); process.on('SIGUSR2', () => { console.log('Update: waiting for the running matches'); s.hub.close(async () => { console.log('The field is empty, stopping'); await s.close(); process.exit(0); }); }); process.on('unhandledRejection', e => console.error('unhandled', e));
 }
