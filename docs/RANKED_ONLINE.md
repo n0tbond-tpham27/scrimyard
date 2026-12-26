@@ -35,7 +35,7 @@ After Fortnite's Ranked, as it is in December 2026. What we read and where we di
 - **The Career page** (career.js, server/lib/career.js): rank, peak, stats and the robot driven most, for each season and size. Stats are counted from the stored matches.
 - **Leaving** is a loss and 10 % on top, 30 % in all; ranked closes for 1, 5, 15, 30 minutes. A broken connection has 30 s. A partner who was left alone loses half.
 - **The same people again** within a day: a match counts fully three times, then half, from the sixth on a quarter. A small crowd meets often, and that is fine; trading wins should not pay.
-- **Blocking:** no phrases from that driver, and never partners. Still possible as opponents, otherwise blocking would be a way around strong drivers.
+- **Mute:** the phrases of that driver are covered in your chat until you tap them, and do not pop up over the match. It has no influence on who plays with or against whom.
 - **Nobody there?** Then the game says so. There are no AI drivers in ranked, neither hidden nor marked, and no match against one gives points: AI drivers have a scale of their own, and points from them would turn the ranking into a list of who has most time. What the wait offers instead: practice or a match against AI drivers of your level, both without any count. A found match interrupts them.
 
 ## What we took from Fortnite, and what not
@@ -183,7 +183,7 @@ Log in as in step 8, then `cd /opt/scrimyard/server` and `sudo -u scrimyard env 
 - `src/stamp.py` writes the number of the simulation into the page (`server/simid.mjs`).
 
 ## What is kept, and what an adult must do before a public launch
-Kept: random id, chosen name, optional team number, country and part of the world, a hash of the key in the browser, optional passphrase (scrypt), ratings, matches, stick inputs, reports, blocks. Not kept: network addresses, mail, birthdays, chat. Unused drivers go after 400 days (`KEEP_DAYS`), backups after 14 days.
+Kept: random id, chosen name, optional team number, country and part of the world, a hash of the key in the browser, optional passphrase (scrypt), ratings, matches, stick inputs, reports, muted players. Not kept: network addresses, mail, birthdays, chat. Unused drivers go after 400 days (`KEEP_DAYS`), backups after 14 days.
 
 1. Decide whether children under 13 may play. The game asks once for "13 or older, or a parent or teacher said yes" and stores no age. In the USA the children's privacy rule [in force since April 2026](https://www.finnegan.com/en/insights/articles/coppas-amended-rule-is-now-in-full-effect-what-operators-need-to-know.html) asks for more when a service is aimed at under-13s; Vietnam has a personal data law of its own since January 2026. This text is no legal advice: ask somebody who knows, for example at school.
 2. Be the owner of the cloud account, read its mails, and be named in the Privacy page with an address that is not public like a GitHub issue. Reports about people should not be public.
@@ -195,7 +195,7 @@ Kept: random id, chosen name, optional team number, country and part of the worl
 From `app/server`: `npm test` (38 tests, about 4 minutes on a quiet machine; the last whole run took 7 on a busy one). `node test/live.mjs play | shots | soon` is the page on one address and the server on another in a real Chrome; `node test/crowd.mjs 60 24` simulates a crowd.
 | what | where |
 |---|---|
-| progress, promotion, protection, leaver, repeat, seasons, teams, blocking, party, versions, draining, limit, nights, old database, 60 drivers for a day | ranked-online.test.mjs |
+| progress, promotion, protection, leaver, repeat, seasons, teams, muting, party, versions, draining, limit, nights, old database, 60 drivers for a day | ranked-online.test.mjs |
 | real sockets, bad network, no-show, accounts, hostile messages, other websites refused | ws.test.mjs |
 | tunnel (with a stand-in), folder for a USB stick | share.test.mjs |
 | setup script in a fresh Ubuntu 24.04 (Docker): install, https and wss, refused website, update, broken update taken back | by hand, 23 December 2026, on Intel and on Arm (emulated). Node.js for Arm was put in by hand there, because its download broke off in the emulation; name and check sum were compared outside. Not tried: systemd starting it, the real certificate, duckdns, Oracle's firewall |

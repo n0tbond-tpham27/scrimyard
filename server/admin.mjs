@@ -4,7 +4,7 @@ const HELP = `reports                       the last 100 reports, newest first, 
 reset <username>              a new password to give to somebody who forgot theirs; they have to change it at the next login
 (on a public server write just the username wherever it says name#1234)
 show <name#1234>              one driver: ranks, last matches, who reported, same network as the opponent?
-ban <name#1234> [reason]      blocks from the next connection on. The driver leaves the ranking
+ban <name#1234> [reason]      out from the next connection on. The driver leaves the ranking
 unban <name#1234>
 refund <name#1234>            everybody who lost ranked progress to this driver this season gets it back (after a ban for cheating)
 rename <name#1234> <new>      a name that does not belong here

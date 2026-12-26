@@ -25,7 +25,7 @@ export class SoloRanked {
   /** opts: {store, content, verifier, now(), saveReplay(id, text)} */
   constructor({ store, content, verifier = new Verifier(), now = Date.now, saveReplay = () => {}, limit = {} }) { Object.assign(this, { store, content, verifier, now, saveReplay }); this.L = { ...LIMIT, ...limit }; this.tries = new Map(); this.busy = new Set(); }
   /** the account behind the device key of the online part */
-  who(key) { if (typeof key !== 'string' || !/^[\w-]{32,64}$/.test(key)) throw say(401, 'Sign in first.'); const a = this.store.accountByKey(hash(key)); if (!a) throw say(401, 'This server does not know this driver.'); if (a.banned) throw say(403, 'This driver is blocked on this server.'); return a.id; }
+  who(key) { if (typeof key !== 'string' || !/^[\w-]{32,64}$/.test(key)) throw say(401, 'Sign in first.'); const a = this.store.accountByKey(hash(key)); if (!a) throw say(401, 'This server does not know this driver.'); if (a.banned) throw say(403, 'This driver is banned from this server.'); return a.id; }
   doc(id) { return Book.mend(this.store.meta('solo:' + id)); }
   /** Saves the logbook, and the rating next to those of the other ladders, so that board() and rank() work. */
   save(id, d) { d = Book.trim(d); this.store.meta('solo:' + id, d); const S = Book.standing(d, this.now()); if (S.games) this.store.setRating(id, S.season, LADDER, { r: S.me.r, rd: S.me.rd, vol: S.me.vol, games: S.games, wins: S.now.w, losses: S.now.l, ties: S.now.t, at: S.at }); return S; }
