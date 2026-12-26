@@ -31,6 +31,7 @@ If others cannot connect:
 | TRUST_PROXY | off | 1 behind a host's proxy, so limits use the visitor's address |
 | ALLOW_ORIGIN | none | other sites whose pages may connect, comma separated |
 | MAX_PER_IP | 60 | connections from one address (a school shares one) |
+| BUG_KEEP | 200 | bug reports kept (docs/BUG_REPORTS.md) |
 | PUBLIC_MULTIPLAYER | off | 1 opens the public Online lobby: accounts with username and password, friends, Ranked, Quick Play and Private; no open rooms, fixed phrases only |
 | INSECURE_LAN | off | **testing only.** 1 lets devices on the same private network log in without https. Passwords can then be read on that network, so use throwaway ones. Never on a server that is on the internet |
 | FREE_CHAT | off | 1 lets room hosts allow typed messages for LAN or self-hosted play with public multiplayer off |

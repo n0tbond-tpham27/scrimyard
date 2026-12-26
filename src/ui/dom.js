@@ -15,7 +15,7 @@ export function h(tag, props = {}, ...kids) {
   return e;
 }
 const P = {
-  back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>',
+  flag: '<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>', back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>',
   pause: '<path d="M8 5v14M16 5v14" stroke-width="3.4"/>', play: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/>',
   shoot: '<path d="M5 19C6 11 11 6 19 5"/><path d="M13 4l6 1-1 6"/><circle cx="6" cy="19" r="2" fill="currentColor"/>',

@@ -6,13 +6,13 @@ export const KB_DEFAULT = {
   up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], turnL: ['KeyQ', 'ArrowLeft'], turnR: ['KeyE', 'ArrowRight'],
   slow: ['ShiftLeft', 'ShiftRight'], shoot: ['Space'], spin: ['KeyR', 'KeyX'], flower: ['KeyF'], reverse: ['KeyG'], aim: ['KeyT'], intake: ['KeyI'],
   hoodUp: ['ArrowUp'], hoodDown: ['ArrowDown'], turretL: ['KeyZ'], turretR: ['KeyB'], rpmUp: ['Equal'], rpmDown: ['Minus'],
-  nectar: ['KeyN'], camera: ['KeyC'], hud: ['KeyH'], centric: ['KeyV'], map: ['KeyM'], telemetry: ['KeyU'], path: ['KeyL'], pause: ['KeyP', 'Escape'], reset: ['Backspace'],
+  nectar: ['KeyN'], camera: ['KeyC'], hud: ['KeyH'], centric: ['KeyV'], map: ['KeyM'], telemetry: ['KeyU'], path: ['KeyL'], pause: ['KeyP', 'Escape'], reset: ['Backspace'], bugmark: ['KeyO'],
 };
 export const GP_DEFAULT = {
   shoot: 'b7', spin: 'b6', reverse: 'b4', slow: 'b5', intake: 'b0', flower: 'b1', aim: 'b2', nectar: 'b3', intakeHold: '', /* the intake runs by itself */
   hoodUp: 'b12', hoodDown: 'b13', turretL: 'b14', turretR: 'b15', camera: 'b8', pause: 'b9', centric: 'b10',
   axX: 'a0', axY: 'a1', axTurn: 'a2',
-  skip: 'b8+b0', hud: 'b8+b1', path: 'b8+b2', reset: 'b8+b3', rpmUp: 'b8+b12', rpmDown: 'b8+b13', map: 'b8+b14', telemetry: 'b8+b15', // hold Back and press
+  skip: 'b8+b0', hud: 'b8+b1', path: 'b8+b2', reset: 'b8+b3', bugmark: 'b8+b4', rpmUp: 'b8+b12', rpmDown: 'b8+b13', map: 'b8+b14', telemetry: 'b8+b15', // hold Back and press
 };
 /** Controller feel. null = follow the older setting that also serves the touch sticks (deadzone, expo). maps: own button set-ups, zero: resting positions, both by pad id. */
 export const PAD_DEFAULT = { dzL: null, dzR: null, curveD: null, curveT: null, speed: 1, turn: 1, slow: .4, swap: false, invX: false, invY: false, invT: false, trig: .35, rumble: 1, names: 'auto', hints: true, maps: {}, zero: {} };
@@ -20,7 +20,7 @@ export const ACTIONS = {
   up: 'Drive away from you', down: 'Drive towards you', left: 'Strafe left', right: 'Strafe right', turnL: 'Turn left', turnR: 'Turn right',
   slow: 'Slow mode (hold)', intake: 'Intake on / off', intakeHold: 'Intake (hold)', reverse: 'Reverse intake (hold)', shoot: 'Shoot (hold)', aim: 'Auto-aim on / off', spin: 'Spin up the flywheel',
   flower: 'FLOWER: empty it, place or drop NECTAR', hoodUp: 'Hood up', hoodDown: 'Hood down', turretL: 'Turret left', turretR: 'Turret right', rpmUp: 'Flywheel faster', rpmDown: 'Flywheel slower',
-  nectar: 'Ask for a NECTAR', camera: 'Next camera', hud: 'Hide the display (for recording)', centric: 'Field / robot centric', map: 'Minimap', telemetry: 'Telemetry', path: 'Shot preview', pause: 'Pause', reset: 'Reset the field (practice)', skip: 'Skip AUTO or the lesson',
+  nectar: 'Ask for a NECTAR', camera: 'Next camera', hud: 'Hide the display (for recording)', centric: 'Field / robot centric', map: 'Minimap', telemetry: 'Telemetry', path: 'Shot preview', pause: 'Pause', reset: 'Reset the field (practice)', skip: 'Skip AUTO or the lesson', bugmark: 'Mark a bug',
   axX: 'Strafe axis', axY: 'Drive axis', axTurn: 'Turn axis',
 };
 const DEF = {

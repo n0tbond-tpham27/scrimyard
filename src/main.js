@@ -31,7 +31,7 @@ const flags = location.hash;
 const app = {
   testMode: flags.includes('test-'), forceTouch: flags.includes('test-touch'), autos: [], session: null, screen: null, mobile: isTouch() || Math.min(innerWidth, innerHeight) < 560, quality: 'high', ql: 0, work: 0, /* ms of physics and display per frame, without the drawing */
   // ---- navigation
-  mount(el, dark) { this.overlay?.remove(); this.overlay = null; this.el?.remove(); this.el = el; ui.append(el); document.body.classList.toggle('dark', !!dark); el.querySelector('h1,h2')?.setAttribute('tabindex', '-1'); this.layout(); this.notes?.place(); },
+  mount(el, dark) { this.overlay?.remove(); this.overlay = null; this.el?.remove(); this.el = el; ui.append(el); document.body.classList.toggle('dark', !!dark); el.querySelector('h1,h2')?.setAttribute('tabindex', '-1'); this.reports?.mounted(el); this.layout(); this.notes?.place(); },
   go(name, arg) {
     if (this.lobbyHome && ['menu', 'play', 'setup', 'garage', 'compete', 'you'].includes(name)) {
       const tab = { menu: this.menuTab, setup: 'solo', garage: 'robots', compete: 'compete', you: 'you' }[name] || this.lobbyTab;
@@ -197,6 +197,7 @@ async function start() {
   try { (await import('./ui/progress/index.js')).install(app); } catch (e) { console.warn('progress', e); } // the game works without it
   try { (await import('./ui/analysis/index.js')).install(app); } catch (e) { console.warn('analysis', e); } // after progress: it adds to that results screen
   try { (await import('./ui/replay/index.js')).install(app); } catch (e) { console.warn('replay', e); } // last: it takes the log from the analysis
+    try { (await import('./ui/report/index.js')).install(app); } catch (e) { console.warn('report', e); }
   await Promise.race([words, some(5000)]); // late is not lost: then the page changes when it arrives
   if (PUBLIC_MULTIPLAYER) {
     const lobby = await import('./ui/online.js');

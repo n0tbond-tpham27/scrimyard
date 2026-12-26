@@ -49,7 +49,7 @@ export async function unpack(text) {
 /** How a report goes into a GitHub issue: 'paste' into the box, or saved as a file and attached. */
 export const issueWay = text => text.length <= ISSUE_MAX - ISSUE_ROOM ? 'paste' : 'attach';
 export function issueLink(repo, report, way) {
-  const q = new URLSearchParams({ template: 'bug-report.yml', what: WHAT.find(w => w[0] === report.what)[1], when: report.marks.map(clockOf).join(', ') || 'not in a match', note: report.note });
+  const q = new URLSearchParams({ template: 'bug-report.yml', what: WHAT.find(w => w[0] === report.what)[1], when: report.marks.length ? `${report.marks.map(clockOf).join(', ')} after the start` : 'no moment marked', note: report.note });
   if (way === 'attach') q.set('report', 'The report is too long for this box. Drag the saved file into this box.');
   return `https://github.com/${repo}/issues/new?${q}`;
 }
