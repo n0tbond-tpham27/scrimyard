@@ -1,6 +1,8 @@
-// Who designed each robot, with links to them (shown on the Robots page), and the form for sending in your own robot.
+// Who designed each robot, with links to them (on the Robots page and on their own page), and the form for sending in your own robot.
 import { h, btn, icon } from './dom.js';
 import { teamLine } from './specs.js';
+import { allSpecs } from '../render/assets.js';
+import { prefs, save } from './store.js';
 import { CONTACT, SERVED, STATIC, ISSUES } from './contact.js';
 
 const WXYZ = 'https://wxyz19705.xyz/';
@@ -16,6 +18,17 @@ const ext = (label, href, cls = 'tlink', who = '') => h('a', { class: cls, href,
 export const creditCard = s => { const c = creditOf(s); return h('div', { class: 'credit' }, h('p', {}, 'Original design by ', h('b', {}, c.who)), h('div', { class: 'tlinks' }, c.links.map(([l, u]) => ext(l, u, 'tlink', c.who)))); };
 
 const page = (app, title, body, back = () => app.go('you')) => h('main', { class: 'screen opaque teams' }, h('header', { class: 'topbar' }, btn('Back', back, { ic: 'back', cls: 'flat' }), h('h2', { tabindex: '-1' }, title)), body);
+
+// ---- teams ----------------------------------------------------------------------------------------------------------
+// On a public server a look does not take the robot: that is the Equip button's job.
+const see = (app, id) => { if (app.lobbyHome) app.lookAt = id; else prefs.robot = id; prefs.garageFilter = 'all'; save(); app.go('garage'); };
+export function openTeams(app) {
+  const by = new Map(); for (const s of allSpecs()) { const w = creditOf(s).who; if (!by.has(w)) by.set(w, []); by.get(w).push(s); }
+  const cards = [...by].map(([who, l]) => { const seen = new Set();
+    return h('section', { class: 'tcard' }, h('h3', {}, who), CREDITS[l[0].id]?.ok && h('p', { class: 'okd' }, l.length > 1 ? 'Robots shown with the team’s permission' : 'Shown with the team’s permission'),
+      l.map(s => h('div', { class: 'trow' }, h('img', { alt: '', src: `./assets/robots/${s.id}.jpg`, loading: 'lazy' }), h('div', {}, h('b', {}, s.name), h('div', { class: 'tlinks' }, creditOf(s).links.filter(([, u]) => !seen.has(u) && seen.add(u)).map(([a, u]) => ext(a, u, 'tlink', who)))), btn('See it', () => see(app, s.id), { 'aria-label': `See ${s.name} in the garage` })))); });
+  app.leave(); app.screen = 'mode'; app.mount(page(app, 'Teams and their CAD', h('div', { class: 'tbody scroll' }, h('p', { class: 'lead' }, 'These teams shared their designs. Visit them, and ask them before you reuse their work.'), cards, h('section', { class: 'tcard add' }, h('h3', {}, 'Your robot could be here'), btn('Add your robot', () => openAdd(app, () => openTeams(app)), { cls: 'go', ic: 'wrench' })))));
+}
 
 // ---- add your robot ---------------------------------------------------------------------------------------------------
 /** [key, label, hint, required, max length, extra input attributes]. The server checks the same keys (server/lib/requests.js). */

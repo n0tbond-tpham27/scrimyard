@@ -10,6 +10,7 @@ export const MODULES = [
   { id: 'event', tab: 'compete', name: 'Event', ic: 'cup', line: 'Qualification matches, alliance selection, playoffs', load: () => import('./modes/event.js') },
   { id: 'draft', tab: 'compete', name: 'Draft', ic: 'draft', line: 'Pick the robots, then play the match', load: () => import('./modes/draft.js') },
   { id: 'lab', tab: 'garage', name: 'Robot lab', ic: 'chart', line: 'Find the best upgrade', load: () => import('./lab/index.js') },
+  { id: 'teams', tab: 'you', name: 'Teams and their CAD', ic: 'link', line: 'Who designed each robot, with links to their pages', load: () => import('./teams.js').then(m => ({ open: m.openTeams })) },
   { id: 'addrobot', tab: 'you', name: 'Add your robot', ic: 'wrench', line: 'A short form to send in your own team’s robot', load: () => import('./teams.js').then(m => ({ open: app => m.openAdd(app, () => app.go('you')) })) },
   { id: 'driving', tab: 'you', name: 'Your driving', ic: 'wheel', line: 'Your habits over your last matches', load: () => import('./driving/index.js') },
   { id: 'replays', tab: 'you', name: 'Replays', ic: 'film', line: 'Watch your last matches again, from every side', load: () => import('./replay/index.js') },
