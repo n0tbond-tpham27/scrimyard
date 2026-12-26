@@ -1,10 +1,10 @@
 // One run for the leaderboard: how it is set up, written down, read and played again. Same idea and same tools as src/ranked/replay.js, with one robot instead of four. Runs in the page, in a worker and in Node. No DOM.
 import { createSim } from '../sim/engine.js';
 import { lineUp } from '../ui/startSpots.js';
-import { DT } from '../shared/constants.js';
+import { DT, MATCH } from '../shared/constants.js';
 import { useExact } from '../shared/exact.js';
 import { forgetSpots } from '../game/pilot.js';
-import { AUTOS } from '../game/autos.js';
+import { AUTOS, DRIVE } from '../game/autos.js';
 import { SIM, pack, unpack, alone, print, pipe, to64, from64 } from '../ranked/replay.js';
 import { BOARDS, TIPS, roundOf, seedOf, boardOf, worth, PACE, LIMITS } from './rules.js';
 
@@ -43,7 +43,7 @@ function opsIn(b, from) {
 }
 
 // ---- as text: SB1.<data>.<checksum>. with a point at the end, so that a text cut off while copying is noticed --------------------
-/** rep = {id, at, build, cfg, ops, real (s that the 120 s of TELEOP, or the race, took on the clock), result}. */
+/** rep = {id, at, build, cfg, ops, real (s that what `driven` says took on the clock), result}. */
 export async function encode(rep) {
   const h = new TextEncoder().encode(JSON.stringify([V, rep.cfg.board, rep.cfg.robot, rep.cfg.auto, rep.cfg.round, rep.id, rep.at, rep.build, Math.round(rep.real * 100) / 100, rep.sim, rep.result.steps, rep.result.time, rep.result.you, rep.result.gave, rep.result.tips, rep.result.hash])), o = opsOut(rep.ops), b = new Uint8Array(2 + h.length + o.length); new DataView(b.buffer).setUint16(0, h.length); b.set(h, 2); b.set(o, 2 + h.length);
   const s = to64(await pipe(b, new CompressionStream('deflate-raw'), MAX_BYTES)); return `SB1.${s}.${print(s)}.`;
@@ -60,8 +60,10 @@ export async function decode(text) {
   if (typeof id !== 'string' || !RUN.test(id) || !int(at, 1.7e12, 9e12) || typeof build !== 'string' || !/^[\w-]{0,40}$/.test(build) || typeof real !== 'number' || !(real >= 0 && real < 1e5) || !int(sim, 0, 1e6) || !int(steps, 1, MAX_STEPS) || !int(time, 1, steps) || !int(you, 0, 9999) || !int(gave, 0, 9999) || !int(tips, 0, 99) || typeof hash !== 'string' || !/^\w{4,16}$/.test(hash)) no('The run is damaged: a number makes no sense.');
   return { id, at, build, real, sim, cfg, ops, result: { steps, time, you, gave, tips, card: false, hash } };
 }
+/** Seconds of the run in which the person drives: these are measured on the clock of the device. The race: all of it; a full match: TELEOP, and AUTO too for those who drive it themselves. */
+export const driven = (cfg, result) => cfg.board === 'race' ? result.time * DT : MATCH.TELEOP + (cfg.auto === DRIVE ? MATCH.AUTO : 0);
 /** How fast the run was on its device, 1 = real time. As the page measured it: a changed page could write anything here. */
-export const paceOf = rep => { const s = rep.cfg.board === 'race' ? rep.result.time * DT : 120; return rep.real > 0 ? s / rep.real : 0; };
+export const paceOf = rep => rep.real > 0 ? driven(rep.cfg, rep.result) / rep.real : 0;
 /** Why a run that is real still does not count, or ''. */
 export function refusal(rep, season = 1, r = rep.result) {
   const now = roundOf(rep.cfg.robot, season); if (rep.cfg.round !== now) return rep.cfg.round < now ? 'A new round has begun since this run, because of an update of the game or a new season. Reload the game and drive again.' : 'This run comes from a newer version of the game than the one that checks it. Try again in an hour.';

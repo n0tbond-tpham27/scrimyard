@@ -1,6 +1,7 @@
 // Pieces shared by the online screens: remembered name, chat, match overlay, small controls.
 import { h, btn, icon } from '../dom.js';
 import { prefs } from '../store.js';
+import { autoOf } from '../autoPick.js';
 import { allSpecs, getSpec, withVariant } from '../../render/assets.js';
 import { LinkWords, PHRASES, SEATS } from '../../net/shared.js';
 import { put } from '../lang.js';
@@ -11,8 +12,7 @@ export const nick = () => typeof mem.nick === 'string' && mem.nick || (mem.nick 
 export const seatName = i => `${SEATS[i][0] === 'red' ? 'Red' : 'Blue'} ${SEATS[i][1]}`, LEVEL = { rookie: 'Easy', regional: 'Medium', worlds: 'Hard' };
 export const robots = { resolve: (id, v) => { const s = getSpec(id); return s ? withVariant(s, v) : null; }, get fallback() { return allSpecs()[0].id; }, pick: () => { const a = allSpecs(); return a[Math.random() * a.length | 0].id; } };
 export const robotName = id => getSpec(id)?.name || 'Robot', robotList = () => allSpecs().map(s => [s.id, s.name]);
-export const autoFor = app => { const A = app.autos || []; return (A.find(a => a.id === prefs.setup.auto) || A.find(a => a.id === 'preloads-leave') || A[0])?.id || ''; };
-export const profile = app => ({ nick: nick(), robot: prefs.robot, variant: prefs.variant[prefs.robot] || '', auto: autoFor(app) });
+export const profile = app => ({ nick: nick(), robot: prefs.robot, variant: prefs.variant[prefs.robot] || '', auto: autoOf(app) });
 export const top = (title, back, ...extra) => h('header', { class: 'topbar' }, btn('Back', back, { ic: 'back', cls: 'flat' }), h('h2', {}, title), h('span', { class: 'sp' }), ...extra);
 let css;
 export const styles = () => css ||= Promise.all([new URL('./online.css', import.meta.url), new URL('./lobby.css', import.meta.url), new URL('./career.css', import.meta.url)].map(url => new Promise(ok => {

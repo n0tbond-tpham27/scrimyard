@@ -5,6 +5,7 @@ import { DT, G, MATCH, BALL } from '../shared/constants.js';
 import { Field } from '../sim/field.js';
 import { newCmd } from '../sim/robot.js';
 import { Near, HIST } from './near.js';
+import { DRIVE } from '../game/autos.js';
 import { Buffer } from './buffer.js';
 import { Other } from './other.js';
 import { quatToR, rot, rotT, yawOf, wrap } from '../sim/robot/mathx.js';
@@ -29,7 +30,7 @@ class RemoteSim {
     let seed = 7; this.rng = () => (seed = seed * 16807 % 2147483647) / 2147483647;
     const list = []; this.balls = { list, near: () => [], spawn() {}, remove() {}, capture() {}, release() {}, staged: () => [], count: (k, s) => list.filter(b => (!k || b.kind === k) && (!s || b.state === s)).length }; this.byId = new Map();
     this.field = new Field(this, fieldData); for (const a of ['red', 'blue']) this.field.hives[a].body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
-    this.robots = robots.map((r, i) => i === me ? (this.near = new Near(this, i, r)).me : new Other(this, i, r, blankTelemetry(r.spec))); if (this.near) { this.near.robots = this.robots; this.near.me.enabled = false; } this.robots.forEach((r, i) => { r.controller = i === me ? 'player' : 'remote'; r.name = robots[i].name; r.startPose = { ...r.start }; });
+    this.robots = robots.map((r, i) => i === me ? (this.near = new Near(this, i, r)).me : new Other(this, i, r, blankTelemetry(r.spec))); if (this.near) { this.near.robots = this.robots; this.near.me.enabled = false; } this.drivesAuto = me >= 0 && (robots[me].auto || DRIVE) === DRIVE; this.robots.forEach((r, i) => { r.controller = i === me ? 'player' : 'remote'; r.name = robots[i].name; r.startPose = { ...r.start }; });
     this.inv = []; map.forEach((d, h) => { this.inv[d] = h; });
     this.snaps = []; this.T = null; this.buffer = new Buffer(); this.queue = []; this.told = new Set(); this.newest = null;
     // your time L: the steps your robot has run here. The host works through your sticks in the same order, `ref` says where it was in them at which moment of its clock
@@ -107,7 +108,7 @@ class RemoteSim {
     const S = this.snaps; let i = S.length - 1; while (i > 0 && S[i].t > this.T) i--; const a = S[i], b = S[i + 1] || a, k = b.t > a.t ? clamp((this.T - a.t) / (b.t - a.t), 0, 1) : 0, ex = b === a ? clamp(this.T - a.t, 0, MAX_EXTRAP) : 0;
     if (a !== this.cur) { this.cur = a; this.discrete(a); } const m = this.match; if (Number.isFinite(a.clock)) m.clock = Math.max(0, ['auto', 'transition', 'teleop'].includes(a.phase) ? a.clock - (this.T - a.t) : a.clock); m.elapsed = a.elapsed + (['pre', 'post'].includes(a.phase) ? 0 : this.T - a.t);
     ['red', 'blue'].forEach((n, j) => { const h = this.field.hives[n], was = h.angle; h.angle = lerp(a.hives[j].angle, b.hives[j].angle, k); h.omega = (h.angle - was) / DT; h.body.setNextKinematicRotation({ x: -Math.sin(h.angle / 2), y: 0, z: 0, w: Math.cos(h.angle / 2) }); });
-    const own = this.me >= 0 ? this.robots[this.me] : null, P = !!own && ['teleop', 'practice'].includes(N.phase) && !!(N.robots[this.inv[this.me]].flags & FLAG.enabled) && this.predictOwn !== false;
+    const own = this.me >= 0 ? this.robots[this.me] : null, P = !!own && (N.phase === 'teleop' || N.phase === 'practice' || N.phase === 'auto' && this.drivesAuto) && !!(N.robots[this.inv[this.me]].flags & FLAG.enabled) && this.predictOwn !== false;
     this.robots.forEach((r, d) => { const h = this.inv[d], x = a.robots[h], y = b.robots[h]; if (r !== own) { this.follow(r, x, y, k, ex); r.move(N.robots[h], N.t); } else if (!P) { if (this.predicting) { this.predicting = false; this.blend = { t: 0, x: own.pos.x, z: own.pos.z }; this.hist.length = 0; this.near.clear(); } this.follow(r, x, y, k, ex); } });
     if (P && !this.predicting && !this.shown) this.place(own, N.robots[this.inv[this.me]]); if (own) this.shown = true; // joined while the match runs (a page reload): start where the robot is, not on its starting tile
     if (P) this.predict(own, a.robots[this.inv[this.me]]); else { this.forward(); if (own) this.syncBody(own); }

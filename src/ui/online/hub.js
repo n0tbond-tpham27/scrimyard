@@ -1,6 +1,7 @@
 // Ranked against people: play and search, ranking, your matches, your driver, and rooms on a server in the same building. The search itself lives in search.js, the screen after a match in after.js.
 import { h, btn, icon, segmented, select, toggle } from '../dom.js';
 import { prefs, save } from '../store.js';
+import { autoSelect } from '../autoPick.js';
 import { cleanCode } from '../../net/room.js';
 import { PUBLIC_MULTIPLAYER, SERVED } from '../../net/where.js';
 import { mem, remember, robotList, top, sure, steady, overlay } from './common.js';
@@ -40,7 +41,7 @@ export function hubScreen(root, S, { app, onStart, note = '', tab: want = '', to
 
   // ---- while you wait: nothing here counts, and a found match interrupts it
   const alone = () => app.drive().catch(() => {}), warmUp = () => {
-    const L = S.self.ladders[ladder()], m = propose({ r: L.k.placed ? ratingAt(L.k.pts) : 1400, rd: 80 }, { seed: Math.random() * 2 ** 31 | 0, robots: allSpecs().map(s => s.id) }), s = withVariant(getSpec(prefs.robot), prefs.variant[prefs.robot]), cfg = { v: 1, seed: m.seed, auto: S.profile.auto || 'preloads-leave', robots: [{ robot: s.id, ...(s.variant ? { variant: s.variant } : null), side: m.side }, ...[m.partner, ...m.opps].map(b => ({ robot: b.robot, side: b.side, strength: b.strength, style: b.style }))] };
+    const L = S.self.ladders[ladder()], m = propose({ r: L.k.placed ? ratingAt(L.k.pts) : 1400, rd: 80 }, { seed: Math.random() * 2 ** 31 | 0, robots: allSpecs().map(s => s.id) }), s = withVariant(getSpec(prefs.robot), prefs.variant[prefs.robot]), cfg = { v: 1, seed: m.seed, auto: S.profile.auto || 'drive', robots: [{ robot: s.id, ...(s.variant ? { variant: s.variant } : null), side: m.side }, ...[m.partner, ...m.opps].map(b => ({ robot: b.robot, side: b.side, strength: b.strength, style: b.style }))] };
     const { robots, options } = setup(cfg, app.fieldData, (id, v) => withVariant(getSpec(id), v)); return app.play({ mode: 'match', robots: robots.map(({ start, ...r }) => r), seed: m.seed, options, title: 'Warm-up', noRestart: true, leaveLabel: 'Back to Ranked', onLeave: S.again });
   };
   const hosts = () => { const n = S.list?.night || S.info?.night, b = S.list?.busy || S.info?.busy, now = Date.now(); return [n && h('p', { class: 'ro-night' }, icon('day', 22), h('span', {}, n.at <= now ? [h('b', {}, 'Ranked night is on. '), `Until ${new Date(n.until).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}.`] : [h('b', {}, 'Ranked night: '), `${when(n.at)}, your time. Everybody searches at once.`])), !n && b && h('p', { class: 'hint' }, `Most people search around ${when(b)}, your time.`)]; };
@@ -48,7 +49,7 @@ export function hubScreen(root, S, { app, onStart, note = '', tab: want = '', to
   const searchingMatch = q => h('section', { class: 'ro-search', role: 'group', 'aria-label': 'Search for a match' }, h('div', { class: 'on-h' }, h('h3', {}, queueName(q.qs || [q.q])), h('b', { class: 'ro-clock' })), comb(q.near || 0, need(q)), h('p', { class: 'ro-say', role: 'status' }), h('h4', {}, 'While you wait'), h('div', { class: 'on-row' }, btn('Practise', alone, { cls: 'big', ic: 'wheel' }), btn('AI drivers of your level', warmUp, { cls: 'big' })), h('p', { class: 'hint' }, q.qs?.some(x => x.startsWith('casual')) || q.q?.startsWith('casual') ? 'Practice is unrated. It ends when Quick Play starts.' : 'Practice is unrated. When a ranked match is found, you can accept it from here.'), btn('Stop searching', () => S.stopFinding(), { cls: 'flat' }));
   const driverSetup = () => h('div', { class: 'two' },
     select('Your robot', robotList(), prefs.robot, v => { prefs.robot = v; save(); app.preload?.(v); S.setProfile({ robot: v, variant: prefs.variant[v] || '' }); }),
-    select('Your AUTO routine', (app.autos || []).map(a => [a.id, a.name]), S.profile.auto, v => { prefs.setup.auto = v; save(); S.setProfile({ auto: v }); }));
+    autoSelect(app, v => S.setProfile({ auto: v }), S.profile.auto));
   const go2 = id => PUBLIC_MULTIPLAYER ? leave(id) : to(id);
   const V = {
     rank() { const c = careerView(app, S, go2); V.off = c.off; return c.nodes; },

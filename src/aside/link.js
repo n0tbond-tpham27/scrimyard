@@ -64,7 +64,7 @@ export class Link {
     this.took = 0; if (this.fixing) return; let got = 0; if (play.flower) play.flower.note = ''; while (this.inbox.length) { const [a, m] = this.inbox.shift(); this.take(a, m, play); got++; } this.clock(got, dt);
     if (this.out.length && (this.wait += Math.min(dt, .1)) > PATIENCE) return this.lost(new Error('no answer')); // counted in frames that were drawn: a page in the background waits for nothing
     play.command(dt); play.nectarWaits(); const full = this.out.length >= (this.load > .95 ? 1 : 2); /* two orders on the way hide a slow frame now and then; a worker that is always too slow would only make the driver wait longer */ play.acc += dt; if (play.acc > .1) { if (full) play.slowFor++; play.acc = .1; } if (full) return; // it is behind: the next order has the steps of both frames
-    let n = 0; while (play.acc >= DT) { play.acc -= DT; n++; } const m = { n, dt, left: play.acc / DT, c: play.cfg?.watch ? null : { ...play.sent }, hand: !!play.manual, assist: !!prefs.flowerAssist, auto: !!(prefs.setup.driveAuto && play.solo), every: this.sim.step === this.step0 ? 0 : FILM };
+    let n = 0; while (play.acc >= DT) { play.acc -= DT; n++; } const m = { n, dt, left: play.acc / DT, c: play.cfg?.watch ? null : { ...play.sent }, hand: !!play.manual, assist: !!prefs.flowerAssist, auto: !play.routine, every: this.sim.step === this.step0 ? 0 : FILM };
     const P = this.port; if (P && !P.all && P.loaded()) { P.all = true; this.acts.push(['net', 'loaded', []]); }
     if (this.acts.length) { m.acts = this.acts; this.acts = []; } this.out.push(m); this.post(m); this.frames++;
   }

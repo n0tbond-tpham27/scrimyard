@@ -6,7 +6,7 @@ const count = (sim, a) => sim.match.score[a].tips, SIDE = { red: -1, blue: 1 };
 /** POLLEN still in the two FLOWERS on the side of an ALLIANCE. */
 export const pollenLeft = (sim, a) => sim.field.flowers.filter(f => f.pos.x * SIDE[a] > 0).reduce((n, f) => n + f.column().filter(b => !isNectar(b)).length, 0);
 export const GAMES = {
-  match: { id: 'match', name: 'Match', line: 'A whole match: AUTO, then two minutes. Robots drive AUTO themselves.', mode: 'match' },
+  match: { id: 'match', name: 'Match', line: 'A whole match: AUTO, then two minutes.', mode: 'match' },
   practice: { id: 'practice', name: 'Practice', line: 'No clock and no score to beat. Reset the field whenever you like.', mode: 'practice' },
   tips: { id: 'tips', name: '3 TIPs', line: 'The first side with 3 TIPs wins. On one side together: how fast can you do it?', mode: 'practice', goal: 3, cap: 240, bots: true, now: count, left: (sim, a, n) => Math.max(0, 3 - n), words: n => `${n} of 3 tips` },
   flowers: { id: 'flowers', name: 'FLOWER race', line: 'Each side has two FLOWERS. The first side that has taken all POLLEN out of its own wins. A robot holds 4, so shoot in between.', mode: 'practice', cap: 180, needs: 'flower', now: pollenLeft, left: (sim, a, n) => n, words: n => `${n} POLLEN left` },

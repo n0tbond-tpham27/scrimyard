@@ -31,7 +31,7 @@ export const current = () => ({ page: page_, crew, tally });
 
 class Join {
   constructor(app) {
-    this.app = app; this.O = Store.load(); const ids = allSpecs().map(s => s.id), first = [prefs.robot, ...ids.filter(x => x !== prefs.robot)]; crew ||= new Crew({ robots: first, keep: this.O }); crew.robots = first; this.crew = crew; this.row = new Map(); this.rep = new Map(); this.lit = new Set();
+    this.app = app; this.O = Store.load(); const ids = allSpecs().map(s => s.id), first = [prefs.robot, ...ids.filter(x => x !== prefs.robot)]; crew ||= new Crew({ robots: first, autos: (app.autos || []).map(a => a.id), keep: this.O }); crew.robots = first; this.crew = crew; this.row = new Map(); this.rep = new Map(); this.lit = new Set();
     for (const p of [...crew.list]) if (p.dev.kind === 'pad' && !app.input.pads.all[p.dev.index]) crew.leave(p); // went away since
     this.cards = h('div', { class: 'cjcards' }); this.say = h('p', { class: 'cjsay', role: 'status' }); this.go = btn('Start', () => this.launch(), { ic: 'play', cls: 'go' }); this.bar = h('div', { class: 'cjbar' });
     this.el = page('On this device', () => this.back(), h('div', { class: 'body cjbody' }, this.cards, this.bar), [this.say, this.go], 'cj'); this.draw();
@@ -74,6 +74,7 @@ class Join {
   // ---- one card -----------------------------------------------------------------------------------------------------------
   rows(p) {
     const C = this.crew, cap = C.captain(p), mate = C.mate(p), R = [], who = q => nameOf(C.no(q)); if (cap === p) R.push({ id: 'robot', name: 'Robot', text: robotName(p.robot), step: d => C.stepRobot(p, d) }, { id: 'seat', name: 'Side', text: seatName(p.seat), cls: sideOfSeat(p.seat), step: d => C.stepSeat(p, d) });
+    if (cap === p && GAMES[this.O.game].mode === 'match') R.push({ id: 'auto', name: 'AUTO', text: this.app.autos?.find(a => a.id === p.auto)?.name || 'Drive it yourself', step: d => C.stepAuto(p, d) });
     if (C.list.length > 1) R.push({ id: 'job', name: 'Job', text: !mate ? 'Own robot' : p.job.as === 'drive' ? `Driver, with ${who(mate)}` : `Operator, with ${who(mate)}`, step: d => C.stepJob(p, d) });
     if (mate && cap === p) R.push({ id: 'intake', name: 'Intake', text: `${who(this.O.intake === 'drive' ? p : mate)} has it`, step: () => { this.O.intake = this.O.intake === 'drive' ? 'score' : 'drive'; } });
     if (cap === p) R.push({ id: 'number', name: 'Number', text: p.number || 'Robot’s own', act: () => this.number(p), step: null }); if (p.dev.kind === 'keys' && (cap === p)) R.push({ id: 'turns', name: 'Turning', text: p.turns ? 'By itself' : 'With two keys', step: () => { p.turns = !p.turns; } });
@@ -123,11 +124,11 @@ class Join {
   // ---- and go ------------------------------------------------------------------------------------------------------------
   launch() { const w = this.why(); if (w) return this.app.notice(w); if (this.app.busy) return; const cfg = this.config(); this.stop(); this.app.play(cfg); }
   config() {
-    const { O, app } = this, C = this.crew, G = GAMES[O.game], bots = this.bots(), S = prefs.setup, spec = id => withVariant(getSpec(id), prefs.variant[id]), H = halves(O.keys), used = new Set(C.crews.map(c => c.cap.robot)), bag = allSpecs().map(s => s.id).sort(() => Math.random() - .5).sort((a, b) => used.has(a) - used.has(b));
-    const robots = C.crews.map(c => ({ spec: spec(c.cap.robot), alliance: sideOfSeat(c.cap.seat), slot: slotOf(c.cap.seat), controller: 'player', plate: c.cap.number || undefined })); let k = 0;
+    const { O, app } = this, C = this.crew, G = GAMES[O.game], bots = this.bots(), spec = id => withVariant(getSpec(id), prefs.variant[id]), H = halves(O.keys), used = new Set(C.crews.map(c => c.cap.robot)), bag = allSpecs().map(s => s.id).sort(() => Math.random() - .5).sort((a, b) => used.has(a) - used.has(b));
+    const robots = C.crews.map(c => ({ spec: spec(c.cap.robot), alliance: sideOfSeat(c.cap.seat), slot: slotOf(c.cap.seat), controller: 'player', auto: c.cap.auto, plate: c.cap.number || undefined })); let k = 0;
     if (bots !== 'none') for (const s of SEATS) if (C.free(s)) robots.push({ spec: spec(bag[k++ % bag.length]), alliance: sideOfSeat(s), slot: slotOf(s), controller: 'bot', bot: { level: bots, style: 'offense' } });
     const crews = C.crews.map((c, i) => ({ camera: this.cams?.[i], players: c.players.map(p => { const f = C.half(p); return { id: p.id, name: nameOf(C.no(p)), colour: COLOURS[C.no(p)], dev: p.dev, kb: f && f !== 'all' ? H[f] : null, as: p.job === 'own' ? 'own' : p.job.as, intake: O.intake, turns: p.turns }; }) }));
-    return { make: makePlay, near: true, mode: G.mode, noReset: !!G.now, title: 'Together', robots, seed: Math.random() * 1e9 | 0, options: { driverAuto: !!S.driveAuto, playerAuto: S.auto }, couch: { robots: crews.length, sharp: crews.length < 3 ? crews.length : 0, crews, split: O.split, game: O.game, onSplit: v => { O.split = v; Store.store({ split: v }); } }, leaveLabel: 'Change players or game', onLeave: () => open(app), onEnd: s => results(app, s, { again, back: open, count }), more: a => [crews.length > 1 && btn(a.session.split ? 'One picture for all' : 'Split screen', () => { a.session.setSplit(!a.session.split); a.resume(); }, { ic: 'split' })] };
+    return { make: makePlay, near: true, mode: G.mode, noReset: !!G.now, title: 'Together', robots, seed: Math.random() * 1e9 | 0, couch: { robots: crews.length, sharp: crews.length < 3 ? crews.length : 0, crews, split: O.split, game: O.game, onSplit: v => { O.split = v; Store.store({ split: v }); } }, leaveLabel: 'Change players or game', onLeave: () => open(app), onEnd: s => results(app, s, { again, back: open, count }), more: a => [crews.length > 1 && btn(a.session.split ? 'One picture for all' : 'Split screen', () => { a.session.setSplit(!a.session.split); a.resume(); }, { ic: 'split' })] };
   }
 }
 /** Once more with the same people. swap: everybody changes sides. */

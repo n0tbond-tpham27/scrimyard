@@ -7,7 +7,7 @@ const list = (v, ok) => Array.isArray(v) ? v.slice(0, 4).map(x => ok(x) ? x : nu
 export function check(v) {
   v = isO(v) ? v : {}; const keys = {}, best = {}; for (const h of ['left', 'right']) { keys[h] = {}; for (const a of SHOWN) if (typeof v.keys?.[h]?.[a] === 'string') keys[h][a] = v.keys[h][a].slice(0, 32); } // keys.js checks the codes
   if (isO(v.best)) for (const k of Object.keys(v.best).slice(0, 40)) { const b = v.best[k]; if (/^(tips|flowers):[1-4]$/.test(k) && isO(b) && b.t > 0 && b.t < 1000) best[k] = { t: +b.t, at: +b.at || 0 }; }
-  return { game: Object.hasOwn(GAMES, v.game) ? v.game : 'match', split: v.split === true, bots: BOTS.includes(v.bots) ? v.bots : 'rookie', intake: v.intake === 'drive' ? 'drive' : 'score', robots: list(v.robots, x => typeof x === 'string' && x.length < 49), seats: list(v.seats, x => SEATS.includes(x)), numbers: list(v.numbers, x => typeof x === 'string' && /^\d{0,5}$/.test(x)), keys, best };
+  return { game: Object.hasOwn(GAMES, v.game) ? v.game : 'match', split: v.split === true, bots: BOTS.includes(v.bots) ? v.bots : 'rookie', intake: v.intake === 'drive' ? 'drive' : 'score', robots: list(v.robots, x => typeof x === 'string' && x.length < 49), seats: list(v.seats, x => SEATS.includes(x)), autos: list(v.autos, x => typeof x === 'string' && /^[\w-]{1,32}$/.test(x)), numbers: list(v.numbers, x => typeof x === 'string' && /^\d{0,5}$/.test(x)), keys, best };
 }
 let mem = null;
 export function load() { if (mem) return mem; let v = null; try { v = JSON.parse(localStorage.getItem(KEY)); } catch {} return mem = check(v); }

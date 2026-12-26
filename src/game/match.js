@@ -4,7 +4,7 @@ import { Scoring } from './scoring.js';
 import { Rules } from './rules.js';
 import { HumanCrew } from './human.js';
 import { BotDriver } from './bots.js';
-import { makeAuto, AUTOS } from './autos.js';
+import { makeAuto, AUTOS, DRIVE } from './autos.js';
 import { fieldHalf, forward, clamp, extents, sideOf } from './geom.js';
 
 const SETTLE = { quiet: 0.6, min: 1.0, cap: 12, ball: 0.06, robot: 0.04 };   // s, s, s, m/s, m/s
@@ -14,7 +14,7 @@ export { AUTOS };
 
 export class Match {
   /**
-   * opts: mode 'match'|'practice', driverAuto (player drives AUTO; practice convenience, not legal play), playerAuto (AUTOS id),
+   * opts: mode 'match'|'practice', playerAuto (AUTOS id for the players whose robot has no `auto` of its own; default DRIVE: they drive in AUTO too),
    *       practiceFouls (referee on in practice), foulsOff (referee off in a match),
    *       playerLoad (POLLEN on board of the player's robot, default 4; the rest of its 4 lies on the TILES ahead of it).
    *       race {alliance, tips}: a race of src/board: no AUTO, and it is over with that many TIPS of that ALLIANCE.
@@ -55,16 +55,21 @@ export class Match {
     const live = ['auto', 'teleop', 'practice'].includes(phase);
     for (const r of this.sim.robots) { r.enabled = live; clearCmd(r); }
     if (phase === 'auto') this.sim.robots.forEach((r, i) => {
-      if (r.controller === 'player' && !this.opts.driverAuto) this.autos[i] = makeAuto(this.opts.playerAuto || 'preloads-leave', this.sim, r);
-      if (r.controller === 'bot') this.autos[i] = makeAuto(r.bot?.auto || this.drivers[i].autoChoice(), this.sim, r, this.drivers[i].autoOpts);
+      if (r.controller === 'player') this.autos[i] = makeAuto(this.plan(r), this.sim, r);
+      if (r.controller === 'bot') this.botAuto(i);
     });
     else this.autos.fill(null);
     this.note('phase', { phase, clock });
   }
 
+  /** What a player's robot does in AUTO: an AUTOS id. */
+  plan(r) { return r.auto || this.opts.playerAuto || DRIVE; }
+  /** An AI driver runs a routine in AUTO, also one that takes a robot over in the middle of it: then the routine knows how late it is. */
+  botAuto(i) { const r = this.sim.robots[i], d = this.drivers[i], a = this.autos[i] = makeAuto(r.bot?.auto || d.autoChoice(), this.sim, r, d.autoOpts); if (a && this.clock < MATCH.AUTO) a.pilot.t = MATCH.AUTO - this.clock; }
+
   // ---- per step ------------------------------------------------------------------------------------------------------
   preStep() {
-    // AUTO has no driver input (G401): the routine's command overrides whatever the input layer wrote this frame.
+    // A robot with a routine takes no driver input in AUTO (G401): the routine's command overrides whatever the input layer wrote this frame. A player without one drives.
     if (this.phase === 'auto') this.autos.forEach((a, i) => { if (a?.cmd) Object.assign(this.sim.robots[i].cmd, a.cmd); });
     else if (['pre', 'transition', 'settle', 'post'].includes(this.phase)) this.sim.robots.forEach(clearCmd);
   }

@@ -1,6 +1,6 @@
 // Play together, leaderboards, teams: English on the left, Vietnamese on the right. How to: docs/VIETNAMESE.md
 export default {
-  'A whole match: AUTO, then two minutes. Robots drive AUTO themselves.': 'Trọn một trận: AUTO, rồi hai phút. Trong AUTO các robot tự chạy.',
+  'A whole match: AUTO, then two minutes.': 'Trọn một trận: AUTO, rồi hai phút.',
   'No clock and no score to beat. Reset the field whenever you like.': 'Không có đồng hồ, không cần thắng điểm. Đặt lại sân lúc nào cũng được.',
   '3 TIPs': '3 TIP',
   'The first side with 3 TIPs wins. On one side together: how fast can you do it?': 'Bên nào có 3 TIP trước thì thắng. Nếu cùng một bên: các bạn làm được nhanh tới đâu?',
@@ -133,7 +133,6 @@ export default {
   'Before the last new round: {a}{b}.': 'Trước vòng mới gần nhất: {a}{b}.',
   'Two and a half minutes, alone on the field.': 'Hai phút rưỡi, một mình trên sân.',
   'About a minute, alone on the field.': 'Khoảng một phút, một mình trên sân.',
-  'Your AUTO routine': 'Chương trình AUTO của bạn',
   'Board': 'Bảng',
   'Asking GitHub for the list': 'Đang lấy bảng từ GitHub',
   'Round': 'Vòng',
@@ -157,7 +156,7 @@ export default {
   'The same for everybody:': 'Giống nhau cho mọi người:',
   'you drive alone, from the same place, on the same field, with the same luck. Official HIVE balance, fouls on.': 'bạn lái một mình, từ cùng một chỗ, trên cùng một sân, với cùng may rủi. HIVE cân bằng chuẩn, có tính lỗi.',
   'Full match:': 'Trọn trận:',
-  'AUTO runs the routine you chose, then you drive for two minutes. Your points count. Points that your fouls would give to the other side are taken off.': 'AUTO chạy chương trình bạn chọn, rồi bạn lái hai phút. Điểm của bạn được tính. Điểm mà lỗi của bạn cho bên kia thì bị trừ đi.',
+  'you drive in AUTO and TELEOP, or a routine you chose runs in AUTO. Both stand on the same list, because everybody may choose. Your points count. Points that your fouls would give to the other side are taken off.': 'bạn lái cả AUTO lẫn TELEOP, hoặc chọn một chương trình chạy trong AUTO. Cả hai nằm chung một bảng, vì ai cũng được chọn. Điểm của bạn được tính. Điểm mà lỗi của bạn cho bên kia thì bị trừ đi.',
   'Race to {a} TIPS:': 'Đua tới {a} TIP:',
   'no AUTO. The clock runs from the start signal until your HIVE has tipped for the third time. Every foul point costs one second.': 'không có AUTO. Đồng hồ chạy từ hiệu lệnh xuất phát tới khi HIVE của bạn lật lần thứ ba. Mỗi điểm lỗi mất một giây.',
   'auto-aim, the FLOWER helper, field centric driving, every camera, keyboard, controller and touch.': 'auto-aim, hỗ trợ FLOWER, lái field centric, mọi camera, bàn phím, tay cầm và cảm ứng.',

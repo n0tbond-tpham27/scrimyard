@@ -4,6 +4,7 @@ import { prefs, save } from './store.js';
 import { teamLine, isOurs, OUR_NAME } from './specs.js';
 import { creditOf } from './teams.js';
 import { startMap } from './startMap.js';
+import { autoOf, autoSelect } from './autoPick.js';
 import { NAME, TAGLINE, wordmarkSVG, symbolSVG } from './brand.js';
 import { MODULES } from './modules.js';
 import { STATIC } from './contact.js';
@@ -75,13 +76,12 @@ export function setupSheet(app, close) {
   const S = prefs.setup, body = h('div', { class: 'setupbody' }); let more = false;
   const upd = (k, v) => { S[k] = v; save(); draw(); }, specs = allSpecs(), robots = specs.map(s => [s.id, isOurs(s) ? `${s.name} (${OUR_NAME})` : s.name]);
   const draw = () => {
-    const match = S.mode === 'match', autos = app.autos, scroller = body.parentElement, keep = scroller?.scrollTop || 0, foe = S.alliance === 'red' ? 'blue' : 'red', bots = match || S.practiceBots;
+    const match = S.mode === 'match', scroller = body.parentElement, keep = scroller?.scrollTop || 0, foe = S.alliance === 'red' ? 'blue' : 'red', bots = match || S.practiceBots;
     const others = !bots ? [] : [[S.partner, S.alliance, 3 - S.slot], [S.opp1, foe, 1], [S.opp2, foe, 2]].filter(o => o[0] !== 'none').map(([id, alliance, slot]) => ({ spec: getSpec(id) || { dims: { l: .45, w: .45 } }, alliance, slot }));
     const map = startMap(app.fieldData, { spec: app.mySpec(), alliance: S.alliance, slot: S.slot, start: S.start, turn: S.turn, others }, p => { S.start = p; save(); });
     const level = (label, k) => segmented(label, Object.entries(LEVEL), S[k], v => upd(k, v)), who = (label, k) => select(label, [['auto', 'Surprise me'], ['none', 'Nobody'], ...robots], S[k], v => upd(k, v));
-    const routine = autos.some(a => a.id === S.auto) ? S.auto : 'preloads-leave'; /* what match.js runs when nothing was chosen */ const auto = select('AUTO routine', autos.map(a => [a.id, a.name]), routine, v => upd('auto', v)); auto.input.disabled = S.driveAuto;
     const det = h('details', { class: 'more', ontoggle: () => { more = det.open; } }, h('summary', {}, 'More options'), h('div', { class: 'grp' },
-      match && [auto, h('p', { class: 'hint' }, S.driveAuto ? 'You keep the sticks during AUTO. Good for learning, not legal at an event.' : autos.find(a => a.id === routine)?.desc || ''), toggle('Drive AUTO yourself', S.driveAuto, v => upd('driveAuto', v))],
+      match && [autoSelect(app, draw), h('p', { class: 'hint' }, app.autos.find(a => a.id === autoOf(app))?.desc || '')],
       bots && [h('div', { class: 'two' }, who('Partner', 'partner'), S.partner !== 'none' && level('Partner skill', 'partnerLevel')), foes(S) > 0 && [h('div', { class: 'two' }, who('First opponent', 'opp1'), who('Second opponent', 'opp2')), segmented('Defence on you', [['none', 'None'], ['light', 'One robot'], ['heavy', 'Both']], S.defence, v => upd('defence', v))]],
       segmented('HIVE balance', [['official', 'Official'], ['varied', 'Varied'], ['loose', 'Loose']], S.calibration, v => upd('calibration', v)), h('p', { class: 'hint' }, { official: 'Balanced to pass the official field check.', varied: 'A little different every match, as fields are at real events.' }[S.calibration] || 'Tips about one POLLEN early, and slower. Some event fields feel like this.'))); det.open = more;
     body.replaceChildren(h('div', { class: 'grp' }, !app.lobbyHome && segmented('Mode', [['match', 'Match'], ['practice', 'Practice']], S.mode, v => upd('mode', v)), select('Robot', robots, prefs.robot, v => { prefs.robot = v; save(); app.robotChanged(); draw(); }),

@@ -39,7 +39,7 @@ export async function createSim({ RAPIER, fieldData, robots, mode='match', seed=
   };
   sim.balls = new Balls(sim);
   sim.field = new Field(sim, fieldData);
-  sim.robots = robots.map((r,i) => { const o = new Robot(sim, i, r.spec, r); o.controller = r.controller || 'idle'; o.bot = r.bot || null; return o; });
+  sim.robots = robots.map((r,i) => { const o = new Robot(sim, i, r.spec, r); o.controller = r.controller || 'idle'; o.bot = r.bot || null; o.auto = r.auto || ''; return o; });
   sim.match = new Match(sim, { mode, ...options });
   return sim;
 }

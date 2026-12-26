@@ -94,7 +94,7 @@ export default {
   'expected {a}': 'dự đoán {a}',
   '{a} older matches are counted, but not listed.': '{a} trận cũ hơn vẫn được tính, nhưng không hiện ở đây.',
   'Same for everybody.': 'Giống nhau cho mọi người.',
-  'Official HIVE balance, fouls on, full match. AUTO runs the routine you chose; you cannot skip it or drive it.': 'HIVE cân bằng chuẩn, có tính lỗi, đủ trận. AUTO chạy chương trình bạn chọn; không thể bỏ qua hay tự lái.',
+  'Official HIVE balance, fouls on, full match. In AUTO you drive, or the routine you chose does. AUTO cannot be skipped.': 'HIVE cân bằng chuẩn, có tính lỗi, đủ trận. Trong AUTO bạn tự lái, hoặc chương trình bạn chọn chạy. Không thể bỏ qua AUTO.',
   'auto-aim, the FLOWER helper, the intake that stops when full, field centric driving, every camera, keyboard, controller and touch. Real robots have these helpers too, and without them a phone would have no fair chance.': 'auto-aim, hỗ trợ FLOWER, intake tự dừng khi đầy, lái field centric, mọi camera, bàn phím, tay cầm và cảm ứng. Robot thật cũng có các hỗ trợ này, và nếu không có chúng thì chơi trên điện thoại sẽ không công bằng.',
   'Allowed:': 'Được dùng:',
   'Your opponents': 'Đối thủ của bạn',

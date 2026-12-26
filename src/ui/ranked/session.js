@@ -1,5 +1,6 @@
 // One ranked match in the page: puts it on the field, writes the driver's input down, keeps the logbook up to date and decides how it ends.
 import { h, btn, sheet, prefs, getSpec, signed, pct } from './kit.js';
+import { autoOf } from '../autoPick.js';
 import { withVariant } from '../../render/assets.js';
 import { redCard } from '../stats.js';
 import { verdict } from '../../shared/verdict.js';
@@ -20,7 +21,7 @@ export function nextMatch(S = Store.standing()) {
   n = { id: newId(), ...propose(S.me, { seed: newSeed(), games: S.games + (S.total.n ? 1 : 0), robots: have }) }; Store.change(d => { if (!ok(d.next)) d.next = n; }); return Store.get().next || n;
 }
 /** What the driver brings along. */
-export const mine = app => { const auto = app.autos?.some(a => a.id === prefs.setup.auto) ? prefs.setup.auto : 'preloads-leave', s = withVariant(getSpec(prefs.robot), prefs.variant[prefs.robot]); return { robot: s.id, variant: s.variant, auto }; };
+export const mine = app => { const s = withVariant(getSpec(prefs.robot), prefs.variant[prefs.robot]); return { robot: s.id, variant: s.variant, auto: autoOf(app) }; };
 
 /** One tap: the waiting match starts. over(outcome) shows the result; back() is where leaving leads. */
 export function play(app, { over, back }) {
@@ -35,7 +36,7 @@ function attach(app, p, R) {
   // It counts from the start of AUTO on. Before that, somebody who goes back has not seen anything of the match.
   p.sim.match.start = () => { start(); if (R.begun) return; R.begun = true; Store.change(d => { Book.begin(d, { ...R.m, ...R.me }, Date.now()); }); };
   R.beat = setInterval(() => { if (R.begun && !R.ended) Store.change(d => { const o = d.open[R.id]; if (o) Object.assign(o, { beat: Date.now() }, now()); }); }, 5000);
-  p.step = dt => { const t = performance.now(), d = (t - last) / 1000, live = p.sim.match.phase === 'teleop'; last = t; step(dt); if (live && d < 1) { R.real += d; R.sim += p.sim.time - simAt; } simAt = p.sim.time; };
+  p.step = dt => { const t = performance.now(), d = (t - last) / 1000, live = p.sim.match.phase === 'teleop' || p.sim.match.phase === 'auto' && p.driving; last = t; step(dt); if (live && d < 1) { R.real += d; R.sim += p.sim.time - simAt; } simAt = p.sim.time; };
 }
 export const pace = R => R.real > 20 ? Math.min(1, R.sim / R.real) : 1;
 /** The match is over. Returns {id, S (before), T (after), line, m, verdict, voided, replay (promise of the text)}.

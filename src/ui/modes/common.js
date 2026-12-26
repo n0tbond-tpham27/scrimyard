@@ -1,9 +1,10 @@
 // Shared pieces of the mode screens: styles, launching a session, robot tiles, score cards, sheets.
-import { h, btn, icon, segmented, select } from '../dom.js';
+import { h, btn, icon, segmented } from '../dom.js';
 import { getSpec, allSpecs, withVariant } from '../../render/assets.js';
-import { prefs, save as savePrefs } from '../store.js';
+import { prefs } from '../store.js';
+import { autoOf, autoSelect } from '../autoPick.js';
 import { other } from '../../modes/summary.js';
-export { h, btn, icon, segmented, prefs, allSpecs, getSpec };
+export { h, btn, icon, segmented, prefs, allSpecs, getSpec, autoOf, autoSelect };
 
 let css; // the stylesheet loads with the first mode screen
 // The style sheet of a page goes to the end of the body: on the published page style.css stands there too, and of two equal rules the later one counts.
@@ -20,8 +21,6 @@ export const signed = v => v > 0 ? `+${v}` : v < 0 ? `\u2212${-v}` : '0';
 export const colour = a => a === 'red' ? 'Red' : 'Blue';
 export const robotPic = id => { const img = h('img', { alt: '', loading: 'lazy', src: `./assets/robots/${id}.jpg`, onerror: () => img.replaceWith(h('span', { class: 'noimg' }, icon('gear', 30))) }); return h('span', { class: 'pic' }, img); };
 
-/** The AUTO routine is the same setting as in match setup. */
-export function autoPick(app) { const S = prefs.setup; if (!app.autos?.length) return null; if (!app.autos.some(a => a.id === S.auto)) S.auto = app.autos.find(a => a.id === 'preloads-leave')?.id || app.autos[0].id; return select('Your AUTO routine', app.autos.map(a => [a.id, a.name]), S.auto, v => { S.auto = v; savePrefs(); }); }
 /** Start a session described by a mode. See docs/MODES.md for the fields. */
 export const launch = (app, cfg) => app.play(cfg);
 /** Player first (the session follows robots[0]); entries: {spec, alliance, slot, bot?} */

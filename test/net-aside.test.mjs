@@ -9,7 +9,7 @@ import { encodeInput, decodeSnap } from '../src/net/codec.js';
 import { startPose } from '../src/net/shared.js';
 import { forgetSpots } from '../src/game/pilot.js';
 import { fieldData, spec, duel } from './net-lab.mjs';
-const what = () => { const robots = duel().map(r => ({ slot: 1, spec: spec(r.robot), controller: 'player', bot: null, ...r })); robots.forEach(r => { r.start = startPose(fieldData, r); }); return { fieldData, robots, mode: 'match', seed: 7, options: { hiveCalibration: 'official' }, net: { seats: [{ local: true, human: true, auto: 'preloads-leave' }, { local: false, human: true, auto: 'preloads-leave' }] } }; };
+const what = () => { const robots = duel().map(r => ({ slot: 1, spec: spec(r.robot), controller: 'player', bot: null, ...r })); robots.forEach(r => { r.start = startPose(fieldData, r); }); return { fieldData, robots, mode: 'match', seed: 7, options: { hiveCalibration: 'official' }, net: { seats: [{ local: true, human: true }, { local: false, human: true }] } }; };
 const stick = f => ({ fwd: Math.sin(f / 40), strafe: 0, turn: Math.sin(f / 90) * 0.5, intake: 1, shoot: f % 200 > 150, spin: true, autoAim: true, turret: 0, hood: 0, flower: false, rpmTrim: 0 }), FRAMES = 420;
 /** what the page orders for frame f */
 const acts = f => [...f === 5 ? [['start']] : [], ...f === 30 ? [['net', 'loaded', []]] : [], ...f === 60 ? [['skip']] : [], ...f % 2 ? [['net', 'input', [1, encodeInput(f, f * 4, stick(f + 60), 0)]]] : [], ...f === 380 ? [['net', 'nonsense', [1]]] : []], command = f => ({ ...stick(f), pilot: false });

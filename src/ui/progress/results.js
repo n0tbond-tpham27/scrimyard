@@ -7,7 +7,7 @@ import { Breaks } from '../../progress/index.js';
 /** Same four robots, same settings, new luck. spec = another robot for you. */
 export function runItBack(app, play, spec = null) {
   const S = prefs.setup, robots = play.sim.robots.map((r, i) => ({ spec: i ? r.spec : spec || r.spec, alliance: r.alliance, slot: r.slot, controller: i ? r.controller : 'player', ...(i && r.bot ? { bot: { level: r.bot.level, style: r.bot.style } } : {}) }));
-  return app.play({ mode: 'match', robots, rematch: true, start: S.start, turn: S.turn, options: { hiveCalibration: S.calibration, driverAuto: S.driveAuto, playerAuto: S.auto } });
+  return app.play({ mode: 'match', robots, rematch: true, start: S.start, turn: S.turn, options: { hiveCalibration: S.calibration } });
 }
 /** The quiet note after an hour. null when it is not due. */
 export function breakNote() { if (!Breaks.due()) return null; const e = h('div', { class: 'pgbreak', role: 'status' }, h('span', {}, 'You have been driving for an hour. This is a good place to stop, everything is saved.'), h('button', { type: 'button', onclick: () => { Breaks.dismiss(); e.remove(); } }, 'OK')); return e; }

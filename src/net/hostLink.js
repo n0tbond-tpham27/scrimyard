@@ -1,6 +1,6 @@
 // Host side of a running match: feeds the other players' sticks into the real simulation and publishes snapshots of it.
 import { DT } from '../shared/constants.js';
-import { makeAuto } from '../game/autos.js';
+import { DRIVE } from '../game/autos.js';
 import { BotDriver } from '../game/bots.js';
 import { DriverStats } from '../ui/stats.js';
 import { encodeSnap, decodeInput, packEvent, seqDiff, FLAG, EVENTS, MAX_BALLS } from './codec.js';
@@ -12,7 +12,7 @@ const IDLE = Object.freeze({ fwd: 0, strafe: 0, turn: 0, intake: 0, turret: 0, h
 const MECH = /^(wheel|intake|path|flywheel|turret|hood)/; // everything else is sent as a raw node angle
 
 export class HostLink {
-  /** seats: per robot {local, human, auto}; send({s,e}) publishes; loaded() true when every driver has the field on screen; hz: snapshots a second; reliable: nothing gets lost on the way, so events go out once */
+  /** seats: per robot {local, human}; what a robot does in AUTO stands with the robot (`auto`, game/match.js); send({s,e}) publishes; loaded() true when every driver has the field on screen; hz: snapshots a second; reliable: nothing gets lost on the way, so events go out once */
   constructor(sim, { seats, send, loaded = () => true, now = () => performance.now(), maxWait = 20, hz = SNAP_HZ, reliable = false }) {
     Object.assign(this, { sim, seats, send, loaded, now, maxWait }); this.every = Math.max(4, Math.round(1 / DT / hz)); this.reliable = reliable; this.told = 0; this.fullAt = -1; this.sum = ''; this.seq = 0; this.events = []; this.eid = 0; this.memo = new Map(); this.cursor = 0; this.over = false; this.bytes = 0;
     this.in = seats.map(fresh); this.keep = sim.robots.map(() => ({ ...IDLE }));
@@ -38,9 +38,9 @@ export class HostLink {
   /** the driver of robot i changed (rejoined after a reload): their counters start again */
   resetInput(i) { this.asked = 3; Object.assign(this.in[i], fresh()); }
   /** nobody drives robot i any more: an AI driver takes over (server) */
-  toBot(i, level = 'regional') { const { sim } = this, r = sim.robots[i], s = this.seats[i]; if (!s.human) return; s.human = false; Object.assign(this.keep[i], IDLE); r.controller = 'bot'; sim.match.drivers[i] = new BotDriver(sim, r, { level, style: 'offense' }, sim.match); }
+  toBot(i, level = 'regional') { const { sim } = this, r = sim.robots[i], s = this.seats[i]; if (!s.human) return; s.human = false; Object.assign(this.keep[i], IDLE); r.controller = 'bot'; const m = sim.match; m.drivers[i] = new BotDriver(sim, r, { level, style: 'offense' }, m); if (m.phase === 'auto' && !m.autos[i]) m.botAuto(i); /* the person drove in AUTO; a routine that runs goes on */ }
   /** and back */
-  toHuman(i) { const r = this.sim.robots[i]; this.resetInput(i); if (this.seats[i].human) return; this.seats[i].human = true; r.controller = 'player'; r.bot = null; r.pilot = null; r.cmd.pilot = false; this.sim.match.drivers[i] = null; }
+  toHuman(i) { const r = this.sim.robots[i]; this.resetInput(i); if (this.seats[i].human) return; this.seats[i].human = true; r.controller = 'player'; r.bot = null; r.pilot = null; r.cmd.pilot = false; const m = this.sim.match; m.drivers[i] = null; if (m.plan(r) === DRIVE) m.autos[i] = null; }
   before() {
     const { sim } = this; if (this.wantStart != null && sim.match.phase === 'pre' && (this.loaded() || this.now() - this.wantStart > this.maxWait * 1000)) this.realStart();
     sim.robots.forEach((r, i) => {
@@ -54,7 +54,7 @@ export class HostLink {
     if (sim.steps % 12 === 0) this.stats.sample(12 * DT); if (sim.steps % this.every === 0) this.publish();
   }
   onEvent(e) {
-    this.stats.event(e);     if (e.type === 'phase' && e.phase === 'auto') this.seats.forEach((s, i) => { if (s.human && s.auto) { try { this.sim.match.autos[i] = makeAuto(s.auto, this.sim, this.sim.robots[i]); } catch {} } });
+    this.stats.event(e);
     const p = packEvent(this.eid + 1, e); if (!p) return; this.eid++; this.events.push(p);
     if (e.type === 'matchEnd') { this.over = true; this.asked = 1; }
   }

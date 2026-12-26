@@ -14,13 +14,13 @@ Every robot has two public lists. A player drives a run, presses "Send to the le
 
 ## Rules
 - **Alone, and the same for everybody:** Red 1, usual starting place, official HIVE balance, fouls on, one seed for all in a round. With a partner and opponents the list would also show who had the luckier AI drivers, one check would cost four times as much, and weak phones would be left out. Versions of a robot (garage) are not used.
-- **Full match:** AUTO routine of your choice, then TELEOP. Own points minus the points your fouls gave away.
+- **Full match:** AUTO, driven by hand (the usual way, `auto: 'drive'`) or by a routine, then TELEOP. Own points minus the points your fouls gave away. Both ways stand on one list: everybody has the same choice, and the proof says which it was. What is pressed in AUTO is in the proof like the rest. Runs from before 26 December 2026 name a routine and are played again with it, so nothing on the lists changed and no new round was needed.
 - **Race to 3 TIPS:** no AUTO. Time from the start signal to the end of the third TIP; every foul point costs one second. About a minute, so it is played again and again. `race` in src/game/match.js ends the match.
 - One entry per person, robot and list: the best. Equal results: who sent first stands first.
-- **Does not count:** a pause (time to think), a RED CARD, TELEOP slower than 95 % of real time.
+- **Does not count:** a pause (time to think), a RED CARD, driving slower than 95 % of real time. Driving is TELEOP, and AUTO too for whoever drives it (`driven` in src/board/run.js).
 - **The Climb rating has no public list:** it depends on the opponents and lives on the device, where it can be edited.
 
-**Slow motion.** A proof holds steps, not seconds, so it cannot show how fast it was played. The page measures how long TELEOP took and writes that into the run. Honest pages are judged rightly; a changed page can write anything there.
+**Slow motion.** A proof holds steps, not seconds, so it cannot show how fast it was played. The page measures how long the driving took and writes that into the run. Honest pages are judged rightly; a changed page can write anything there.
 
 ## Can bots cheat?
 Yes. A checked run proves that the result is possible with these inputs in this simulation. It does not prove that a person gave them, live and at full speed. We looked at checks for "superhuman" inputs and left them out: a keyboard is always exact to the step, helpers aim perfectly, and a good player would be accused before a careful program is. What helps instead: the ten best runs of each list can be watched by everybody, one entry a person, and the owner can remove and block.

@@ -26,6 +26,8 @@ const share = (app, more) => { const a = Object.assign(Object.create(app), more)
 export const makePlay = (app, cfg) => new CouchPlay(app, cfg);
 
 export class CouchPlay extends Play {
+  /** A seat: that of its robot. The session as a whole has one only when nobody drives in AUTO. */
+  get routine() { const L = !this.host && this.seats; return !L ? super.routine : L.every(s => s.routine) ? L[0].routine : ''; }
   get solo() { return !this.cfg?.fixed; } // nobody else waits: AUTO may be skipped. fixed: not in a tournament, where every match is the same
   async build(onProgress) {
     this.real = this.app; await super.build(onProgress); const { app, cfg, sim } = this, C = cfg.couch; this.game = GAMES[C.game] || GAMES.match; this.split = !!C.split; let no = 0;
@@ -59,14 +61,14 @@ export class CouchPlay extends Play {
   command(dt) { for (const s of this.seats) B.command.call(s, dt); if (this.race && this.race.state !== 'go') for (const s of this.seats) Object.assign(s.me.cmd, { shoot: false, spin: false }); }
   nectarWaits() { for (const s of this.seats) B.nectarWaits.call(s); }
   checkReach() { for (const s of this.seats) B.checkReach.call(s); }
-  step(dt) { const t = this.sim.time; super.step(dt); this.race?.update(this.sim.time - t); if (this.legendT > 0 && (!this.race || this.race.state === 'go') && !['pre', 'auto', 'transition'].includes(this.sim.match.phase) && (this.legendT -= dt) <= 0) for (const s of this.seats) s.hud.legend.hidden = true; }
+  step(dt) { const t = this.sim.time; super.step(dt); this.race?.update(this.sim.time - t); if (this.legendT > 0 && (!this.race || this.race.state === 'go') && this.sim.match.phase !== 'pre' && this.driving && (this.legendT -= dt) <= 0) for (const s of this.seats) s.hud.legend.hidden = true; }
   cues() {
     super.cues(); for (const s of this.seats) { const v = Math.hypot(s.me.vel.x, s.me.vel.z), dv = (s.speed ?? v) - v; s.speed = v; if (dv > .45) { if (s.no) sfx.bump(dv * 2); s.app.input.rumble(Math.min(1, dv), 90); } }
   }
   /** What concerns one robot goes to its player, the rest to everybody. */
   event(e) {
     const T = e.type, s = this.bySim.get(e.robot ?? e.index), of = a => this.seats.filter(x => x.me.alliance === a), keep = () => this.stats.event(e), name = e.alliance === 'red' ? 'Red' : 'Blue';
-    if (T === 'phase' && ['auto', 'teleop'].includes(e.phase)) for (const x of this.seats) x.app.input.rpmTrim = 0;
+    if (T === 'phase') for (const x of this.seats) if (e.phase === 'auto' || e.phase === 'teleop' && x.routine) x.app.input.rpmTrim = 0;
     if (T === 'hiveTip') { keep(); const mine = of(e.alliance); sfx.tip(mine.length > 0); this.hud.toast(`${name} HIVE tipped, +20`, e.alliance); for (const x of this.seats) { const m = mine.includes(x); x.app.input.rumble(m ? .8 : .3, 260); if (m) x.hud.say(this.race ? 'TIP' : '+20', null, 900); } }
     else if (T === 'shot') { keep(); sfx.shot(s ? 1 : .4, this.sim.robots[e.robot ?? e.index]?.spec.shooter?.type === 'catapult'); s?.app.input.rumble(.35, 70, true); }
     else if (T === 'intake') { keep(); if (s) sfx.intake(); }
