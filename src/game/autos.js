@@ -12,7 +12,7 @@ export const AUTOS = [
   { id: 'preloads-park', name: 'Preloads + park', desc: 'Launch the 4 preloads, then finish partly inside the LOADING ZONE for AUTO PARK.' },
   { id: 'preloads-garden', name: 'Preloads + garden cycle', desc: 'Launch the preloads, collect the 4 POLLEN of the own GARDEN, launch those into the new upward CELL, park if time allows.' },
   { id: 'max-tips', name: 'Max tips', desc: 'Launch the preloads, empty the two FLOWERS on the own side, collect POLLEN from the TILES when that is quicker, and launch until time runs out. Parks at the end, unless the last seconds bring one more TIP.' },
-  { id: '4-tips', name: '4 TIPS (alone)', desc: 'A fixed plan for a robot that is alone: preloads, GARDEN, both FLOWERS and the POLLEN in the LOADING ZONE, then what the TIPS spilled. Three TIPS nearly always; Chilicola v2 often gets the fourth. Start at the audience wall beside the GARDEN. With a partner, or from far away, it runs "Max tips".' },
+  { id: '4-tips', name: '4 TIPS (alone)', desc: 'A fixed plan for a robot that is alone: preloads, GARDEN, both FLOWERS and the POLLEN in the LOADING ZONE, then what the TIPS spilled. Usually three TIPS; Chilicola v2 gets the fourth about one time in five. Start at the audience wall beside the GARDEN. With a partner, or from far away, it runs "Max tips".' },
   { id: 'leave', name: 'Leave only', desc: 'Drive off the wall and stop. 3 points.' },
 ];
 

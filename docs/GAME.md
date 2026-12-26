@@ -11,6 +11,7 @@ Rules source: Competition Manual TU14, sections 9-11. Everything runs headless a
 | pilot.js, nav.js | driving skills (planner, collect, shoot, empty a FLOWER, park) that write a command only |
 | bots.js | `BotDriver`, `LEVELS`, `STYLES` |
 | autos.js | `AUTOS`, `makeAuto(id, sim, robot)` |
+| fourtips.js, fourplans.js | the AUTO routine "4 TIPS (alone)" and its places per robot |
 | maxtips.js | the AUTO routine "Max tips": what to do next, `FlowerVisit` (one visit to a FLOWER) |
 | geom.js | plan-view geometry helpers |
 
@@ -80,6 +81,23 @@ With partner and opponents Hard this is also what the AI driver Hard gains: 13 Â
 
 `max-tips-4` in autos.js is the old routine, word for word. It is not in the list; src/board/run.js uses it to play leaderboard runs from before SIM 5 again.
 `node --import ./test/loader.mjs test/autos/study.mjs --seeds=0-3 --with=alone,worlds` prints the table for any copy of the game (`--app=`). `test/auto-flower.test.mjs` guards it.
+
+## AUTO "4 TIPS (alone)" (fourtips.js, plans in fourplans.js)
+A fixed order of trips for a robot without a partner, then a planner for the loose balls. With a partner, or started more than 1.2 m from the plan's place, it is "Max tips"; so it is when the plan cannot be finished any more.
+- Stages, one per TIP: preloads; GARDEN and the FLOWER at the rear wall; LOADING ZONE (the 4 POLLEN of the absent partner) and the FLOWER at the red wall; eight balls from the TILES (`trips`: the quickest order for all that is still needed, thought through again after every ball). A stage ends when enough weight is in the CELL or in the air; if a ball missed, `short` sends the robot back.
+- What saves time: launching on the way and out of the FLOWER, the wheel brought to its speed before the place is reached (`wheel`: it cannot brake), the lane beside the HIVE at full speed (`across`), and leaning up to 14 cm over the centre line for loose balls while no opponent is near (`over`; balls beyond the line are left alone, G402).
+- Places: search in the simulation (separable CMA-ES, start errors of about 1 cm and 1 degree). Four TIPS need 28 launches; the own half has 20 fresh POLLEN, so the last eight come out of earlier TIPS. That takes 16 s (median), and 14.5 s are left. This is the limit, not the launcher.
+
+Held-out matches, same seeds for both routines, alone, AUTO points without fouls:
+
+| | n | TIPS 2 / 3 / 4 | points | "Max tips" there |
+|---|---|---|---|---|
+| Chilicola v2 | 160 | 1 / 127 / 32 | 70.2 | 23 / 137 / 0, 64.1 |
+| Chilicola v2, two opponents Hard | 160 | 0 / 58 / 102 | 79.1 | 8 / 149 / 3, 66.7 |
+| VESPA | 120 | 25 / 95 / 0 | 61.8 | 40 / 80 / 0, 60.5 |
+| WXYZ Ri3D | 120 | 41 / 79 / 0 | 58.5 | 74 / 46 / 0, 54.7 |
+
+With an intake and a launcher that also take the own NECTAR, Chilicola v2 would get four TIPS in 85 of 160. More grip, a lighter robot or a higher top speed brought nothing that could be measured with the same plan. `test/four-tips.test.mjs` guards it.
 
 ## AI drivers
 Decision loop (`bots.js`): collect -> launch when full, when the load on board finishes the TIP, or when time is short -> park with a level-dependent margin. They plan for the CELL that will be up next (a TIP in progress, or one the partner is about to finish), hold fire when the CELL is already loaded, empty FLOWERS if the spec says `flower.extract` (pose from `flower.tip`/`pos`/`side`; the Robits side wheel only on the mecanum version, because a tank drive hits the ring first), release contact before a PIN counts, and keep off the opponents' NECTAR and (in AUTO) half.

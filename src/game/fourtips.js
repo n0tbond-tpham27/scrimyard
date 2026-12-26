@@ -4,7 +4,7 @@ import { MATCH } from '../shared/constants.js';
 import { FlowerVisit, maxTips, landed, warm, free, leg, floor } from './maxtips.js';
 import { TIP_MASS, launcherFor, upperOpening } from './pilot.js';
 import { solveFrom } from '../sim/aim.js';
-import { clamp, dist2, isNectar, wrap } from './geom.js';
+import { clamp, dist2, isNectar, toLocal, wrap } from './geom.js';
 import { PLANS } from './fourplans.js';
 
 const LAST = MATCH.AUTO - 0.3, ONE = 0.125;             // ONE: share of a TIP that a POLLEN brings
@@ -106,6 +106,8 @@ function trips(p, need, keep = null) {
   };
   if (n1 > 0) walk(r.pos.x, r.pos.z, r.yaw, 0, []); return best;
 }
+/** In front of the whole roller, which is wider than the mouth */
+function ahead(p, b) { const l = toLocal(p.robot, b.pos), x = l.x * p.front - p.mouthX; return x > -0.1 && x < 0.18 && Math.abs(l.z) < p.ext.halfW + 0.04; }
 /** To the other half of the FIELD: through the lane beside the HIVE at full speed, nose or tail first (sideways is slower). False when it is not in the way */
 function across(p, z, to = null) {
   const r = p.robot, s = Math.sign(r.pos.z), x = p.side * p.laneX; if (z * r.pos.z >= 0 || Math.abs(z) < 0.35 || p.sim.robots.some(o => o !== r && Math.abs(o.pos.x - x) < 0.5 && Math.abs(o.pos.z) < 0.9)) return false;
@@ -130,7 +132,7 @@ DO.loads = function* (p, most = 99) {
     }
     if (p.laneX && Math.abs(b.pos.z) > 0.45 && across(p, b.pos.z, b.pos.z > 0 ? -Math.PI / 2 : Math.PI / 2)) { fire(p); yield; continue; }
     const s = p.collect(b); fire(p); if (s) { trace(p, '   ' + s); b = null; }
-    if (p.over && p.sim.balls.list.some(q => q.state === 'free' && q.pos.x * p.side < 0.02 && p.inMouth(q, 0.14))) p.cmd.intake = 0; yield;       // a ball that lies on the other side stays there (G402)
+    if (p.over && p.sim.balls.list.some(q => q.state === 'free' && q.pos.x * p.side < 0.03 && q.pos.y < 0.2 && ahead(p, q))) p.cmd.intake = 0; yield;       // a ball that lies on the other side stays there (G402)
   }
   p.target = null; p.over = 0; p.acc = acc;
 };
