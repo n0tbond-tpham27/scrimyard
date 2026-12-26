@@ -26,7 +26,8 @@ export const mine = app => { const auto = app.autos?.some(a => a.id === prefs.se
 export function play(app, { over, back }) {
   const S = Store.standing(), m = nextMatch(S), me = mine(app), cfg = cfgOf(m, me), resolve = (id, v) => withVariant(getSpec(id), v), { robots, options } = setup(cfg, app.fieldData, resolve), R = { m, me, cfg, S, id: m.id, ended: false };
   return app.play({ mode: 'match', robots: robots.map(({ start, ...r }) => r), seed: m.seed, options, ranked: R, noRestart: true, leaveLabel: 'Leave the match',
-    onReady: p => attach(app, p, R), onEnd: p => over(finish(app, p, R), p), onLeave: () => { if (R.ended || !R.begun) return back(); if (R.over()) return app.resume(); /* played to the end: the result comes in a moment */ askLeave(app, R, back); } });
+    onReady: p => attach(app, p, R), onEnd: p => over(finish(app, p, R), p), onLeave: () => { if (R.ended || !R.begun) return back(); if (R.over()) return app.resume(); /* played to the end: the result comes in a moment */ askLeave(app, R, back); },
+    stake: () => !R.begun || R.ended || R.over() ? null : `Leaving is a loss: ${cost(R)} points.`, quit: () => { if (R.begun && !R.ended && !R.over()) lose(R); } }); // to a friend's lobby (ui/online/invites.js)
 }
 function attach(app, p, R) {
   const rec = R.rec = p.far ? p.far.record(R.cfg) : new Recorder(p.sim, R.cfg, () => p.manual || p.cmd), start = p.sim.match.start, step = p.step.bind(p), free = Store.hold(R.id); let last = 0, simAt = 0; R.real = R.sim = 0;
@@ -46,9 +47,10 @@ function finish(app, p, R) {
   Store.change(d => { if (!d.open[R.id]) out.voided = [...d.matches, ...d.voids].some(m => m.id === R.id) ? 'twice' : 'gone'; else if (slow) { out.voided = 'slow'; Book.drop(d, R.id, 'slow', at); } else Book.finish(d, R.id, { score, how: 'played', you, opp, card, pace: k < MARKED ? +k.toFixed(2) : 0 }, at); }); out.T = Store.standing(); out.line = out.voided ? null : out.T.log.find(l => l.id === R.id) || null; out.kept = Store.kept(); if (!out.line) { out.voided ||= 'gone'; out.replay = Promise.resolve(null); return out; }
   const rep = R.rec.replay({ id: R.id, at, build: BUILD, data: dataPrint(app.fieldData, p.sim.robots.map(r => r.spec)) }); out.replay = rep ? encode(rep).then(t => { Store.addTape(R.id, t); return t; }).catch(e => { console.warn('replay', e); return null; }) : Promise.resolve(null); return out;
 }
+const cost = R => Math.abs(Math.round(rate(R.S.me, R.m, 0).r) - Math.round(R.S.me.r)), lose = R => { R.ended = true; R.stop(); Store.change(b => { Book.finish(b, R.id, { score: 0, how: 'left', ...R.now() }, Date.now()); }); };
 /** Leaving is a loss, and that is said before, with the number. */
 function askLeave(app, R, back) {
-  const p = chance(R.S.me, R.m), d = Math.round(rate(R.S.me, R.m, 0).r) - Math.round(R.S.me.r); let done;
-  const go = () => { R.ended = true; R.stop(); Store.change(b => { Book.finish(b, R.id, { score: 0, how: 'left', ...R.now() }, Date.now()); }); done(); back(R.id); };
-  done = sheet('Leave the match?', [h('p', { class: 'lead' }, `Leaving counts as a loss. It costs you ${Math.abs(d)} points${R.S.games < 5 ? ' and one placement match' : ''}.`), h('p', {}, `You can pause as long as you like, nobody is waiting. You were expected to win ${pct(p)}, and the match is still open.`)], [btn('Leave and lose', go, { cls: 'flat' }), btn('Keep driving', () => { done(); app.resume(); }, { cls: 'go', ic: 'play' })]);
+  const p = chance(R.S.me, R.m); let done;
+  const go = () => { lose(R); done(); back(R.id); };
+  done = sheet('Leave the match?', [h('p', { class: 'lead' }, `Leaving counts as a loss. It costs you ${cost(R)} points${R.S.games < 5 ? ' and one placement match' : ''}.`), h('p', {}, `You can pause as long as you like, nobody is waiting. You were expected to win ${pct(p)}, and the match is still open.`)], [btn('Leave and lose', go, { cls: 'flat' }), btn('Keep driving', () => { done(); app.resume(); }, { cls: 'go', ic: 'play' })]);
 }

@@ -76,7 +76,7 @@ Everybody who is online is in exactly one lobby. After login that is your own.
 | Join in the friends list | yes, friends of any member | no |
 
 - An invite link opened by somebody without an account goes through sign-up and then into that lobby.
-- Invitations end after 60 seconds **(call)**. A full lobby says so.
+- Invitations end after 60 seconds **(call)**; during Solo a minute after the match, ten minutes at most. An online match is never disturbed: the invitation comes after it. A full lobby says so.
 - Joining a lobby whose members are in a match puts you in the lobby to wait. You cannot join another lobby during your own match.
 - The leader can kick, hand over the lead and make a new code. A kicked player needs a new invitation.
 - Leader gone: the member who has been there longest leads. A lost connection keeps the place for 30 seconds.

@@ -30,6 +30,7 @@ Modes start a session with `app.play(cfg)`; `app.play()` without one is an ordin
 | onReady(play) | after the scene is built, before the countdown. In practice the mode runs its own countdown |
 | onEnd(play) | returns the element to show instead of the results screen |
 | onLeave() | "Leave the field" in the pause menu. `leaveLabel`: another text for it, `noRestart`: no "Restart match" |
+| stake(), quit() | For a session that counts for something: what leaving costs now, as a short sentence, or null; and leaving without a question or another page. Used when somebody accepts an invitation from the field (`src/ui/online/invites.js`) |
 
 `play.placed()` tells the renderer that robots or balls were moved, so nothing slides.
 

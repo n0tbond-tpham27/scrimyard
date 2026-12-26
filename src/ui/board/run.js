@@ -18,7 +18,7 @@ export const robotOf = id => getSpec(id), autoOf = app => app.autos?.some(a => a
 export function play(app, board, go) {
   const cfg = makeCfg(board, go.robot || prefs.robot, autoOf(app), Store.get().season), { robots, seed, options } = setup(cfg, app.fieldData, robotOf), R = { cfg, id: newId(), real: 0, paused: 0, begun: false, ended: false }, again = () => play(app, board, go);
   return app.play({ mode: 'match', robots: robots.map(({ start, ...r }) => r), seed, options, title: 'board', noRestart: true, more: () => [btn('Start again', again, { ic: 'reset' })], leaveLabel: 'Leave the run',
-    onReady: p => attach(app, p, R), frail: () => R.begun && !R.ended && !R.paused && !R.over(), onPause: () => { if (R.begun && !R.ended && !R.over() /* the second and a half between the end and the results is no driving time any more */) R.paused++; }, onEnd: p => go.over(finish(app, p, R), p, again), onLeave: () => { R.ended = true; go.back(); } });
+    onReady: p => attach(app, p, R), frail: () => R.begun && !R.ended && !R.paused && !R.over(), onPause: () => { if (R.begun && !R.ended && !R.over() /* the second and a half between the end and the results is no driving time any more */) R.paused++; }, onEnd: p => go.over(finish(app, p, R), p, again), onLeave: () => { R.ended = true; go.back(); }, stake: () => R.ended || R.paused || R.over?.() ? null : 'This run will not count.', quit: () => { R.ended = true; } });
 }
 function attach(app, p, R) {
   R.rec = p.far ? p.far.record(R.cfg) : new Recorder(p.sim, R.cfg, () => p.manual || p.cmd); const race = R.cfg.board === 'race', step = p.step.bind(p), m = p.sim.match; let last = 0, simAt = 0, was = 0; R.over = () => m.phase === 'post';
