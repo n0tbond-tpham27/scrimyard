@@ -133,3 +133,30 @@ test('launch: nobody holds up a match for ever by dropping out', () => world(asy
   const [a, b] = [await enter('Ann'), await enter('Bob')]; for (const p of [a, b]) { p.S.inLobby('mode', { mode: 'ranked', format: '1v1' }); await until(() => p.S.lobby.format === '1v1'); p.S.inLobby('play'); } b.noLoad = true; await accept(a, b); await until(() => a.sim && b.g); const t = Date.now(), iv = setInterval(() => b.S.ws?.terminate(), 900);
   try { await until(() => srv.hub.mm.blocked(b.S.me, Date.now() / 1000) > 0, 9000); } finally { clearInterval(iv); } assert.ok(Date.now() - t < 7000); assert.equal(srv.hub.mm.blocked(a.S.me, Date.now() / 1000), 0);
 }, { load: 1, reconnect: 2 }));
+
+// ---- the seat after more than 30 s, and the pause of a host who is gone (the 30 s are 1 s here) ----
+const gone = async (p, s = 2.5) => { const dial = p.S.dial; p.S.dial = () => {}; p.S.ws.terminate(); await sleep(s * 1000); p.S.dial = dial; p.S.dial(); await until(() => p.S.up); };
+const practice = async (srv, enter, mode) => { const [a, b] = [await enter('Ann'), await enter('Bob')]; await together(a, b); const format = mode === 'quick' ? '2v2' : '1v1'; a.S.inLobby('mode', { mode, format }); await until(() => a.S.lobby.mode === mode && a.S.lobby.format === format); if (mode === 'private') a.S.inLobby('set', { set: { mode: 'practice' } }); await ready(a, b); a.S.inLobby('play'); if (mode === 'quick') { await until(() => a.S.queue); for (const l of Object.values(srv.hub.mm.q)) for (const t of l) t.since = Math.min(t.since, Date.now() / 1000 - 30); } await until(() => a.sim && b.sim); return [a, b]; };
+const sticks = async (a, b) => {
+  a.drive = false; const still = () => Object.assign(a.sim.robots[0].cmd, { fwd: 0, strafe: 0, turn: 0, shoot: false, autoAim: false }); const at = () => { const q = b.sim.robots[b.g.order.indexOf(a.g.order[0])].pos; return [q.x, q.z]; }, far = (x, y) => Math.hypot(x[0] - y[0], x[1] - y[1]);
+  still(); await sleep(1500); const p0 = at(); await sleep(1500); assert.ok(far(p0, at()) < 0.05, 'nobody else drives it'); const t = Date.now(), seen = []; await until(() => { const k = Math.floor((Date.now() - t) / 700) % 4; Object.assign(a.sim.robots[0].cmd, [{ fwd: 1, strafe: 0 }, { fwd: -1, strafe: 0 }, { fwd: 0, strafe: 1 }, { fwd: 0, strafe: -1 }][k]); seen.push(far(p0, at())); return seen.at(-1) > 0.2; }, 9000, 'the robot answers to the sticks').catch(e => { throw new Error(e.message + ` moved ${Math.max(...seen)} newest ${a.sim.newest?.t} me ${a.sim.me} up ${a.S.up} room ${a.S.room?.st} hold ${a.sim.hold}`); });
+};
+test('seat: back after more than 30 s in a private match, the robot is theirs again, also a second time', () => world(async (srv, enter) => {
+  const [a, b] = await practice(srv, enter, 'private'); const r = [...srv.hub.matches.values()][0]; await until(() => r.run.going);
+  for (let i = 0; i < 2; i++) { await gone(b); await until(() => !r.run.left.size && !r.run.bots.size && b.S.room?.st === 'match', 8000, 'seat back'); await until(() => a.S.lines.filter(l => /Bob.* is back\./.test(l.text)).length === i + 1, 8000, 'X is back'); }
+  await sticks(b, a);
+  b.S.leaveRoom(); await until(() => r.run.left.size); await gone(b); await sleep(500); assert.equal(b.S.room, null, 'left is left'); assert.equal(r.run.bots.size, 1);
+}, { reconnect: 1 }));
+test('seat: back after more than 30 s in quick play, after a page reload too', () => world(async (srv, enter) => {
+  const [a, b] = await practice(srv, enter, 'quick'); const r = [...srv.hub.matches.values()][0]; await until(() => r.run.going);
+  b.stop(); await until(() => r.run.left.get(b.S.me) === 'lost', 8000); const c = await enter('Bob', { disk: b.disk }); await until(() => c.sim, 8000, 'the field again'); assert.ok(!r.run.left.size && !r.run.bots.size); assert.equal(c.g.role, 'driver'); assert.equal(a.S.room.st, 'match');
+}, { reconnect: 1 }));
+test('seat: ranked stays as it is, left is left', () => world(async (srv, enter) => {
+  const [a, b] = [await enter('Ann'), await enter('Bob')]; for (const p of [a, b]) { p.S.inLobby('mode', { mode: 'ranked', format: '1v1' }); await until(() => p.S.lobby.format === '1v1'); p.S.inLobby('play'); } await accept(a, b); await until(() => a.sim && b.sim); const r = [...srv.hub.matches.values()][0], run = r.run; await until(() => run.going);
+  await gone(b); await sleep(500); assert.equal(run.left.get(b.S.me), 'lost'); assert.equal(srv.hub.people.get(b.S.me).room, null);
+}, { reconnect: 1 }));
+test('seat: the host pauses and is gone, the match goes on and the next host has the buttons', () => world(async (srv, enter) => {
+  const [a, b] = await practice(srv, enter, 'private'); const r = [...srv.hub.matches.values()][0]; await until(() => r.run.going);
+  a.S.pause(true); await until(() => b.S.room.paused); const dial = a.S.dial; a.S.dial = () => {}; a.S.ws.terminate(); await until(() => b.S.isHost && !b.S.room.paused, 8000, 'pause lifted'); b.S.pause(true); await until(() => r.paused);
+  a.S.dial = dial; a.S.dial(); await until(() => r.people.has(srv.hub.people.get(a.S.me)) && a.S.room.host === b.S.me, 8000); assert.equal(a.S.isHost, false); assert.equal(r.paused, true, 'the new host decides'); b.S.pause(false); await until(() => !a.S.room.paused);
+}, { reconnect: 1 }));

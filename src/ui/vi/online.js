@@ -413,6 +413,7 @@ export default {
   'You left the room.': 'Bạn đã rời phòng.',
   '{a} left.': '{a} đã rời đi.',
   '{a} is back.': '{a} đã quay lại.',
+  'The host left, so the match goes on.': 'Chủ phòng đã rời đi, nên trận chơi tiếp.',
   'Good luck!': 'Chúc may mắn!',
   'Wait for me': 'Chờ mình với',
   'I tip, you feed': 'Mình lật, bạn đưa bóng',
