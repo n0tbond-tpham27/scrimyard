@@ -22,3 +22,6 @@ An ordinary match and a rematch get the one-more-match screen (`matchResults`), 
 
 ## Tests
 `node --import ./test/loader.mjs --test test/progress.test.mjs` (logic), `test/progress-sim.test.mjs` (real sim). `test/progress-lab.mjs red1,red2,blue1,blue2 level seed` prints what the observer sees in a bot match.
+
+## Old saves and the data file
+Before a newer version writes over an older progress, records or tournament save for the first time, the old text is copied once to the same key with `.old` (`src/shared/keep.js`; looks: `.look`, ghosts: `.ghosts` in `biobuzz-drive.progress.v1.old`). Settings, Game: "Save my data to a file" holds every `biobuzz-drive.` key except the two of the online account (`.server`, `.online`). Films of matches (IndexedDB) are not in the file.

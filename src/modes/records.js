@@ -3,10 +3,11 @@ import { compactMatch, cycles, other } from './summary.js';
 import { whole } from './event.js';
 import { isObj } from '../shared/merge3.js';
 import { verdict } from '../shared/verdict.js';
+import { keepOld } from '../shared/keep.js';
 const KEY = 'biobuzz-drive.records.v1', EVENT = 'biobuzz-drive.event.v1', KEEP = 50, TOP = 20;
 let mem = {}; const stuck = new Set(); // fallback when localStorage is not available; stuck: what did not fit into it any more
 const read = k => { if (stuck.has(k)) return mem[k]; try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : mem[k] ?? null; } catch { return mem[k] ?? null; } };
-const write = (k, v) => { mem[k] = v; try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); stuck.delete(k); return true; } catch { stuck.add(k); return false; } };
+const write = (k, v) => { mem[k] = v; if (k === KEY && !keepOld(k, o => 'drills' in o)) { stuck.add(k); return false; } try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); stuck.delete(k); return true; } catch { stuck.add(k); return false; } };
 
 const blank = () => ({ v: 1, next: 1, matches: [], top: [], robots: {} });
 const num = v => typeof v === 'number' && isFinite(v), int = v => Number.isInteger(v) && v >= 0, goodMatch = e => isObj(e) && typeof e.robot === 'string' && ['red', 'blue'].includes(e.alliance) && isObj(e.red) && isObj(e.blue) && [e.you, e.opp, e.margin, e.at, e.red.total, e.blue.total].every(num) && Array.isArray(e.opps) && e.opps.every(isObj) && (e.partner == null || isObj(e.partner));

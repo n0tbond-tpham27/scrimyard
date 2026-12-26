@@ -223,6 +223,7 @@ export function whole(T) {
   try {
     if (!obj(T) || T.v !== V || typeof T.id !== 'string' || !/^t\w{1,40}$/.test(T.id) || ![T.made, T.at, T.seed, T.rs, T.done].every(num) || !obj(T.opts) || !list(T.teams, t => obj(t) && typeof t.name === 'string' && typeof t.robot === 'string' && t.robot.length < 49 && num(t.sort), 2 * MAX) || T.teams.length < MIN || T.teams.some((t, i) => t.id !== i)) return false;
     const n = T.teams.length, o = T.opts, id = x => Number.isInteger(x) && x >= 0 && x < n, seat = x => x === AI || id(x), d = x => x == null || Array.isArray(x) && x.length <= 6 && x.every(num), kind = o.kind;
+    if (kind === 'duel' && !ALONE.includes(o.what)) o.what = 'race'; // an older version left the unused Task of a drive-off
     if (!['solo', 'duel'].includes(kind) || typeof o.robot !== 'string' || o.robot.length > 48 || !ALONE.includes(o.what) || ![1, 2, 3].includes(o.rounds) || !['match', 'tips'].includes(o.game) || ![1, 2].includes(o.size) || !Number.isInteger(o.each) || o.each < 1 || o.each > 9 || !LEVELS.includes(o.bots) || !FINALS.includes(o.finals)) return false;
     for (const t of T.teams) { t.name = cleanName(t.name) || `Player ${t.id + 1}`; t.in = t.in !== false; t.dev = typeof t.dev === 'string' ? t.dev.slice(0, 90) : ''; }
     if (kind === 'solo') return list(T.runs, r => obj(r) && id(r.p) && Number.isInteger(r.r) && r.r >= 0 && r.r < o.rounds && (r.res == null || obj(r.res) && num(r.res.v) && num(r.res.at) && d(r.res.d)));
