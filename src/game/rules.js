@@ -31,6 +31,9 @@ export class PinCounter {
   }
 }
 
+/** Whole seconds a PIN has lasted -> seconds left until the next MAJOR; 0 = one is called right now. */
+export const pinLeft = count => (3 - count % 3) % 3;
+
 export class Rules {
   constructor(match) { this.match = match; this.sim = match.sim; this.half = fieldHalf(this.sim); this.reset(); }
   reset() {
@@ -218,6 +221,7 @@ export class Rules {
       if (Math.floor(pin.count) > before && !pin.over) this.sim.emit('pin', { pinner: pin.pinner.index, pinned: pin.pinned.index, count: Math.floor(pin.count) });
       for (let i = 0; i < due; i++) this.call('G421', { robot: pin.pinner, level: 'MAJOR', text: `pinned an opponent for more than ${3 * (pin.fouls - due + i + 1)} s` });
     }
+    for (const p of this.pins) if (p.over) this.squeeze.delete(p.pinner.index + '>' + p.pinned.index);     // its seconds are paid: a new PIN starts from nothing
     this.pins = this.pins.filter(p => !p.over);
   }
   /** The robot that reaches further over the centre line is the one hitting the other on its own side. */

@@ -70,6 +70,7 @@ export default {
   'Back on its wheels': 'Đã đứng lại trên bánh',
   'Jam. Hold {k} to clear it.': 'Kẹt bóng. Giữ {k} để gỡ.',
   'You are being pinned, {a} s': 'Bạn đang bị PIN, {a} giây',
+  'You are pinning. Back off: {a} s': 'Bạn đang PIN đối thủ. Lùi ra: {a} giây',
   'NECTAR in your LOADING ZONE, {a} left': 'NECTAR trong LOADING ZONE của bạn, còn {a}',
   '{a} wins': '{a} thắng',
   '{a} camera': 'Camera {a}',

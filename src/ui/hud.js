@@ -51,6 +51,11 @@ export class Hud {
     const e = h('div', { class: 'toast ' + cls }, text); this.toastBox.prepend(e); while (this.toastBox.children.length > (view.H < 520 ? 2 : view.W < 720 ? 3 : 6)) this.toastBox.lastChild.remove(); this.fit();
     setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 320); }, ms);
   }
+  /** The pinner's own warning: one line that is updated in place. It stays visible under a foul card and goes away when no new second is counted. left = 0: gone now. */
+  pinWarn(left) {
+    clearTimeout(this.pt); if (!left) { this.pinEl?.remove(); this.pinEl = null; return; }
+    if (!this.pinEl) this.root.append(this.pinEl = h('div', { class: 'pinwarn', role: 'alert' })); this.pinEl.textContent = say(`You are pinning. Back off: ${left} s`); this.pt = setTimeout(() => this.pinWarn(0), 1300);
+  }
   /** Who fouled whom, large enough to read at a glance. */
   foul(who, whom, alliance, rule, text, points) {
     this.foulCard?.remove(); this.root.classList.add('busy'); clearTimeout(this.ft); this.ft = setTimeout(() => { this.root.classList.remove('busy'); const l = this.late || []; this.late = null; for (const t of l) this.toast(...t); }, 4200); const e = this.foulCard = h('div', { class: 'foulcard ' + alliance, role: 'alert' }, h('b', {}, whom ? `${who} fouled ${whom}` : `Foul on ${who}`), h('span', {}, `${text.charAt(0).toUpperCase()}${text.slice(1)} (${rule})`), points ? h('strong', {}, `+${points} ${alliance === 'red' ? 'Blue' : 'Red'}`) : ''); this.mid.append(e); setTimeout(() => e.remove(), 4200);
