@@ -1,11 +1,9 @@
-// Storage behind one small interface. SQLite through node:sqlite when this Node has it (22.5 or newer), otherwise an append-only JSON log.
+// Storage behind one small interface. SQLite through node:sqlite when this Node has it (22.13 or newer), otherwise an append-only JSON log.
 import fs from 'node:fs';
-import path from 'node:path';
+import { openFolder } from './open.js';
 
-export async function openStore(dir, { kind = 'auto' } = {}) {
-  if (dir) fs.mkdirSync(dir, { recursive: true }); if (kind !== 'json') { try { const { DatabaseSync } = await import('node:sqlite'); return new SqliteStore(new DatabaseSync(dir ? path.join(dir, 'scrimyard.db') : ':memory:')); } catch (e) { if (kind === 'sqlite') throw e; } }
-  return new JsonStore(dir ? path.join(dir, 'scrimyard.jsonl') : null);
-}
+/** make, sqlite: see openFolder in open.js, which holds the rule when the server must not start */
+export async function openStore(dir, opts = {}) { return openFolder(dir, opts, SqliteStore, JsonStore); }
 const REC = { r: 1500, rd: 350, vol: 0.06, games: 0, wins: 0, losses: 0, ties: 0, at: 0, pts: null, shield: 0, peak: null }, MORE = { accounts: { team: 'INTEGER', country: 'TEXT', username: 'TEXT', temp: 'INTEGER DEFAULT 0' }, ratings: { pts: 'REAL', shield: 'INTEGER DEFAULT 0', peak: 'REAL' } }; // columns that came later: added to an old database on start
 const FIELDS = 'r,rd,vol,games,wins,losses,ties,at,pts,shield,peak';
 
