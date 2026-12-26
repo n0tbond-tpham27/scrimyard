@@ -5,10 +5,11 @@ import { createHash, randomInt } from 'node:crypto';
 import * as Book from '../../src/ranked/book.js';
 import { propose, chance, cfgOf } from '../../src/ranked/match.js';
 import { decode, SIM, OLD } from '../../src/ranked/replay.js';
+import { AUTOS } from '../../src/game/autos.js';
 import { PLACEMENT, tier } from '../../src/ranked/rating.js';
 
 export const LADDER = 'solo', LIMIT = { early: 150e3 /* ms: a match takes 158 s, nobody can send it sooner */, late: 45 * 60e3, code: 200000, waiting: 40, perHour: 40 };
-const say = (code, text) => Object.assign(new Error(text), { say: true, code }), AUTO = /^[\w-]{1,32}$/, hash = s => createHash('sha256').update(s).digest('hex');
+const say = (code, text) => Object.assign(new Error(text), { say: true, code }), hash = s => createHash('sha256').update(s).digest('hex');
 
 /** Plays replays again, one after the other, away from the threads that run live matches. */
 export class Verifier {
@@ -38,7 +39,7 @@ export class SoloRanked {
   /** From here on it counts. The robot and the AUTO routine are fixed now. */
   start(id, { match, robot, variant, auto } = {}) {
     const t = this.now(), h = (this.tries.get(id) || []).filter(x => t - x < 3600e3); if (h.length >= this.L.perHour) throw say(429, 'That is a lot of matches in one hour. Take a break.'); const d = this.tidy(id, this.doc(id)); if (Object.keys(d.open).length) throw say(409, 'A ranked match of yours is still open.'); if (!d.next || d.next.id !== match) throw say(409, 'This match is not yours any more.');
-    if (typeof robot !== 'string' || !this.content.resolve(robot, variant)) throw say(400, 'This server does not have that robot.'); if (typeof auto !== 'string' || !AUTO.test(auto)) throw say(400, 'Unknown AUTO routine.'); const own = this.content.resolve(robot, variant).variant; h.push(t); this.tries.set(id, h); const me = { robot, ...(own ? { variant: own } : null), auto }, m = d.next; Book.begin(d, { ...m, ...me }, t); this.store.meta('solo:' + id, d); return { cfg: cfgOf(m, me) };
+    if (typeof robot !== 'string' || !this.content.resolve(robot, variant)) throw say(400, 'This server does not have that robot.'); if (!AUTOS.some(a => a.id === auto)) throw say(400, 'Unknown AUTO routine.'); const own = this.content.resolve(robot, variant).variant; h.push(t); this.tries.set(id, h); const me = { robot, ...(own ? { variant: own } : null), auto }, m = d.next; Book.begin(d, { ...m, ...me }, t); this.store.meta('solo:' + id, d); return { cfg: cfgOf(m, me) };
   }
   leave(id, { match } = {}) { const d = this.doc(id); if (!d.open[match] || this.busy.has(match)) throw say(409, 'This match is not open.'); Book.finish(d, match, { score: 0, how: 'left' }, this.now()); return { me: this.view(id, this.save(id, d)) }; }
   /** The inputs of a finished match. Answers when the server has played it again: {ok, result, me}. */

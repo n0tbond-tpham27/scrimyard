@@ -1,5 +1,5 @@
 // Draft screens: ban vote, then four unique picks, then the match.
-import { h, btn, segmented, show, page, launch, seats, resultsWith, autoPick, robotPic, robotName, getSpec, allSpecs, mySpec, prefs, LEVEL, LEVELS } from './common.js';
+import { h, btn, segmented, show, page, launch, seats, resultsWith, autoSelect, robotPic, robotName, getSpec, allSpecs, mySpec, prefs, LEVEL, LEVELS } from './common.js';
 import * as D from '../../modes/draft.js';
 import * as Rec from '../../modes/records.js';
 import { withVariant } from '../../render/assets.js';
@@ -10,7 +10,7 @@ function setup(app) {
   clearTimeout(timer); const start = () => { chosen = null; board(app, D.createDraft({ seed: Math.random() * 2 ** 31 | 0, robots: allSpecs().map(s => s.id), you: S.you, level: S.level, ban: S.ban })); };
   return show(app, page('Draft a match', () => app.go('menu'), h('div', { class: 'body narrow scroll' }, h('p', { class: 'lead' }, allSpecs().length < 4 ? 'Four drivers choose from one pool. When every robot is taken, all of them can be picked again.' : 'Four drivers choose from one pool. No robot is used twice, so an early pick matters.'),
     segmented('Your seat, in pick order', D.SEATS.map((s, i) => [i, D.seatName(i), s[0]]), S.you, v => { S.you = +v; }), segmented('Skill of the other drivers', LEVELS, S.level, v => { S.level = v; }),
-    D.canBan(allSpecs()) && segmented('Bans', [['yes', 'Vote two robots out'], ['no', 'No bans']], S.ban ? 'yes' : 'no', v => { S.ban = v === 'yes'; }), autoPick(app)), btn('Start draft', start, { cls: 'go big' }), 'evnew'));
+    D.canBan(allSpecs()) && segmented('Bans', [['yes', 'Vote two robots out'], ['no', 'No bans']], S.ban ? 'yes' : 'no', v => { S.ban = v === 'yes'; }), autoSelect(app)), btn('Start draft', start, { cls: 'go big' }), 'evnew'));
 }
 function board(app, d) {
   clearTimeout(timer); const banning = d.stage === 'ban', over = d.stage === 'done', mine = banning || D.turn(d) === d.you, can = banning ? d.robots : over ? [] : D.free(d); if (mine && !can.includes(chosen)) chosen = banning ? can.find(id => id !== prefs.robot) : can.includes(prefs.robot) ? prefs.robot : can[0];

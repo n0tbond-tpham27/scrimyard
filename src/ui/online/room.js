@@ -1,6 +1,7 @@
 // The room screen, the same for rooms of the hosting site (OnlineSession), rooms on a server (ServerSession) and rooms between browsers (P2PSession, transport 'p2p').
 import { h, btn, segmented, select, toggle } from '../dom.js';
 import { prefs, save, isTouch } from '../store.js';
+import { autoSelect } from '../autoPick.js';
 import { LEVELS, SEATS } from '../../net/shared.js';
 import { invite as friendsInvite } from './invite.js';
 import { act, steady, chatBox, overlay, seatName, LEVEL, robotName, robotList, top, remember } from './common.js';
@@ -8,7 +9,7 @@ import { act, steady, chatBox, overlay, seatName, LEVEL, robotName, robotList, t
 /** ctx: {app, onStart, quit()}; returns a function that takes the screen down */
 export function roomScreen(root, S, { app, onStart, quit }) {
   const off = [], server = S.transport === 'server', p2p = S.transport === 'p2p', strong = server || p2p, seats = h('div', { class: 'on-seats' }), watch = h('div', { class: 'on-watch' }), foot = h('div', { class: 'bar' }), host = h('div', { class: 'grp' }), mine = h('div', { class: 'grp' }), specs = robotList(); let dead = false, sig = '';
-  mine.append(select('Your robot', specs, S.profile.robot, v => { prefs.robot = v; save(); S.setProfile({ robot: v, variant: prefs.variant[v] || '' }); app.preload?.(v); }), select('Your AUTO routine', (app.autos || []).map(a => [a.id, a.name]), S.profile.auto, v => { prefs.setup.auto = v; save(); S.setProfile({ auto: v }); }));
+  mine.append(select('Your robot', specs, S.profile.robot, v => { prefs.robot = v; save(); S.setProfile({ robot: v, variant: prefs.variant[v] || '' }); app.preload?.(v); }), autoSelect(app, v => S.setProfile({ auto: v }), S.profile.auto));
   const copy = p2p ? null : btn('Copy code', async () => { let ok = false; try { await navigator.clipboard.writeText(S.code); ok = true; } catch {} copy.lastChild.textContent = ok ? 'Copied' : 'Share ' + S.code; }, { cls: 'flat', ic: 'link' }), quick = server && S.kind === 'casual';
   const invite = p2p ? S.isHost && friendsInvite(S, app, off) : server && !quick && h('details', { class: 'on-inv' }, h('summary', {}, 'Invite with a QR code'), h('img', { alt: `QR code that opens room ${S.code}`, width: 220, height: 220, loading: 'lazy', src: './qr.svg?join=' + S.code }), h('p', { class: 'hint' }, 'Scan it with a phone on the same network, or type the address and the code.'));
   root.classList.add('on-room-screen'); root.replaceChildren(top(quick ? 'Quick play' : 'Room', quit, ...(quick ? [] : [h('b', { class: 'on-big', 'aria-label': 'Room code ' + S.code.split('').join(' ') }, S.showCode || S.code), copy])), h('div', { class: 'on-main scroll' }, p2p && invite, seats, h('div', { class: 'two' }, mine, host), watch, !p2p && invite), chatBox(S, off), foot);

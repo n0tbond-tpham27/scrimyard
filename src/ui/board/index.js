@@ -2,7 +2,7 @@
 import { h, btn, icon, segmented, select, page, sheet, show as mount, styles, day, nth, out, robotName, getSpec, allSpecs, prefs, savePrefs } from './kit.js';
 import { BOARDS, LIMITS, TIPS, boardOf, roundOf, show } from '../../board/rules.js';
 import * as Book from '../../board/book.js'; import * as Store from '../../board/store.js'; import * as Net from '../../board/net.js';
-import { play, autoOf } from './run.js'; import { after } from './after.js'; import { send } from './send.js'; import { share } from './card.js';
+import { play } from './run.js'; import { autoSelect } from '../autoPick.js'; import { after } from './after.js'; import { send } from './send.js'; import { share } from './card.js';
 
 const V = { board: 'full', tab: 'list', round: 0, robot: null };
 const start = async (app, b) => {
@@ -23,7 +23,7 @@ export async function open(app, { robot = prefs.robot } = {}) {
     const mine = h('div', { class: 'bdmine' }, h('small', {}, `Your best with ${robotName(V.robot)}`), run ? [h('b', {}, show(V.board, run.v), u && h('i', {}, u)), h('p', {}, p?.on ? `${nth(p.n)} on the leaderboard` : run.sent ? `Sent on ${day(run.sent)}. The answer is on GitHub, the list follows within 10 minutes.` : L && L.state !== 'off' && (l.length || L.state === 'none') ? l.length ? `Not sent. It would be ${nth(p.n)}.` : 'Not sent. It would be the first.' : `${day(run.at)}, kept on this device`),
       h('div', { class: 'bdrow' }, conf.open && !p?.on && run.code && btn(run.sent ? 'Send again' : 'Send it', () => send(app, run, draw), { cls: run.sent ? 'flat' : '' }), btn('Share', () => share({ ...run, best: true }), { cls: 'flat' }))]
       : [h('b', { class: 'none' }, 'No run yet'), h('p', {}, old ? `Before the last new round: ${show(V.board, old.v)}${u}.` : V.board === 'full' ? 'Two and a half minutes, alone on the field.' : 'About a minute, alone on the field.')]);
-    const auto = V.board === 'full' && select('Your AUTO routine', (app.autos || []).map(a => [a.id, a.name]), autoOf(app), v => { prefs.setup.auto = v; savePrefs(); });
+    const auto = V.board === 'full' && autoSelect(app);
     return [h('div', { class: 'two' }, select('Robot', allSpecs().map(s => [s.id, s.name]), V.robot, v => { V.robot = v; if (!app.lobbyHome) prefs.robot = v; /* there Equip decides */ V.round = 0; savePrefs(); app.preload?.(v); load(); }), auto || h('span', {})), segmented('Board', BOARDS.map(b => [b.id, b.name]), V.board, v => { V.board = v; draw(); }), h('p', { class: 'hint' }, B.line), mine].filter(Boolean);
   };
   const right = () => [segmented('Show', [['list', 'List'], ['rules', 'Rules']], V.tab, v => { V.tab = v; draw(); pane.scrollTop = 0; }), ...(V.tab === 'rules' ? rules(app, conf) : table())];
@@ -40,7 +40,7 @@ export async function open(app, { robot = prefs.robot } = {}) {
 function rules(app, conf) {
   const li = (b, t) => h('li', {}, h('b', {}, b + ' '), t);
   return [h('ul', { class: 'bdrules' }, li('Each robot has its own lists.', 'You are on each of them once, with your best run.'), li('The same for everybody:', 'you drive alone, from the same place, on the same field, with the same luck. Official HIVE balance, fouls on.'),
-    li('Full match:', 'AUTO runs the routine you chose, then you drive for two minutes. Your points count. Points that your fouls would give to the other side are taken off.'), li(`Race to ${TIPS} TIPS:`, 'no AUTO. The clock runs from the start signal until your HIVE has tipped for the third time. Every foul point costs one second.'),
+    li('Full match:', 'you drive in AUTO and TELEOP, or a routine you chose runs in AUTO. Both stand on the same list, because everybody may choose. Your points count. Points that your fouls would give to the other side are taken off.'), li(`Race to ${TIPS} TIPS:`, 'no AUTO. The clock runs from the start signal until your HIVE has tipped for the third time. Every foul point costs one second.'),
     li('Allowed:', 'auto-aim, the FLOWER helper, field centric driving, every camera, keyboard, controller and touch.'), li('Does not count:', 'a run with a pause, a RED CARD, or on a device that is too slow and plays in slow motion (below 95 % of real speed).'),
     li('A new round', 'starts when an update changes how robots drive, or with a new season. The old lists stay readable.')), h('h3', { class: 'bdh' }, 'Is it fair?'),
   h('p', {}, 'Every run that is sent is played again from its inputs before it gets on a list. So every result is really possible, and nobody can type one in. What this cannot show is who gave the inputs: a program could have, or a page that was changed to run slowly. If a run looks wrong to you, watch it and tell us.'),

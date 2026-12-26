@@ -14,7 +14,8 @@ export class Run {
     play.event = e => { event.call(play, e); onEvent(e); }; play.step = dt => { step.call(play, dt); onStep(dt); }; play.dispose = () => { onEnd(); dispose.call(play); };
     if (this.free) guard(this.practiceTools)();
   }
-  get legal() { return !this.sim.match.opts?.driverAuto && !this.play.skipped; }
+  /** AUTO was played, by the driver or by a routine, and not skipped. */
+  get legal() { return !this.play.skipped; }
   event(e) {
     if (e.type === 'phase' && e.phase === 'transition') this.obs.autoEnd(); this.obs.event(e); Replay.spot(this.buffer, e, this.obs);
   }

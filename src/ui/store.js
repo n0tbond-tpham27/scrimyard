@@ -24,10 +24,10 @@ export const ACTIONS = {
   axX: 'Strafe axis', axY: 'Drive axis', axTurn: 'Turn axis',
 };
 const DEF = {
-  keys: 2, /* which set of default keys and buttons these settings were made with (saved.js, renew) */ oldPlaces: false, oldTop: [], /* which of e1 and e3 (Intake, Aim) had been moved while they stood at the top left: those are measured from there */ /* touch buttons were moved while there were three beside Shoot: those stay where they are */
+  keys: 2, /* which set of default keys and buttons these settings were made with (saved.js, renew) */ hands: 1, /* these settings know that driving in AUTO is the default (saved.js, handsOn) */ oldPlaces: false, oldTop: [], /* which of e1 and e3 (Intake, Aim) had been moved while they stood at the top left: those are measured from there */ /* touch buttons were moved while there were three beside Shoot: those stay where they are */
   lang: '', /* the language that was chosen: en or vi; empty: not chosen (lang.js) */
   robot: 'lambdabot', variant: {}, garageFilter: 'all',
-  setup: { mode: 'match', practiceBots: false, alliance: 'red', slot: 1, start: null, turn: 0, auto: '', driveAuto: false, partner: 'auto', partnerLevel: 'regional', opp1: 'auto', opp2: 'auto', oppLevel: 'regional', defence: 'none', calibration: 'official' },
+  setup: { mode: 'match', practiceBots: false, alliance: 'red', slot: 1, start: null, turn: 0, auto: 'drive', /* an AUTOS id (game/autos.js); 'drive': no routine, the player drives in AUTO */ partner: 'auto', partnerLevel: 'regional', opp1: 'auto', opp2: 'auto', oppLevel: 'regional', defence: 'none', calibration: 'official' },
   view: { camera: 'driver', centric: 'field', map: !(matchMedia('(pointer: coarse)').matches || innerWidth < 760), telemetry: false, path: true, fov: 66, seat: 'auto', fps: false, odds: false },
   replay: { camera: 'broadcast', jump: 'main', slow: true },
   audio: { volume: 0.6, mute: false, music: true, musicVolume: 0.5 },

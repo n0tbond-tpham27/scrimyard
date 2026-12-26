@@ -15,6 +15,8 @@ import { buildTouch } from './touch.js';
 import { Coach } from './coach.js';
 import { DriverStats, stationName } from './stats.js';
 import { lineUp } from './startSpots.js';
+import { autoOf } from './autoPick.js';
+import { sideOf } from '../game/geom.js';
 import { plateNumber } from './specs.js';
 import { prefs, save, isTouch } from './store.js';
 import { sfx, drone, hush } from './audio.js';
@@ -58,14 +60,15 @@ export class Play {
   constructor(app, cfg = null) { this.app = app; this.cfg = cfg; /* set by a mode (docs/MODES.md), null for an ordinary match */ this.acc = 0; this.paused = true; this.manual = null; this.fps = 60; this.simMs = 0; this.slowFor = 0; this.fN = this.saidT = this.hintT = 0; }
   async build(onProgress) {
     const { app } = this, wait = app.gate?.wait || (p => p) /* ends with an error when the player cancels */, game = this.online = this.cfg?.online || null; if (game) this.cfg = { mode: game.mode, robots: game.robots, watch: game.role === 'spectator', noReset: !game.host, online: game, ...(game.onEnd && { onEnd: game.onEnd }), ...(game.onLeave && { onLeave: game.onLeave, leaveLabel: 'Leave the match' }) }; // a match found by the server has a screen of its own afterwards
-    const { cfg } = this, S = cfg ? { ...prefs.setup, mode: cfg.mode, alliance: cfg.robots[0].alliance, slot: cfg.robots[0].slot, driveAuto: false } : app.coaching ? { ...prefs.setup, mode: 'practice', practiceBots: false, slot: 1, start: null, turn: 0, calibration: 'official' } : app.trying ? { ...prefs.setup, mode: 'practice' } : prefs.setup, me = cfg ? cfg.robots[0].spec : withVariant(getSpec(prefs.robot), prefs.variant[prefs.robot]), all = allSpecs(), bag = [], any = () => { if (!bag.length) bag.push(...(all.length > 1 ? all.filter(s => s.id !== me.id) : all)); return bag.splice(Math.random() * bag.length | 0, 1)[0]; }, /* each other robot once before any comes twice */ pick = v => v === 'none' ? null : v === 'auto' ? any() : getSpec(v) || any();
+    const { cfg } = this, S = cfg ? { ...prefs.setup, mode: cfg.mode, alliance: cfg.robots[0].alliance, slot: cfg.robots[0].slot } : app.coaching ? { ...prefs.setup, mode: 'practice', practiceBots: false, slot: 1, start: null, turn: 0, calibration: 'official' } : app.trying ? { ...prefs.setup, mode: 'practice' } : prefs.setup, me = cfg ? cfg.robots[0].spec : withVariant(getSpec(prefs.robot), prefs.variant[prefs.robot]), all = allSpecs(), bag = [], any = () => { if (!bag.length) bag.push(...(all.length > 1 ? all.filter(s => s.id !== me.id) : all)); return bag.splice(Math.random() * bag.length | 0, 1)[0]; }, /* each other robot once before any comes twice */ pick = v => v === 'none' ? null : v === 'auto' ? any() : getSpec(v) || any();
     const robots = [{ spec: me, alliance: S.alliance, slot: S.slot, controller: 'player' }], add = (v, a, n, level, style) => { const spec = pick(v); if (spec) robots.push({ spec, alliance: a, slot: n, controller: 'bot', bot: { level, style } }); };
     if (cfg) robots.splice(0, 1, ...cfg.robots.map(r => ({ ...r, plate: r.plate || (game && r.name) || undefined }))); else if (S.mode === 'match' || S.practiceBots) {
     add(S.partner, S.alliance, 3 - S.slot, S.partnerLevel, 'offense');
     add(S.opp1, other(S.alliance), 1, S.oppLevel, S.defence === 'heavy' ? 'defense' : 'offense'); add(S.opp2, other(S.alliance), 2, S.oppLevel, S.defence !== 'none' ? 'defense' : 'offense'); }
     if (!game) lineUp(app.fieldData, robots.map((r, i) => i ? r : { ...r, want: cfg ? cfg.start || null : S.start, turn: cfg ? cfg.turn || 0 : S.turn })).forEach((p, i) => { robots[i].start = p; });
     this.practice = S.mode === 'practice';
-    const what = game ? app.aside && game.hostArgs?.({ fieldData: app.fieldData }) || null : { fieldData: app.fieldData, robots, mode: S.mode, seed: cfg?.seed ?? Math.random() * 1e9 | 0, options: { hiveCalibration: cfg ? 'official' : S.calibration, driverAuto: S.driveAuto, playerAuto: S.auto, ...(S.mode === 'practice' && !cfg && !app.coaching ? { playerLoad: 2 } : null) /* room to collect at once; the other two lie ahead */, ...cfg?.options } };
+    const what = game ? app.aside && game.hostArgs?.({ fieldData: app.fieldData }) || null : { fieldData: app.fieldData, robots, mode: S.mode, seed: cfg?.seed ?? Math.random() * 1e9 | 0, options: { hiveCalibration: cfg ? 'official' : S.calibration, playerAuto: autoOf(app), ...(S.mode === 'practice' && !cfg && !app.coaching ? { playerLoad: 2 } : null) /* room to collect at once; the other two lie ahead */, ...cfg?.options } };
+    this.plan = robots.map(r => r.controller !== 'player' ? '' : r.auto || what?.options?.playerAuto || 'drive'); /* what each person's robot does in AUTO */
     if (app.aside && what) try { this.far = await wait(openAside(app, what, { watch: !!cfg?.watch })); this.far.play = this; if (game) game.far(this.far); } catch (e) { if (e.cancelled) throw e; console.warn('worker', e); await wait(app.physics()); } // no worker: as ever
     this.sim = this.far ? this.far.sim : game ? await wait(game.createSim({ RAPIER: app.RAPIER, fieldData: app.fieldData })) : await createSim({ RAPIER: app.RAPIER, ...what });
     this.me = this.sim.robots[0]; this.flower = cfg?.watch ? null : new FlowerAssist(this.sim, this.me); this.spinUp = new SpinUp(cfg?.watch ? null : this.me.spec); this.press = new OnePress(); this.tank = me.drive?.type === 'tank'; this.stats = new DriverStats(this.sim, this.me);
@@ -105,8 +108,10 @@ export class Play {
     if (!fresh || idle || this.coach && !this.coach.over) return; if (!U.wheel) this.notice('This robot has no flywheel. {shoot} is all it needs.', 2.6); else if (had && !U.stop && U.auto) this.notice('The flywheel runs already. It spins up by itself.', 1.8); else if (!me.held.length && !U.stop /* this press stops it */) this.notice(FLY, 1.8);
   }
   get centric() { return prefs.view.centric; }
+  /** The AUTO routine of this player's robot, or '' for somebody who drives in AUTO too. */
+  get routine() { const a = this.plan?.[this.me.index]; return a && a !== 'drive' ? a : ''; }
   /** The player drives, not the AUTO routine. */
-  get driving() { return !['auto', 'transition'].includes(this.sim.match.phase) || prefs.setup.driveAuto && this.solo; }
+  get driving() { return !['auto', 'transition'].includes(this.sim.match.phase) || !this.routine && !this.cfg?.watch; }
   /** Holding the FLOWER button near a FLOWER does the whole job (flower.js). As long as it can do nothing, the display says why. */
   flowerButton(c, dt) {
     const A = this.flower; const job = this.hadJob, far = this.far, m = this.me.cmd, o = far ? A.job ? { ...c, flower: m.flower, intake: m.intake } : c /* the worker does it, with the state of its own step; here is what it said */ : flowerCommand(A, c, dt, { on: prefs.flowerAssist, driving: this.driving }); this.hadJob = A.job; if (!this.driving || this.me.enabled === false) return o;
@@ -154,7 +159,7 @@ export class Play {
   flowerTip() {
     // no key or button for it: say where to set one, instead of a prompt that nobody can follow
     const lacks = t => /\{flower\}/.test(t) && !has('flower', I, !!this.touch) ? `FLOWER has no ${I.device === 'gamepad' ? 'button: Settings, Controller' : 'key: Settings, Keyboard'}` : t;
-    const A = this.flower, I = this.app.input, say = this.saidT > 0 && !this.bare && this.said; if (!A) return; const raw = say || (prefs.flowerAssist && this.app.screen === 'play' && !this.bare && ['teleop', 'practice'].includes(this.sim.match.phase) ? this.jobTip() || this.firstTip() || lacks(flowerPrompt(A)) || this.nectarTip() : this.driving && dropsNectar(this.me.spec) && A.nectar ? lacks('Hold {flower}: drop NECTAR') : ''), t = this.touch && I.device !== 'gamepad' ? raw.replace(/\b([Pp])ress \{/g, (_, p) => (p === 'P' ? 'Tap {' : 'tap {')) : raw, at = !say && /^Press .*FLOWER$/.test(raw) && A.find()?.f, k = t + I.device + (I.device === 'gamepad' ? this.app.pad.sig() : JSON.stringify(I.kb)); this.markAt(at); if (k === this.tipK) return; this.tipK = k;
+    const A = this.flower, I = this.app.input, say = this.saidT > 0 && !this.bare && this.said; if (!A) return; const raw = say || (prefs.flowerAssist && this.app.screen === 'play' && !this.bare && (['teleop', 'practice'].includes(this.sim.match.phase) || this.sim.match.phase === 'auto' && this.driving) ? this.jobTip() || this.firstTip() || lacks(flowerPrompt(A)) || this.nectarTip() : this.driving && dropsNectar(this.me.spec) && A.nectar ? lacks('Hold {flower}: drop NECTAR') : ''), t = this.touch && I.device !== 'gamepad' ? raw.replace(/\b([Pp])ress \{/g, (_, p) => (p === 'P' ? 'Tap {' : 'tap {')) : raw, at = !say && /^Press .*FLOWER$/.test(raw) && A.find()?.f, k = t + I.device + (I.device === 'gamepad' ? this.app.pad.sig() : JSON.stringify(I.kb)); this.markAt(at); if (k === this.tipK) return; this.tipK = k;
     this.tipBox ||= this.hud.mid.appendChild(h('div', { class: 'fprompt', role: 'status' })); this.tipBox.hidden = !t; this.tipBox.classList.toggle('why', !!say); this.tipBox.classList.toggle('job', !say && !/^(Press|Hold|Full|FLOWER has)/.test(raw)); if (t) this.tipBox.replaceChildren(...tell(t, I, !!this.touch));
   }
   /** The key or button over the FLOWER that it would work on. In the shared picture of several players only the line at the bottom says it. */
@@ -186,9 +191,9 @@ export class Play {
   }
   event(e) {
     const { hud, me } = this, mine = e.alliance === me.alliance, name = e.alliance === 'red' ? 'Red' : 'Blue'; this.stats.event(e);
-    if (e.type === 'phase' && ['auto', 'teleop'].includes(e.phase)) this.app.input.rpmTrim = 0; // no trim from before the start
+    if (e.type === 'phase') { if (e.phase === 'auto' || e.phase === 'teleop' && !this.hands) this.app.input.rpmTrim = 0; if (e.phase === 'auto') this.hands = this.driving; } // no trim from before the start; one that was set while driving in AUTO stays
     if (e.type === 'phase' && !e.reset) {
-      if (e.phase === 'auto') { sfx.start(); hud.say('Auto', this.cfg?.watch ? null : prefs.setup.driveAuto && this.solo ? 'You are driving' : this.touch ? null : 'Your routine is running, hands off'); }
+      if (e.phase === 'auto') { sfx.start(); hud.say('Auto', this.cfg?.watch ? null : this.driving ? 'You are driving' : this.touch ? null : 'Your routine is running'); }
       if (e.phase === 'transition') { sfx.autoEnd(); hud.say('Drivers ready', 'Teleop starts in 8 seconds', 2600); }
       if (e.phase === 'teleop') { sfx.teleop(); hud.say('Teleop', this.touch ? null : 'Two minutes. Go.', 1300); }
       if (e.phase === 'settle') { sfx.end(); hud.say(say('Time', 'over'), 'Waiting for everything to come to rest', 4000); }
@@ -237,7 +242,7 @@ export class Play {
   see(dt, W, H) {
     const { sim, me } = this, o = this.pose[me.index]; this.rig.update(dt, { pos: o.p, quat: o.q, yaw: me.yaw, alliance: me.alliance, slot: me.slot, seat: prefs.view.seat, spec: me.spec, centric: this.centric, fov: prefs.view.fov, aspect: W / H, shift: H * (H > W ? 0 : H < 520 ? this.touch ? -.03 : .1 : .055), frame: this.touch && (H > W || H < 520) ? { band: H < W ? .56 : H < 700 ? .4 : .5, hive: this.hiveTop() } : null, W, H, floorY: this.app.fieldData.floorOutsideY });
     if (this.markT > 0) this.markT -= dt; this.mark.visible = this.markT > 0; const inside = this.rig.mode === 'robot'; this.ring.visible = !inside; this.ring.position.set(o.p.x, .003, o.p.z); this.ring.rotation.z = me.yaw; this.scene.fog.near = this.rig.mode === 'top' ? 30 : 10; this.scene.fog.far = this.rig.mode === 'top' ? 60 : 24; arena.cone.visible = this.rig.mode !== 'top';
-    this.frameN = (this.frameN || 0) + 1; if (this.frameN % 8 === 0) this.flowerTip(); this.hud.drop = !!this.flower && dropsNectar(me.spec) && this.flower.nectar > 0; if (this.frameN % 2 === 0) this.preview();
+    this.frameN = (this.frameN || 0) + 1; if (this.frameN % 8 === 0) { this.lineHint(); this.flowerTip(); } this.hud.drop = !!this.flower && dropsNectar(me.spec) && this.flower.nectar > 0; if (this.frameN % 2 === 0) this.preview();
     const c = this.cmd || {}, why = this.why(); this.hud.update(sim, me, { why, trim: this.trimText(), wheel: this.wheel(), self: !this.driving, autoAim: c.autoAim, intake: this.intakeState(), slow: this.app.input.held('slow'), input: this.app.input, camera: CAMERAS.find(x => x[0] === this.rig.mode)?.[1], centric: this.tank ? 'Arcade drive' : this.rig.heading(me.alliance, this.centric) == null ? 'Robot centric' : 'Field centric', fps: this.fps, simMs: this.simMs }); this.markMove(W, H); const say = why === 'spin' || why === 'idle' ? 'wait' : why; this.hud.state(say); if (this.touch) { this.touch.update(say, this.padInfo()); this.tag(o.p, W, H); }
     return { scene: this.scene, camera: this.rig.cam };
   }
@@ -257,10 +262,10 @@ export class Play {
   why() { const w = this.shotState(), t = this.sim.time; if (w !== this.whyNow && !(t - this.whyT < .3 && t >= this.whyT)) { this.whyNow = w; this.whyT = t; } return this.whyNow; }
   /** Only NECTAR on board, and no launcher for it. */
   get noAmmo() { const h = this.me.held; return h.length > 0 && dropsNectar(this.me.spec) && h.every(b => b.kind !== 'pollen'); }
-  /** Why Shoot would or would not fire now: over (more than 4 balls), jam, empty, nectar (only NECTAR, which it cannot launch), ready, tipping; wrong, far, close, blocked, angle, moving: no shot from here; turning (too fast), wait (aiming), spin (wheel not up to speed), idle (Shoot not held). While the robot drives itself: auto, fires, and next (the change-over). */
+  /** Why Shoot would or would not fire now: over (more than 4 balls), jam, empty, nectar (only NECTAR, which it cannot launch), ready, tipping; wrong, far, close, blocked, angle, moving: no shot from here; turning (too fast), wait (aiming), spin (wheel not up to speed), idle (Shoot not held). While the robot drives itself: auto and fires; in the change-over: next. */
   shotState() {
     const { me, sim } = this, t = me.telemetry || {}, a = t.aim || {}, c = this.cmd || {}, go = c.shoot || c.spin, auto = c.autoAim ?? this.app.input.toggles.aim, err = Math.abs(me.chassisErr || 0);
-    if (!this.driving) return sim.match.phase !== 'auto' ? 'next' : me.cmd.shoot && me.held.length ? 'fires' : 'auto'; if (t.over) return 'over'; if (t.jam) return 'jam'; if (!me.held.length) return 'empty'; if (this.noAmmo) return 'nectar'; if (auto && sim.field.hives[me.alliance].state === 'tipping') return 'tipping'; if (t.ready) return 'ready'; if (!auto) return go ? 'spin' : 'idle';
+    if (!this.driving || sim.match.phase === 'transition') return sim.match.phase !== 'auto' ? 'next' : me.cmd.shoot && me.held.length ? 'fires' : 'auto'; if (t.over) return 'over'; if (t.jam) return 'jam'; if (!me.held.length) return 'empty'; if (this.noAmmo) return 'nectar'; if (auto && sim.field.hives[me.alliance].state === 'tipping') return 'tipping'; if (t.ready) return 'ready'; if (!auto) return go ? 'spin' : 'idle';
     if (a.inRange === false && a.solution) return this.noShot(a.solution.reason);
     if (go && me.shooter?.s.turret && err < .02 && Math.abs(c.turn) > .05 && Math.abs(me.angvel?.y || 0) > me.shooter.turnMax) return 'turning';
     if (!c.shoot && err > .02) return 'idle'; /* it turns to the HIVE as soon as Shoot is held */ return !a.locked ? 'wait' : go ? 'spin' : 'idle';
@@ -272,15 +277,17 @@ export class Play {
   }
   /** An ordinary match against bots, or its rematch: nobody else is waiting, and the match settings apply. */
   get solo() { return !this.online && (!this.cfg || !!this.cfg.rematch); }
-  /** AUTO and the change-over: say that the robot is driving itself, and let a solo driver skip ahead. */
+  /** The rules of AUTO that nobody knows before the first foul (G402): said once a match, to somebody who drives over the line in the middle. */
+  lineHint() { const { me } = this, m = this.sim.match; if (this.toldLine || m.phase !== 'auto' || !this.driving || me.pos.x * sideOf(me.alliance) > .05) return; this.toldLine = true; this.notice('The other half! In AUTO, balls you take or robots you touch here are a foul.', 4); }
+  /** AUTO and the change-over: say that the robot is driving itself, or that all robots are switched off for a moment, and let a solo driver skip ahead. */
   autoBar() {
-    const m = this.sim.match, on = ['auto', 'transition'].includes(m.phase) && !(prefs.setup.driveAuto && this.solo) && !this.cfg?.watch; if (!on) { this.bar?.remove(); this.bar = null; return; }
-    if (!this.bar) { this.barT = h('p', {}); this.barW = h('p', { class: 'does', hidden: true }); this.autoLine = new AutoLine(); this.bar = h('div', { class: 'autobar' }, h('div', {}, this.barT, this.barW), this.solo && h('button', { type: 'button', onclick: () => this.skipAuto() }, 'Skip AUTO')); this.barK = null; this.hud.mid.append(this.bar); this.hud.fit(); }
-    const s = Math.ceil(m.clock + (m.phase === 'auto' ? 8 : 0)), t = `${this.cfg?.couch ? 'The robots drive themselves' : 'Your robot drives itself'}. You take over in ${s} s.`; put(this.barT, t); if (!this.cfg?.couch) { const w = m.phase === 'auto' ? this.autoLine.step(m.autos?.[this.me.index]?.goal, this.sim.time) : ''; if (this.barWas !== w) { this.barWas = w; this.barW.textContent = say(w); this.barW.hidden = !w; } } const c = this.app.input, k = c.device === 'gamepad' && this.solo ? c.name(c.gp.skip) : ''; if (k !== this.barK) { this.barK = k; this.bar.querySelector('.gks')?.remove(); if (k) { const g = forAction('skip', c); if (g) this.bar.querySelector('button').append(g); } } const stick = c.device === 'gamepad' && (c.padAxes.x || c.padAxes.y) || this.touch && (c.touch.lx || c.touch.ly) || Object.keys(prefs.kb).slice(0, 6).some(k => c.held(k)); this.bar.classList.toggle('ask', !!stick);
+    const m = this.sim.match, on = (m.phase === 'transition' || m.phase === 'auto' && !this.driving) && !this.cfg?.watch; if (!on || this.barP !== m.phase) { this.bar?.remove(); this.bar = null; this.barP = m.phase; } if (!on) return;
+    if (!this.bar) { this.barT = h('p', {}); this.barW = h('p', { class: 'does', hidden: true }); this.autoLine = new AutoLine(); this.bar = h('div', { class: 'autobar' }, h('div', {}, this.barT, this.barW), this.solo && h('button', { type: 'button', onclick: () => this.skipAuto() }, m.phase === 'auto' ? 'Skip AUTO' : 'Skip')); this.barK = null; this.hud.mid.append(this.bar); this.hud.fit(); }
+    const s = Math.ceil(m.clock + (m.phase === 'auto' ? 8 : 0)), t = m.phase === 'transition' ? `AUTO is over, all robots wait. You drive in ${s} s.` : `${this.cfg?.couch ? 'The robots drive themselves' : 'Your robot drives itself'}. You take over in ${s} s.`; put(this.barT, t); if (!this.cfg?.couch) { const w = m.phase === 'auto' ? this.autoLine.step(m.autos?.[this.me.index]?.goal, this.sim.time) : ''; if (this.barWas !== w) { this.barWas = w; this.barW.textContent = say(w); this.barW.hidden = !w; } } const c = this.app.input, k = c.device === 'gamepad' && this.solo ? c.name(c.gp.skip) : ''; if (k !== this.barK) { this.barK = k; this.bar.querySelector('.gks')?.remove(); if (k) { const g = forAction('skip', c); if (g) this.bar.querySelector('button').append(g); } } const stick = c.device === 'gamepad' && (c.padAxes.x || c.padAxes.y) || this.touch && (c.touch.lx || c.touch.ly) || Object.keys(prefs.kb).slice(0, 6).some(k => c.held(k)); this.bar.classList.toggle('ask', !!stick);
   }
-  skipAuto() { const m = this.sim.match; if (!this.solo || !['auto', 'transition'].includes(m.phase)) return; this.skipped = true; if (m.skipAuto) return m.skipAuto(); /* in the worker */ m.scoring.assessAuto(); m.setPhase('teleop', MATCH.TELEOP); }
+  skipAuto() { const m = this.sim.match; if (!this.solo || !['auto', 'transition'].includes(m.phase)) return; if (m.phase === 'auto') this.skipped = true; if (m.skipAuto) return m.skipAuto(); /* in the worker */ m.scoring.assessAuto(); m.setPhase('teleop', MATCH.TELEOP); }
   preview() {
-    const { me, sim, dots } = this; dots.count = 0; dots.visible = false; if (!prefs.view.path || !me.held.length || this.noAmmo || !me.enabled || sim.match.phase === 'auto') return;
+    const { me, sim, dots } = this; dots.count = 0; dots.visible = false; if (!prefs.view.path || !me.held.length || this.noAmmo || !me.enabled || !this.driving) return;
     let pts; try { pts = predictPath(sim, me); } catch { return; } if (!pts?.length) return; const n = Math.min(60, pts.length); for (let i = 0; i < n; i++) { const p = pts[i]; this.dm.makeTranslation(p.x, p.y, p.z); dots.setMatrixAt(i, this.dm); } dots.count = n; dots.visible = n > 0; dots.instanceMatrix.needsUpdate = true; dots.material.color.set(this.whyNow === 'ready' ? 0x3fe0a0 : 0xf7b718);
   }
   hiveTop() { const o = this.sim.field.hives[this.me.alliance].opening().center; return this._ht = this._ht ? [this._ht[0], lerp(this._ht[1], o.y ?? o[1], .05), lerp(this._ht[2], o.z ?? o[2], .05)] : [o.x ?? o[0], o.y ?? o[1], o.z ?? o[2]]; }

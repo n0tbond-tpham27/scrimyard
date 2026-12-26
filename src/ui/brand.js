@@ -111,7 +111,7 @@ export const wordmarkSVG = ({ height = 32, color = 'currentColor', ball = color,
  */
 export const VOICE = {
   loading: ['Taping down the field', 'Counting the balls again', 'Finding the charged battery', 'Asking who has the 3 mm hex key', 'Untangling the driver station', 'Zip-tying the last thing', 'Reading the manual, properly this time', 'Tightening the set screw that always loosens', 'Feeding the robot'],
-  start: ['Hands off the sticks.', 'Drivers behind the line.', 'Two and a half minutes. Plenty.', 'Batteries in. Probably.', 'This one counts. Emotionally.'],
+  start: ['Hands on the sticks.', 'Drivers behind the line.', 'Two and a half minutes. Plenty.', 'Batteries in. Probably.', 'This one counts. Emotionally.'],
   tip: ['Tipped.', 'Down it goes.', 'Gravity did the rest.', 'All part of the plan.', 'Balance is overrated.'],
   tipAgainst: ['They tipped one.', 'That was theirs.', 'Your turn.'],
   win: ['You win. Act surprised.', 'You win. Pack up slowly.', 'You win. The robot also helped.', 'You win. Write down what you changed.'],

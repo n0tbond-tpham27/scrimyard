@@ -1,6 +1,7 @@
 // Online play. Picks the transport: a Scrimyard server when it served this page, browsers among themselves where that is switched on (net/p2p/services.js), otherwise rooms of the site that hosts the page, if it has any. See docs/MULTIPLAYER.md and docs/SERVER.md.
-import { h, btn, select, toggle } from './dom.js';
+import { h, btn, toggle } from './dom.js';
 import { prefs, save } from './store.js';
+import { autoSelect } from './autoPick.js';
 import { isOnlineAvailable, DECLARATION, cleanCode } from '../net/room.js';
 import { ServerSession, serverBuild, wasPlaying } from '../net/wsSession.js';
 import { server, status, SIM, SERVED, PUBLIC_MULTIPLAYER } from '../net/where.js';
@@ -150,9 +151,9 @@ function atServer(root, { app, at, tab, join, note, authenticate, onStart, show,
   };
   /** Robots: the same page as everywhere, with the lobby's top bar and Equip */
   const robotsScreen = () => {
-    const header = lobbyHeader(S, 'robots', to), change = patch => S.self && !S.closed ? S.setProfile(patch) : Object.assign(S.profile, patch), routine = app.autos.find(a => a.id === S.profile.auto) || app.autos[0];
+    const header = lobbyHeader(S, 'robots', to), change = patch => S.self && !S.closed ? S.setProfile(patch) : Object.assign(S.profile, patch);
     root.classList.remove('opaque'); root.classList.add('pass', 'garage'); root.padBack = () => to('home');
-    app.screens.garage(app, { root, header, equip: change, auto: () => routine && select('AUTO routine', app.autos.map(a => [a.id, a.name]), S.profile.auto || routine.id, v => { prefs.setup.auto = v; save(); change({ auto: v }); }) });
+    app.screens.garage(app, { root, header, equip: change, auto: () => autoSelect(app, v => change({ auto: v }), S.profile.auto || 'drive') });
     const off = S.on('change', header.refresh); return () => { off(); root.classList.remove('pass', 'garage'); root.classList.add('opaque'); root.onscroll = null; delete root.padBack; delete root.select; delete root.picked; };
   };
   /** Settings and records, More modes */

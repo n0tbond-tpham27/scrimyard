@@ -2,6 +2,7 @@
 import { createSim } from '../sim/engine.js';
 import { newCode, cleanCode, roomName } from './room.js';
 import { cleanText, PROTO } from './codec.js';
+import { DRIVE, knownAuto } from '../game/autos.js';
 import { HostLink } from './hostLink.js';
 import { createRemoteSim } from './remoteSim.js';
 import { SEATS, LEVELS, PHRASES, startPose } from './shared.js';
@@ -14,7 +15,7 @@ const readSeat = s => s && typeof s === 'object' ? isPeer(s.p) ? { p: s.p } : LE
 function readHost(h) {
   if (!h || typeof h !== 'object' || h.v !== PROTO || !Array.isArray(h.s) || h.s.length !== 4) return null;
   const o = { v: PROTO, e: int(h.e, 0, 1e6, 0), t0: int(h.t0, 0, 1e15, 0), st: h.st === 'match' ? 'match' : 'lobby', m: int(h.m, 0, 1e6, 0), s: h.s.map(readSeat), k: readSettings(h.k), to: isPeer(h.to) ? h.to : null, cfg: null, last: null };
-  if (o.st === 'match') { if (!Array.isArray(h.cfg)) return null; o.cfg = h.cfg.slice(0, 4).map(c => Array.isArray(c) && Number.isInteger(c[0]) && c[0] >= 0 && c[0] < 4 ? { seat: c[0], p: isPeer(c[1]) ? c[1] : null, robot: str(c[2], 40), variant: str(c[3], 40), level: LEVELS.includes(c[4]) ? c[4] : 'regional', nick: cleanText(c[5], 16), auto: str(c[6], 40) } : null); if (!o.cfg.length || o.cfg.includes(null) || new Set(o.cfg.map(c => c.seat)).size !== o.cfg.length) return null; }
+  if (o.st === 'match') { if (!Array.isArray(h.cfg)) return null; o.cfg = h.cfg.slice(0, 4).map(c => Array.isArray(c) && Number.isInteger(c[0]) && c[0] >= 0 && c[0] < 4 ? { seat: c[0], p: isPeer(c[1]) ? c[1] : null, robot: str(c[2], 40), variant: str(c[3], 40), level: LEVELS.includes(c[4]) ? c[4] : 'regional', nick: cleanText(c[5], 16), auto: c[1] ? knownAuto(c[6]) : '' } : null); if (!o.cfg.length || o.cfg.includes(null) || new Set(o.cfg.map(c => c.seat)).size !== o.cfg.length) return null; }
   if (h.last && typeof h.last === 'object') o.last = { red: int(h.last.red, 0, 9999, 0), blue: int(h.last.blue, 0, 9999, 0) };
   return o;
 }
@@ -46,7 +47,7 @@ export class OnlineSession {
   }
   /** messages can be lost and presence is absolute, so tick() repeats it: soon after a change, then now and then */
   publish(patch) { if (!('i' in patch) && !('s' in patch) && !('b' in patch)) this.repeat = [250, 700, 1500].map(d => this.now() + d); if (!this.closed) Promise.resolve(this.net.presence(patch)).catch(e => { if (e?.code === 'invalid_argument') console.warn('room presence', e.message); }); }
-  publishMe() { const p = this.profile, m = this.mine; m.n = cleanText(p.nick, 16) || 'Driver'; m.r = p.robot; m.vr = p.variant || ''; m.a = p.auto || ''; this.publish({ p: { ...m } }); }
+  publishMe() { const p = this.profile, m = this.mine; m.n = cleanText(p.nick, 16) || 'Driver'; m.r = p.robot; m.vr = p.variant || ''; m.a = p.auto || DRIVE; this.publish({ p: { ...m } }); }
 
   // ---- people --------------------------------------------------------------------------------------------------------
   onPeers(c) {
@@ -124,7 +125,7 @@ export class OnlineSession {
   handOver(peer) { if (!this.isHost || this.h.st !== 'lobby' || peer === this.me || !this.peers.has(peer)) return; this.h = { ...this.h, to: peer }; this.isHost = false; this.handedAt = this.now(); this.announceHandover(); }
   announceHandover() { const h = this.h; this.publish({ h: { v: PROTO, e: h.e, t0: h.t0, st: 'lobby', m: h.m, s: h.s.map(s => s || 0), k: h.k, to: h.to, ...(h.last ? { last: h.last } : {}) } }); if (this.env.lobby) { this._pub = 'null'; Promise.resolve(this.env.lobby.presence({ biobuzz: null })).catch(() => {}); } this.fire('change'); }
   startMatch() {
-    if (!this.isHost || this.h.st !== 'lobby') return 'Only the host can start.'; const cfg = []; this.h.s.forEach((s, seat) => { if (!s) return; const q = s.p && this.peers.get(s.p)?.presence?.p || {}; cfg.push(s.p ? { seat, p: s.p, robot: this.robotOf(s.p), variant: s.p === this.me ? this.profile.variant || '' : str(q.vr, 40), level: 'regional', nick: this.nick(s.p), auto: s.p === this.me ? this.profile.auto || '' : str(q.a, 40) } : { seat, p: null, robot: this.env.robots.resolve(s.r) ? s.r : this.env.robots.fallback, variant: '', level: s.b, nick: '', auto: '' }); });
+    if (!this.isHost || this.h.st !== 'lobby') return 'Only the host can start.'; const cfg = []; this.h.s.forEach((s, seat) => { if (!s) return; const q = s.p && this.peers.get(s.p)?.presence?.p || {}; cfg.push(s.p ? { seat, p: s.p, robot: this.robotOf(s.p), variant: s.p === this.me ? this.profile.variant || '' : str(q.vr, 40), level: 'regional', nick: this.nick(s.p), auto: knownAuto(s.p === this.me ? this.profile.auto : q.a) } : { seat, p: null, robot: this.env.robots.resolve(s.r) ? s.r : this.env.robots.fallback, variant: '', level: s.b, nick: '', auto: '' }); });
     if (!cfg.length) return 'Put at least one robot on the field.'; this.mine.rd = 0; this.h = { ...this.h, st: 'match', m: this.h.m + 1, cfg, last: null }; this.publishMe(); this.announce(); this.begin(this.h); return null;
   }
   endMatch() { this.game?.link?.finish(); }
@@ -132,10 +133,10 @@ export class OnlineSession {
   // ---- a match -------------------------------------------------------------------------------------------------------
   begin(h) {
     this.playedM = h.m; this.lateEnd = null; this.mine.rd = 0; const self = this, host = this.isHost, cfg = h.cfg.map(c => ({ ...c })), mineAt = cfg.findIndex(c => c.p === this.me), order = cfg.map((_, i) => i); if (mineAt > 0) { order.splice(mineAt, 1); order.unshift(mineAt); } // your robot is always robots[0]
-    const netOf = cfg.map((_, i) => order.indexOf(i)), specs = order.map(i => { const c = cfg[i]; return { spec: this.env.robots.resolve(c.robot, c.variant) || this.env.robots.resolve(this.env.robots.fallback), alliance: SEATS[c.seat][0], slot: SEATS[c.seat][1], controller: i === mineAt ? 'player' : c.p ? 'player' : 'bot', bot: c.p ? null : { level: c.level, style: 'offense' }, name: c.p ? c.nick || 'Driver' : 'AI, ' + c.level }; });
+    const netOf = cfg.map((_, i) => order.indexOf(i)), specs = order.map(i => { const c = cfg[i]; return { spec: this.env.robots.resolve(c.robot, c.variant) || this.env.robots.resolve(this.env.robots.fallback), alliance: SEATS[c.seat][0], slot: SEATS[c.seat][1], controller: i === mineAt ? 'player' : c.p ? 'player' : 'bot', bot: c.p ? null : { level: c.level, style: 'offense' }, auto: c.auto, name: c.p ? c.nick || 'Driver' : 'AI, ' + c.level }; });
     this.game = { m: h.m, cfg, netOf, role: mineAt >= 0 ? 'driver' : 'spectator', host, me: mineAt >= 0 ? 0 : -1, online: true, mode: h.k.mode, robots: specs, sim: null, link: null, session: this,
       /** host: everything it takes to run the match, here or in a worker (aside/link.js); then far() instead of createSim() */
-      ...host && { hostArgs({ fieldData }) { specs.forEach(r => { r.start = startPose(fieldData, r); }); return { fieldData, robots: specs, mode: h.k.mode, seed: (self.env.random || Math.random)() * 1e9 | 0, options: { hiveCalibration: h.k.cal }, net: { seats: order.map(i => ({ local: i === mineAt, human: !!cfg[i].p, auto: cfg[i].auto })), hz: self.env.fast ? undefined : 20, /* what that service allows */ maxWait: LOAD_WAIT } }; },
+      ...host && { hostArgs({ fieldData }) { specs.forEach(r => { r.start = startPose(fieldData, r); }); return { fieldData, robots: specs, mode: h.k.mode, seed: (self.env.random || Math.random)() * 1e9 | 0, options: { hiveCalibration: h.k.cal }, net: { seats: order.map(i => ({ local: i === mineAt, human: !!cfg[i].p })), hz: self.env.fast ? undefined : 20, /* what that service allows */ maxWait: LOAD_WAIT } }; },
         far(link) { this.sim = link.sim; this.link = link.hostPort({ send: x => self.publish({ m: h.m, ...x }), loaded: () => this.waitingFor().length === 0 }); self.mine.ld = h.m; self.publishMe(); return link.sim; } },
       async createSim({ RAPIER, fieldData }) {
         specs.forEach(r => { r.start = startPose(fieldData, r); }); let sim; const G = this;

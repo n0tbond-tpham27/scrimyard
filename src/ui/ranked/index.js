@@ -8,7 +8,8 @@ import { RANGE } from '../../ranked/scale.js';
 import { decode, SIM, OLD } from '../../ranked/replay.js';
 import { copy, saveFile, pickFile } from '../progress/kit.js';
 import { withVariant, getSpec } from '../../render/assets.js';
-import { nextMatch, mine, play } from './session.js';
+import { autoSelect } from '../autoPick.js';
+import { nextMatch, play } from './session.js';
 import { after } from './after.js';
 import { share } from './card.js';
 
@@ -17,10 +18,10 @@ export const status = () => { const S = Store.standing(); return S.tier.placed ?
 const start = app => { styles(); play(app, { over: (o, p) => after(app, p, o, { next: () => start(app), home: () => open(app) }), back: left => open(app, left) }); };
 
 export async function open(app, left = null) {
-  const lost = await Store.sweep(), S = Store.standing(), n = nextMatch(S), me = mine(app), log = lines(S), pane = h('div', { class: 'pane scroll' });
+  const lost = await Store.sweep(), S = Store.standing(), n = nextMatch(S), log = lines(S), pane = h('div', { class: 'pane scroll' });
   const news = left ? note(leftText(S, left)) : lost.length ? note(lost.some(x => x.counted) ? 'The page closed during a Climb match, for the second time in ten matches. It counts as a loss.' : 'The page closed during a Climb match. That can happen, so it does not count. If it happens again within ten matches, it counts as a loss.') : null;
   const draw = () => pane.replaceChildren(segmented('Show', [['line', 'Rating'], ['bots', 'Robots'], ['log', 'Matches'], ['rules', 'Rules']], V.tab, v => { V.tab = v; draw(); pane.scrollTop = 0; }), ...TABS[V.tab](app, S, log));
-  const robot = select('Your robot', allSpecs().map(s => [s.id, s.name]), prefs.robot, v => { prefs.robot = v; savePrefs(); app.preload?.(v); side.replaceChildren(...board()); }), auto = select('Your AUTO routine', (app.autos || []).map(a => [a.id, a.name]), me.auto, v => { prefs.setup.auto = v; savePrefs(); });
+  const robot = select('Your robot', allSpecs().map(s => [s.id, s.name]), prefs.robot, v => { prefs.robot = v; savePrefs(); app.preload?.(v); side.replaceChildren(...board()); }), auto = autoSelect(app);
   const edge = S.me.r > RANGE[1] + 40 ? 'These are the strongest AI drivers there are.' : S.me.r < RANGE[0] - 40 ? 'These are the gentlest AI drivers there are.' : null, board = () => [versus(n, { name: robotName(prefs.robot) }), chanceBar(chance(S.me, n)), edge && h('p', { class: 'hint' }, edge)].filter(Boolean), side = h('div', { class: 'rk-next' }, board()); draw();
   return show(app, page('Climb', () => app.go('menu'), h('div', { class: 'body split' }, h('section', { class: 'now' }, news, standCard(S), side, h('div', { class: 'two' }, robot, auto)), pane), btn(S.tier.placed || S.games ? 'Play the next match' : 'Play the first match', () => start(app), { cls: 'go big', ic: 'play' }), 'rank'));
 }
@@ -48,7 +49,7 @@ const TABS = {
   },
   rules(app) {
     const li = (b, t) => h('li', {}, h('b', {}, b + ' '), t);
-    return [h('ul', { class: 'rk-rules' }, li('Same for everybody.', 'Official HIVE balance, fouls on, full match. AUTO runs the routine you chose; you cannot skip it or drive it.'),
+    return [h('ul', { class: 'rk-rules' }, li('Same for everybody.', 'Official HIVE balance, fouls on, full match. In AUTO you drive, or the routine you chose does. AUTO cannot be skipped.'),
       li('Allowed:', 'auto-aim, the FLOWER helper, the intake that stops when full, field centric driving, every camera, keyboard, controller and touch. Real robots have these helpers too, and without them a phone would have no fair chance.'),
       li('Your opponents', 'are AI drivers with a measured strength: their ratings come from thousands of simulated matches against each other. They have good and bad days, as people do.'),
       li('Win, tie or loss', 'is all that counts, as in the real ranking. The margin does not matter, so nobody has to run up a score. A RED CARD is a loss.'),

@@ -5,7 +5,10 @@ import { hasLeft } from './scoring.js';
 import { MATCH } from '../shared/constants.js';
 import { maxTips } from './maxtips.js';
 
+/** The person drives in AUTO as well: no routine at all. The default for everybody who drives; AI drivers always run a routine. */
+export const DRIVE = 'drive';
 export const AUTOS = [
+  { id: DRIVE, name: 'Drive it yourself', desc: 'You drive from the first second. At real events nobody drives in AUTO: choose a routine to practise that.' },
   { id: 'nothing', name: 'Do nothing', desc: 'Robot stays where it was placed. 0 points.' },
   { id: 'preloads-leave', name: 'Preloads + leave', desc: 'Drive off the wall, launch the 4 preloaded POLLEN into the upward CELL (with the 3 staged NECTAR that is a TIP), stay clear.' },
   { id: 'preloads-park', name: 'Preloads + park', desc: 'Launch the 4 preloads, then finish partly inside the LOADING ZONE for AUTO PARK.' },
@@ -102,4 +105,7 @@ export class AutoRoutine {
     return this.cmd;
   }
 }
-export const makeAuto = (id, sim, robot, opts) => new AutoRoutine(id, sim, robot, opts);
+/** A choice from somewhere else, checked: whatever is not on the list means DRIVE. */
+export const knownAuto = id => AUTOS.some(a => a.id === id) ? id : DRIVE;
+/** null for DRIVE: there is nothing to run. */
+export const makeAuto = (id, sim, robot, opts) => id === DRIVE ? null : new AutoRoutine(id, sim, robot, opts);

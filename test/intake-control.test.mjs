@@ -18,7 +18,7 @@ test('NECTAR goes in only where the CAD has room for it; elsewhere it stops in f
 const { makeMatch } = await import('./game-run.mjs');
 /** Red 1 with 4 POLLEN on board in TELEOP; put() lays one more in front of its intake. */
 async function full(kind, script, T = 3) {
-  const sim = await makeMatch({ specs: ['ph'], controllers: ['player', 'idle', 'idle', 'idle'], options: { driverAuto: true }, seed: 3 }), r = sim.robots[0], m = sim.match; m.start(); while (m.phase !== 'teleop') sim.step(); assert.equal(r.held.length, 4);
+  const sim = await makeMatch({ specs: ['ph'], controllers: ['player', 'idle', 'idle', 'idle'], options: { playerAuto: 'drive' }, seed: 3 }), r = sim.robots[0], m = sim.match; m.start(); while (m.phase !== 'teleop') sim.step(); assert.equal(r.held.length, 4);
   const put = () => { const M = r.spec.intake.mouth, d = M.c[0] + M.h[0] + .1, x = r.pos.x + Math.cos(r.yaw) * d, z = r.pos.z - Math.sin(r.yaw) * d; return sim.balls.spawn(kind, { x, y: BALL[kind].r, z }, null, { fresh: true }); };
   const log = () => m.log.filter(l => /G407|G408/.test(l.rule || l.text || '')); await script({ sim, r, put, run: (t, cmd) => { for (let i = 0; i < t / DT; i++) { Object.assign(r.cmd, { fwd: 0, strafe: 0, turn: 0, shoot: false }, cmd); sim.step(); } } }); const l = log(); sim.dispose(); return { l, r };
 }

@@ -3,6 +3,7 @@ import { createRemoteSim } from './remoteSim.js';
 import { SEATS, PHRASES, startPose } from './shared.js';
 import { cleanText } from './codec.js';
 import { WIRE } from './wire.js';
+import { knownAuto } from '../game/autos.js';
 
 const KEY = 'biobuzz-drive.server', HOLD = 28; // s: the server keeps a seat for 30
 const int = (v, a, b, d) => Number.isInteger(v) && v >= a && v <= b ? v : d, text = (v, n = 200) => cleanText(v, n);
@@ -63,10 +64,10 @@ export class ServerSession {
   block(p, on) { this.call('block', { p, on }); } accept(on) { if (this.offer) { this.call('accept', { id: this.offer.id, on }); if (!on) this.offer = null; this.fire('change'); } }
   // ---- a match ---------------------------------------------------------------------------------------------------------
   begin(d) {
-    const cfg = Array.isArray(d.cfg) ? d.cfg.slice(0, 4).map(c => ({ seat: int(c[0], 0, 3, 0), p: c[1] || null, robot: String(c[2]), variant: String(c[3] || ''), level: String(c[4]), nick: text(c[5], 16) })) : []; if (!cfg.length) return; const mode = d.mode === 'practice' ? 'practice' : 'match';
+    const cfg = Array.isArray(d.cfg) ? d.cfg.slice(0, 4).map(c => ({ seat: int(c[0], 0, 3, 0), p: c[1] || null, robot: String(c[2]), variant: String(c[3] || ''), level: String(c[4]), nick: text(c[5], 16), auto: c[1] ? knownAuto(c[6]) : '' })) : []; if (!cfg.length) return; const mode = d.mode === 'practice' ? 'practice' : 'match';
     if (this.game && this.game.m === d.m && this.game.id === d.id) { if (this.game.sim) this.send('loaded', { m: d.m }); return; } // back after a short break, the same match goes on
     const self = this, mineAt = cfg.findIndex(c => c.p === this.me), order = cfg.map((_, i) => i); if (mineAt > 0) { order.splice(mineAt, 1); order.unshift(mineAt); } const R = this.env.robots;
-    const specs = order.map(i => { const c = cfg[i]; return { spec: R.resolve(c.robot, c.variant) || R.resolve(R.fallback), alliance: SEATS[c.seat][0], slot: SEATS[c.seat][1], controller: c.p ? 'player' : 'bot', bot: c.p ? null : { level: c.level, style: 'offense' }, name: c.p ? c.nick || 'Driver' : 'AI, ' + c.level }; });
+    const specs = order.map(i => { const c = cfg[i]; return { spec: R.resolve(c.robot, c.variant) || R.resolve(R.fallback), alliance: SEATS[c.seat][0], slot: SEATS[c.seat][1], controller: c.p ? 'player' : 'bot', bot: c.p ? null : { level: c.level, style: 'offense' }, auto: c.auto, name: c.p ? c.nick || 'Driver' : 'AI, ' + c.level }; });
     this.outcome = null; this.want = null; this.game = { m: d.m, id: d.id, kind: d.kind || 'custom', format: d.format, who: Array.isArray(d.who) ? d.who : [], cfg, order, role: mineAt >= 0 ? 'driver' : 'spectator', host: this.isHost && !d.ranked, ranked: !!d.ranked, me: mineAt >= 0 ? 0 : -1, online: true, mode, robots: specs, sim: null, session: this, canPause: false, counted: true, // the server says when it starts, see goesIn
      
       async createSim({ RAPIER, fieldData }) { specs.forEach(r => { r.start = startPose(fieldData, r); }); const sim = createRemoteSim({ RAPIER, fieldData, robots: specs, map: cfg.map((_, i) => order.indexOf(i)), me: this.me, mode, options: { hiveCalibration: d.cal }, send: s => self.send('i', { m: d.m, s }) }); sim.onReset = () => self.call('reset'); this.sim = sim; if (this.pre) sim.hear(this.pre, self.now() / 1000); self.send('loaded', { m: d.m }); if (self.outcome?.id === d.id) setTimeout(() => sim.abort(self.outcome?.aborted || 'ended'), 300); /* it was over before this page had the field up */ return sim; },

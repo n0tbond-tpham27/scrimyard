@@ -1,5 +1,5 @@
 // Event mode screens: new event, qualification, ALLIANCE selection, playoffs, final result.
-import { h, btn, icon, segmented, show, page, sheet, scoreCard, statList, resultsWith, launch, autoPick, seats, robotName, getSpec, allSpecs, mySpec, prefs, LEVEL, colour, other } from './common.js';
+import { h, btn, icon, segmented, show, page, sheet, scoreCard, statList, resultsWith, launch, autoSelect, seats, robotName, getSpec, allSpecs, mySpec, prefs, LEVEL, colour, other } from './common.js';
 import * as E from '../../modes/event.js';
 import * as Rec from '../../modes/records.js';
 import { compactMatch, winnerOf } from '../../modes/summary.js';
@@ -66,7 +66,7 @@ function quals(app, ev) {
   const up = E.upcoming(ev), next = up.at(-1), yours = next && E.isYours(ev, next), before = yours ? up.slice(0, -1) : [], played = ev.quals.filter(m => m.res && E.isYours(ev, m)).length;
   if (!ev.quals[0].res) tab = 'list'; else if (tab === 'list' && !ev.seen) tab = 'rank'; ev.seen = !!ev.quals[0].res; const side = h('div', { class: 'pane scroll' }); const fill = () => side.replaceChildren(segmented('Show', [['rank', 'Ranking'], ['list', 'Schedule']], tab, v => { tab = v; fill(); }), tab === 'rank' ? h('div', {}, h('p', { class: 'hint' }, 'RS is the ranking score: the average of ranking points per match.'), rankTable(ev)) : h('div', { class: 'mlist' }, ev.quals.map(m => matchRow(app, ev, m)))); fill();
   const main = h('div', { class: 'now' }, lastLine(ev),
-    yours ? [h('h3', {}, `Your match ${played + 1} of ${E.ROUNDS}`), h('p', { class: 'hint' }, `Match ${next.n} of ${ev.quals.length} at this event. You are ${colour(yours)} ${next[yours].indexOf(ev.you) + 1}.`), versus(ev, next), autoPick(app)] : [h('h3', {}, 'You are done with qualification'), h('p', { class: 'hint' }, `${up.length} ${up.length === 1 ? 'match' : 'matches'} without you to go.`)],
+    yours ? [h('h3', {}, `Your match ${played + 1} of ${E.ROUNDS}`), h('p', { class: 'hint' }, `Match ${next.n} of ${ev.quals.length} at this event. You are ${colour(yours)} ${next[yours].indexOf(ev.you) + 1}.`), versus(ev, next), autoSelect(app)] : [h('h3', {}, 'You are done with qualification'), h('p', { class: 'hint' }, `${up.length} ${up.length === 1 ? 'match' : 'matches'} without you to go.`)],
     before.length && yours ? h('div', { class: 'before' }, h('p', { class: 'hint' }, before.length === 1 ? 'One match comes first. Watch it, or start yours and it is played in the background.' : `${before.length} matches come first. Watch the next one, or start yours and they are played in the background.`), btn(`Watch match ${before[0].n}`, () => run(app, ev, before[0]), { cls: 'flat' })) : null);
   return show(app, page(`Event, ${E.DIFFICULTY[ev.difficulty].name}`, () => app.go('menu'), h('div', { class: 'body split' }, main, side),
     [drop(app, ev), yours ? btn('Play match ' + next.n, () => run(app, ev, next), { cls: 'go big', ic: 'play' }) : btn('Finish qualification', () => { while (ev.stage === 'quals') E.simulate(ev); ev.last = null; save(ev); home(app, ev); }, { cls: 'go big' })], 'event'));
@@ -102,7 +102,7 @@ function bracket(ev) {
 function playoffs(app, ev) {
   const m = E.current(ev), yours = E.isYours(ev, m), mine = E.yourAlliance(ev), out = mine < 0 || E.placeOf(ev, mine), T = E.teamsIn(ev, m), loss = mine >= 0 && !out && ev.playoffs.some(x => x.winner && x[other(x.winner)] === mine);
   const all = () => { do E.simulate(ev); while (ev.stage === 'playoffs' && (out || !E.isYours(ev, E.current(ev)))); ev.last = null; save(ev); home(app, ev); };
-  const now = h('div', { class: 'now' }, lastLine(ev), h('h3', {}, title(ev, m)), h('p', { class: 'hint' }, out ? mine < 0 ? 'Nobody picked you this time. The playoffs go on without you.' : `Your ALLIANCE is out, in place ${out}.` : yours ? loss ? 'You have lost once. Lose again and you are out.' : 'Win to stay in the upper bracket.' : 'Your ALLIANCE waits for this one.'), versus(ev, T), yours && autoPick(app));
+  const now = h('div', { class: 'now' }, lastLine(ev), h('h3', {}, title(ev, m)), h('p', { class: 'hint' }, out ? mine < 0 ? 'Nobody picked you this time. The playoffs go on without you.' : `Your ALLIANCE is out, in place ${out}.` : yours ? loss ? 'You have lost once. Lose again and you are out.' : 'Win to stay in the upper bracket.' : 'Your ALLIANCE waits for this one.'), versus(ev, T), yours && autoSelect(app));
   return show(app, page('Playoffs', () => app.go('menu'), h('div', { class: 'body split' }, now, h('div', { class: 'pane scroll' }, bracket(ev))),
     yours ? [drop(app, ev), btn('Play ' + title(ev, m).toLowerCase(), () => run(app, ev, m), { cls: 'go big', ic: 'play' })] : [btn('Watch', () => run(app, ev, m), { cls: 'flat' }), btn(out ? 'Go to the result' : 'Play it in the background', all, { cls: 'go big' })], 'event'));
 }

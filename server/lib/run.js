@@ -9,12 +9,12 @@ const SETTLE_STEPS = 120, FRAME_MAX = 24;
 export class MatchRun {
   /** cfg: {id, seed, mode, options, robots:[{robot,variant,alliance,slot,human,level,auto,name}]}; onSnap(json text), onEnd(result) */
   static async create({ RAPIER, fieldData, resolve, cfg, onSnap = () => {}, onEnd = () => {} }) {
-    const robots = cfg.robots.map(r => { const spec = resolve(r.robot, r.variant); if (!spec) throw new Error('unknown robot ' + r.robot); const o = { spec, alliance: r.alliance, slot: r.slot, controller: r.human ? 'player' : 'bot', bot: r.human ? null : { level: r.level, style: 'offense' } }; o.start = startPose(fieldData, o); return o; });
+    const robots = cfg.robots.map(r => { const spec = resolve(r.robot, r.variant); if (!spec) throw new Error('unknown robot ' + r.robot); const o = { spec, alliance: r.alliance, slot: r.slot, controller: r.human ? 'player' : 'bot', bot: r.human ? null : { level: r.level, style: 'offense' }, auto: r.human ? r.auto || 'preloads-leave' /* matches stored before 'drive' was there: '' meant this one */ : '' }; o.start = startPose(fieldData, o); return o; });
     return new MatchRun(cfg, await createSim({ RAPIER, fieldData, robots, mode: cfg.mode, seed: cfg.seed, options: cfg.options || {} }), onSnap, onEnd);
   }
   constructor(cfg, sim, onSnap, onEnd) {
     Object.assign(this, { cfg, sim, onSnap, onEnd }); this.ops = []; this.acc = 0; this.paused = false; this.ended = false; this.idleAt = 0; this.shots = cfg.robots.map(() => 0); this.tipsBy = cfg.robots.map(() => 0);
-    this.link = new HostLink(sim, { seats: cfg.robots.map(r => ({ local: false, human: !!r.human, auto: r.auto })), reliable: true, send: x => this.snap(x) });
+    this.link = new HostLink(sim, { seats: cfg.robots.map(r => ({ local: false, human: !!r.human })), reliable: true, send: x => this.snap(x) });
   }
   snap({ s, e }) { const o = { k: 's', m: this.cfg.m, s }; if (e.length) o.e = e; this.onSnap(JSON.stringify(o)); }
   /** somebody came in: the whole state, not only what changed */

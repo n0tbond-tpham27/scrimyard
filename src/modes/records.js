@@ -38,7 +38,7 @@ export function entryFrom(sim, me, { kind = 'match', label = '', stats = null, l
 }
 /** What the match was for you: won, lost, tied or RED CARD (2 in `cards`). */
 export const told = e => verdict({ you: e.you, opp: e.opp, card: e.cards > 1 });
-/** Matches count for the boards when somebody played against you, AUTO was legal and your team was not DISQUALIFIED. */
+/** Matches count for the boards when somebody played against you, AUTO was not skipped and your team was not DISQUALIFIED. */
 export const ranked = e => e.legal && e.opps.length > 0, onBoard = e => ranked(e) && !told(e).card;
 export const formatOf = e => e.partner ? 'duo' : 'solo';
 const by = { margin: (a, b) => b.margin - a.margin || b.you - a.you || a.at - b.at, score: (a, b) => b.you - a.you || b.margin - a.margin || a.at - b.at };
