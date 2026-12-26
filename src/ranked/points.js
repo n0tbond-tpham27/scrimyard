@@ -38,9 +38,9 @@ export const moment = (a, b) => !b.placed ? null : !a.placed ? 'placed' : b.i > 
 export const repeatWeight = n => n < 3 ? 1 : n < 5 ? .5 : .25;
 /** What a driver has shown so far: the rating less twice its uncertainty. A new account stands at 800, whoever drives it, and rises with its first matches. */
 export const proven = x => x.r - 2 * x.rd;
-/** How much a match counts that goes as everybody expected: in full up to 300 points of lead, then less, from 600 on nothing. An upset always counts in full.
+/** How much a match counts that goes as everybody expected: in full up to 400 points of lead, then less, from 600 on nothing. An upset always counts in full.
  *  So anybody may meet anybody, and beating beginners or a row of new accounts lifts nobody. */
-export const fairWeight = lead => Math.max(0, Math.min(1, (600 - lead) / 300));
+export const fairWeight = lead => Math.max(0, Math.min(1, (600 - lead) / 200));
 
 
 const pc = n => `${n > 0 ? '+' : n < 0 ? '\u2212' : ''}${Math.abs(n)} %`;
