@@ -61,6 +61,7 @@ Everything here is switched on by the existing `PUBLIC_MULTIPLAYER=1`. A classro
 - Actions: Invite, Join, Remove, Block.
 - Limits **(call)**: 100 friends, 50 open requests, 20 requests an hour.
 - Blocking removes the friendship and stops requests and invites. The blocked person is not told.
+- **Changed on 26 December 2026:** there is no Block any more. Players can mute each other instead: messages are covered until tapped, nothing else changes (docs/SERVER.md).
 - Only friends see online status. Deleting an account removes its friendships.
 
 ## 3. The lobby

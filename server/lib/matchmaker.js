@@ -10,8 +10,7 @@ const RECENT = 1800, SEEN = 40;                               // s for which a w
 
 const say = t => Object.assign(new Error(t), { say: true }); // a sentence for the player
 export class Matchmaker {
-  /** avoid(a, b): these two must not be partners (one has blocked the other). They can still meet as opponents, otherwise blocking would be a way to dodge strong drivers. */
-  constructor({ avoid = () => false } = {}) { this.avoid = avoid; this.tickets = new Map(); this.q = Object.fromEntries(Object.keys(QUEUES).map(k => [k, []])); this.n = 0; this.pen = new Map(); this.waits = Object.fromEntries(Object.keys(QUEUES).map(k => [k, []])); }
+  constructor() { this.tickets = new Map(); this.q = Object.fromEntries(Object.keys(QUEUES).map(k => [k, []])); this.n = 0; this.pen = new Map(); this.waits = Object.fromEntries(Object.keys(QUEUES).map(k => [k, []])); }
   /** players: [{id, rating:{r,rd}}]; returns a ticket or throws a sentence for the player */
   join(queue, players, now, since = now) { return this.joinAll([{ queue, players }], now, since)[0]; }
   /** Search in several queues at the same time: the first match counts, the other searches end with it. wants: [{queue, players}], the same people everywhere. */
@@ -31,16 +30,15 @@ export class Matchmaker {
     for (const head of Object.values(this.q).flat().sort((a, b) => a.since - b.since)) { // whoever waited longest chooses first, whatever they search for
       const name = head.queue, Q = QUEUES[name], list = this.q[name]; if (out.length >= most) return out; if (!list.includes(head)) continue; const m = Q.size === 1 ? this.duel(head, list, now) : this.teams(head, list, now);
       if (m) { take(name, m, 0); continue; }
-      if (Q.botsAfter && now - head.since > Q.botsAfter) { const mates = this.near(head, list, now).slice(0, 8), red = [head], blue = []; let r = head.players.length, b = 0; for (const t of mates) { const n = t.players.length; const fits = b + n <= Q.size && this.friendly([...blue, t]); if (fits && b < r) { blue.push(t); b += n; } else if (r + n <= Q.size && this.friendly([...red, t])) { red.push(t); r += n; } else if (fits) { blue.push(t); b += n; } } take(name, { red, blue }, Q.size * 2 - r - b); }
+      if (Q.botsAfter && now - head.since > Q.botsAfter) { const mates = this.near(head, list, now).slice(0, 8), red = [head], blue = []; let r = head.players.length, b = 0; for (const t of mates) { const n = t.players.length; const fits = b + n <= Q.size; if (fits && b < r) { blue.push(t); b += n; } else if (r + n <= Q.size) { red.push(t); r += n; } else if (fits) { blue.push(t); b += n; } } take(name, { red, blue }, Q.size * 2 - r - b); }
     }
     return out;
   }
-  friendly(side) { return side.every((t, i) => side.every((u, j) => j <= i || t.players.every(a => u.players.every(b => !this.avoid(a.id, b.id))))); } // two in one ticket chose each other
   /** others both sides would accept, closest first */
   near(t, list, now) { return list.filter(o => o !== t && Math.abs(o.r - t.r) <= Math.min(this.window(t, now), this.window(o, now) + WINDOW.base)).sort((a, b) => Math.abs(a.r - t.r) - Math.abs(b.r - t.r)); }
   duel(t, list, now) { const o = this.near(t, list, now)[0]; return o ? { red: [t], blue: [o], gap: Math.abs(o.r - t.r) } : null; }
   teams(t, list, now) {
-    const near = this.near(t, list, now).slice(0, 14), W = this.window(t, now); let best = null; const avg = s => s.reduce((a, x) => a + x.r * x.players.length, 0) / 2, take = (red, blue) => { const gap = Math.abs(avg(red) - avg(blue)); if (gap <= W && (!best || gap < best.gap) && this.friendly(red) && this.friendly(blue)) best = { red, blue, gap }; };
+    const near = this.near(t, list, now).slice(0, 14), W = this.window(t, now); let best = null; const avg = s => s.reduce((a, x) => a + x.r * x.players.length, 0) / 2, take = (red, blue) => { const gap = Math.abs(avg(red) - avg(blue)); if (gap <= W && (!best || gap < best.gap)) best = { red, blue, gap }; };
     const solos = near.filter(x => x.players.length === 1), duos = near.filter(x => x.players.length === 2);
     if (t.players.length === 2) { for (const d of duos) take([t], [d]); for (let i = 0; i < solos.length; i++) for (let j = i + 1; j < solos.length; j++) take([t], [solos[i], solos[j]]); }
     else { for (let i = 0; i < solos.length; i++) { for (const d of duos) take([t, solos[i]], [d]); for (let j = 0; j < solos.length; j++) for (let k = j + 1; k < solos.length; k++) if (j !== i && k !== i) take([t, solos[i]], [solos[j], solos[k]]); } }

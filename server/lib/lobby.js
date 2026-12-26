@@ -19,7 +19,7 @@ export const LOBBY = {
   /** everybody without a seat takes a free one, except those whom the leader put beside the field */
   seatFree(y) { y.seats = y.seats.map((s, i) => s && usable(y, i) && (!s.p || y.members.some(p => p.id === s.p)) ? s : null); for (const p of y.members) if (!y.bench.has(p.id) && !y.seats.some(s => s?.p === p.id)) { const order = [0, 2, 1, 3], i = order.find(i => usable(y, i) && !y.seats[i]); if (i != null) y.seats[i] = { p: p.id }; } },
   lobbyJoin(p, y) {
-    if (p.lobby === y) return; const invited = (y.invited.get(p.id) || 0) > this.now(); if (y.kicked.has(p.id) && !invited) no('The leader removed you. You need a new invitation.'); if (y.members.length >= CAP) no('That lobby is full.'); if (y.members.some(m => this.blocks(m.id).has(p.id))) no('You cannot join that lobby.');
+    if (p.lobby === y) return; const invited = (y.invited.get(p.id) || 0) > this.now(); if (y.kicked.has(p.id) && !invited) no('The leader removed you. You need a new invitation.'); if (y.members.length >= CAP) no('That lobby is full.');
     if (this.playing(p)) no('Finish your match first.'); if (p.lobby && this.offered(p.lobby)) no('A match was just found. Try again in a moment.'); this.shake(y, p, 'joined', { more: 1 }); this.lobbyLeave(p, { fresh: false }); this.exit(p); y.invited.delete(p.id); y.kicked.delete(p.id); y.members.push(p); if (y.format === 'any') y.format = '2v2'; p.lobby = y; this.seatFree(y); for (const x of y.members) if (x !== p) this.to(x, { k: 'chat', note: true, text: `${p.name} joined.` });
   },
   /** fresh: into a new lobby of their own; false when they go somewhere else or offline */
@@ -55,8 +55,8 @@ export const LOBBY = {
   friendLoad(id) { const p = this.people.get(id); if (p) { p.friends = this.store.friends(id); this.friendSend(p, true); } },
   friendSend(p, force = false) { const t = JSON.stringify(this.friendState(p)); if (!force && t === p.friendsSent) return; p.friendsSent = t; this.tell(p.conn, t); },
   friendState(p) {
-    const out = { k: 'friends', list: [], inn: [], out: [] }, blocked = this.blocks(p.id); for (const f of p.friends) {
-      if (!f.ok) { if (f.mine) out.out.push({ p: f.id, n: f.name }); else if (!blocked.has(f.id)) out.inn.push({ p: f.id, n: f.name }); continue; } // whoever is blocked is not told: the request just waits
+    const out = { k: 'friends', list: [], inn: [], out: [] }; for (const f of p.friends) {
+      if (!f.ok) { if (f.mine) out.out.push({ p: f.id, n: f.name }); else out.inn.push({ p: f.id, n: f.name }); continue; }
       const q = this.people.get(f.id), y = q?.conn && q.lobby; out.list.push({ p: f.id, n: f.name, st: !y ? 'off' : this.playing(q) ? 'match' : this.searching(y) ? 'search' : 'on', size: y ? y.members.length : 0, here: !!y && y === p.lobby, join: !!y && y !== p.lobby && !y.closed && y.members.length < CAP && !y.kicked.has(p.id) });
     } return out;
   },
@@ -83,8 +83,8 @@ const DO = {
 };
 const FR = {
   add(p, d) {
-    const name = typeof d.name === 'string' ? d.name.trim().slice(0, 40) : ''; this.limit('friend:' + p.id, 20, 3600, 'You sent many requests. Try again later.'); const a = name && this.store.accountByUser(name); if (!a || a.banned) no('No player has that username.'); if (a.id === p.id) no('That is you.'); if (this.blocks(p.id).has(a.id)) no('You blocked that player. Unblock them first, under your account.');
-    const f = p.friends.find(x => x.id === a.id); if (f?.ok) no(`${a.name} is already your friend.`); if (f && !f.mine && !this.blocks(p.id).has(a.id)) return FR.yes.call(this, p, { p: a.id }); if (!f) { if (p.friends.filter(x => x.ok).length >= FRIENDS) no('Your friends list is full.'); if (p.friends.filter(x => x.mine && !x.ok).length >= OPEN) no('Many of your requests are still open. Wait for answers first.'); this.store.friend(p.id, a.id, false); this.friendLoad(p.id); this.friendLoad(a.id); } this.to(p, { k: 'info', text: `Request sent to ${a.name}.` });
+    const name = typeof d.name === 'string' ? d.name.trim().slice(0, 40) : ''; this.limit('friend:' + p.id, 20, 3600, 'You sent many requests. Try again later.'); const a = name && this.store.accountByUser(name); if (!a || a.banned) no('No player has that username.'); if (a.id === p.id) no('That is you.');
+    const f = p.friends.find(x => x.id === a.id); if (f?.ok) no(`${a.name} is already your friend.`); if (f && !f.mine) return FR.yes.call(this, p, { p: a.id }); if (!f) { if (p.friends.filter(x => x.ok).length >= FRIENDS) no('Your friends list is full.'); if (p.friends.filter(x => x.mine && !x.ok).length >= OPEN) no('Many of your requests are still open. Wait for answers first.'); this.store.friend(p.id, a.id, false); this.friendLoad(p.id); this.friendLoad(a.id); } this.to(p, { k: 'info', text: `Request sent to ${a.name}.` });
   },
   yes(p, d) { const f = p.friends.find(x => x.id === d.p && !x.ok && !x.mine); if (!f) return; if (p.friends.filter(x => x.ok).length >= FRIENDS) no('Your friends list is full.'); if (this.store.friends(f.id).filter(x => x.ok).length >= FRIENDS) no(`${f.name}’s friends list is full.`); this.store.friend(f.id, p.id, true); this.friendLoad(p.id); this.friendLoad(f.id); const q = this.people.get(f.id); if (q) this.to(q, { k: 'info', text: `${p.name} is your friend now.` }); },
   /** says no, takes a request back, or ends a friendship */

@@ -62,7 +62,8 @@ export class ServerSession {
   /** back after a broken connection: had = there was a search before, why = the server's reason that it is gone (a server that restarted knows none) */
   searchLost(had, why) { if (!this.want && (had || why)) setTimeout(() => { if (this.up && !this.queue && !this.offer && !this.room && !this.game) this.fire('info', why || 'The connection was lost, so the search stopped. Press Play again.'); }, 600); }
   find(q) { this.outcome = null; this.want = this.call('queue', { q }) ? { q, at: this.now() } : null; } stopFinding() { this.want = null; this.call('unqueue'); this.queue = null; this.fire('change'); }
-  block(p, on) { this.call('block', { p, on }); } accept(on) { if (this.offer) { this.call('accept', { id: this.offer.id, on }); if (!on) this.offer = null; this.fire('change'); } }
+  /** mute somebody for yourself: their messages stay covered in the chat until you tap them. mute() is the host's, for the whole room */
+  cover(p, on) { this.call('cover', { p, on }); } covers(p) { return !!this.self?.muted?.some(x => x.p === p); } accept(on) { if (this.offer) { this.call('accept', { id: this.offer.id, on }); if (!on) this.offer = null; this.fire('change'); } }
   // ---- a match ---------------------------------------------------------------------------------------------------------
   begin(d) {
     const cfg = Array.isArray(d.cfg) ? d.cfg.slice(0, 4).map(c => ({ seat: int(c[0], 0, 3, 0), p: c[1] || null, robot: String(c[2]), variant: String(c[3] || ''), level: String(c[4]), nick: text(c[5], 16) })) : []; if (!cfg.length) return; const mode = d.mode === 'practice' ? 'practice' : 'match';

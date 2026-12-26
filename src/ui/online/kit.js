@@ -3,8 +3,7 @@ import { h, btn, icon } from '../dom.js';
 import { emblem } from './emblem.js';
 import { rankName, rankOf } from '../../ranked/points.js';
 import { sheet, robotPic, robotName } from '../modes/common.js';
-import { sure } from './common.js';
-import { locale } from '../lang.js';
+import { locale, put } from '../lang.js';
 export { emblem, rankName, sheet, robotPic, robotName };
 
 export const REGION = { am: 'Americas', eu: 'Europe', as: 'Asia', oc: 'Oceania', af: 'Africa' };
@@ -30,15 +29,16 @@ export function rankCard(L, size = 96) {
 /** The comb: you, the others who search, and the empty cells that are still missing for a match. */
 export const comb = (others, need) => { const n = Math.min(12, Math.max(need, others) + 1); return h('div', { class: 'ro-comb', 'aria-hidden': 'true' }, [...Array(n)].map((_, i) => h('i', { class: i === 0 ? 'me' : i <= others ? 'on' : '' }))); };
 
-/** Card of one driver, with report and block. Opens a sheet at once and fills it when the server answers. */
+/** Card of one driver, with mute and report. Opens a sheet at once and fills it when the server answers. */
 export function driverCard(S, id) {
-  const box = h('div', { class: 'ro-card' }, h('p', { class: 'hint' }, 'Loading')); let off = S.on('who', d => {
+  const box = h('div', { class: 'ro-card' }, h('p', { class: 'hint' }, 'Loading')), say = h('p', { class: 'hint', role: 'status' }), mute = btn('Mute', () => S.cover(id, !S.covers(id)), { cls: 'flat', ic: 'mute' }), name = () => { put(mute.lastChild, S.covers(id) ? 'Unmute' : 'Mute'); }, tell = t => put(say, t); name();
+  const off = [S.on('change', name), S.on('info', tell), S.on('error', tell), S.on('who', d => {
     if (d.p !== id) return; const L = ['r1', 'r2'].map(l => h('div', {}, h('h4', {}, l === 'r1' ? '1v1' : '2v2'), rankCard(d.ladders[l], 60))), facts = [d.team && `FTC ${d.team}`, place(d), d.robot && `mostly drives ${robotName(d.robot)}`, d.best && `best rank ever: ${rankName(d.best)}`, `here since ${new Date(d.since).toLocaleDateString(locale(), { month: 'long', year: 'numeric' })}`].filter(Boolean);
-    const say = h('p', { class: 'hint', role: 'status' }), why = [['name', 'The name'], ['chat', 'Phrases, spam'], ['unfair', 'Cheating'], ['left', 'Leaves on purpose']];
+    const why = [['name', 'The name'], ['chat', 'Phrases, spam'], ['unfair', 'Cheating'], ['left', 'Leaves on purpose']];
     box.replaceChildren(...[h('h3', {}, d.name, !S.lobby && h('small', {}, ` #${d.tag}`)), h('p', {}, facts.join(', ') + '.'), d.form && h('p', { class: 'ro-line' }, 'Last ranked matches ', form(d.form)), h('div', { class: 'ro-two' }, L), !d.me && d.against.w + d.against.l > 0 && h('p', {}, `You against ${d.name}: ${d.against.w} won, ${d.against.l} lost.`),
-      ...(d.me ? [] : [h('div', { class: 'on-row' }, sure(d.blocked ? 'Free again' : 'Block', d.blocked ? 'Really free?' : 'Really block?', () => { S.block(id, !d.blocked); say.textContent = d.blocked ? 'Not blocked any more.' : 'Blocked: no phrases from this driver, and never on your side.'; }, { cls: 'flat' })), h('details', { class: 'more' }, h('summary', {}, 'Report'), h('p', { class: 'hint' }, 'What is wrong? A person reads it later. If it is urgent, tell an adult you trust.'), h('div', { class: 'on-row' }, why.map(([w, t]) => btn(t, () => { S.report(id, w); say.textContent = 'Sent. Thank you.'; }, { cls: 'flat' })))), say])].filter(Boolean));
-  });
-  const done = sheet('Driver', box, null, () => { off?.(); off = null; }); S.send('who', { p: id }) || (box.firstChild.textContent = 'No connection right now.'); return done;
+      ...(d.me ? [] : [h('div', { class: 'on-row' }, mute), say, h('details', { class: 'more' }, h('summary', {}, 'Report'), h('p', { class: 'hint' }, 'What is wrong? A person reads it later. If it is urgent, tell an adult you trust.'), h('div', { class: 'on-row' }, why.map(([w, t]) => btn(t, () => { S.report(id, w); say.textContent = 'Sent. Thank you.'; }, { cls: 'flat' }))))])].filter(Boolean));
+  })];
+  const done = sheet('Driver', box, null, () => off.forEach(f => f())); S.send('who', { p: id }) || (box.firstChild.textContent = 'No connection right now.'); return done;
 }
 /** A name that opens the card. */
 export const driver = (S, p, name, more = {}) => p ? h('button', { type: 'button', class: 'ro-who', onclick: () => driverCard(S, p), ...more }, name) : h('span', {}, name);

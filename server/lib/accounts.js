@@ -41,14 +41,14 @@ export const AUTH = {
   login: once(async function (c, d) {
     if (typeof d.name !== 'string' || typeof d.pass !== 'string' || d.name.length > 40 || d.pass.length > 200) no(WRONG); const name = d.name.trim(), ok = guard(this, [['in:' + c.ip, 60], [`in:${c.ip}/${name.toLowerCase()}`, 8], ['in:' + name.toLowerCase(), 200]]); // a whole school may share one address; usernames are public, so a few wrong tries from elsewhere must not lock the owner out
     const a = this.store.accountByUser(name), fine = await fits(a, d.pass).catch(e => { ok(); throw e; }); if (fine && !a.banned) ok(); if (c.dead) return; if (!fine) no(WRONG);
-    if (a.banned) no(a.note || 'This account is blocked on this server.'); const now = this.store.account(a.id); if (!now || now.pass !== a.pass) no(WRONG); // changed or deleted while hashing
+    if (a.banned) no(a.note || 'This account is banned from this server.'); const now = this.store.account(a.id); if (!now || now.pass !== a.pass) no(WRONG); // changed or deleted while hashing
     if (a.temp) { c.auth = { must: a.id, was: a.pass }; return this.tell(c, { k: 'auth', guest: null, must: true }); }
     if (this.crowded(c, a.id)) return; const key = newKey(c, d); this.store.addKey(c.key = key, a.id); this.store.setAccount(a.id, { seen: this.now() }); this.attach(c, now);
   }),
   /** after a password from the admin */
   newpass: once(async function (c, d) {
     const id = c.auth.must; if (!id) return; const bad = passProblem(d.pass); if (bad) no(bad); const s = await secret(d.pass); if (c.dead) return;
-    const a = this.store.account(id); if (!a || a.pass !== c.auth.was) no('Log in again.'); if (a.banned) no('This account is blocked on this server.'); if (this.crowded(c, id)) return; const key = newKey(c, d); this.store.setAccount(id, { ...s, temp: 0, seen: this.now() }); this.store.addKey(c.key = key, id); this.attach(c, this.store.account(id));
+    const a = this.store.account(id); if (!a || a.pass !== c.auth.was) no('Log in again.'); if (a.banned) no('This account is banned from this server.'); if (this.crowded(c, id)) return; const key = newKey(c, d); this.store.setAccount(id, { ...s, temp: 0, seen: this.now() }); this.store.addKey(c.key = key, id); this.attach(c, this.store.account(id));
   }),
 };
 /** with a person: change the password, log out */
