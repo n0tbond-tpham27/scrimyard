@@ -28,3 +28,5 @@ Number plate style, accent light, trail and TIP effect, chosen on the Looks page
 The choice is stored in this browser under `biobuzz-drive.looks.v1`; a choice from the old save is taken over once.
 Looks never change physics, size or collision, and a plate keeps the ALLIANCE colour and a white number. Trail, TIP effect and accent light are off in the plain picture; trail and TIP effect also when the device asks for less motion.
 On a server, the others in a match see your looks: the browser sends four ids, the server keeps only ids from the list. In rooms without a server, and on one shared device, others do not see them.
+## Old saves and the data file
+Before a newer version writes over an older progress, records or tournament save for the first time, the old text is copied once to the same key with `.old` (`src/shared/keep.js`; looks: `.look`, ghosts: `.ghosts` in `biobuzz-drive.progress.v1.old`). Settings, Game: "Save my data to a file" holds every `biobuzz-drive.` key except the two of the online account (`.server`, `.online`). Films of matches (IndexedDB) are not in the file.

@@ -1,5 +1,12 @@
 // Home, robots, settings, driving, controller: English on the left, Vietnamese on the right. How to: docs/VIETNAMESE.md
 export default {
+  'Save my data to a file': 'Lưu dữ liệu của tôi ra tệp',
+  'Load from file': 'Nạp từ tệp',
+  'Load it': 'Nạp',
+  'This file cannot be loaded. Nothing was changed.': 'Không nạp được tệp này. Chưa có gì bị thay đổi.',
+  'The file replaces what is saved in this browser.': 'Tệp sẽ thay thế dữ liệu đã lưu trong trình duyệt này.',
+  'There is no room in this browser. Nothing was changed.': 'Trình duyệt này hết chỗ. Chưa có gì bị thay đổi.',
+  'This browser does not let the game save anything.': 'Trình duyệt này không cho game lưu gì cả.',
   'Unofficial fan-made simulator of the 2026-27 FTC game BIOBUZZ.': 'Trình mô phỏng do người hâm mộ làm, không chính thức, cho game FTC BIOBUZZ mùa 2026-27.',
   'Not affiliated with or endorsed by FIRST.': 'Không liên kết với FIRST và không được FIRST bảo trợ.',
   'Open beta, so expect bugs.': 'Bản beta mở nên có thể còn lỗi.',

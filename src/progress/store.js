@@ -1,4 +1,5 @@
 // What the line after a match needs, in one plain JSON document: your best values per robot, and small flags. Storage may be missing (sandboxed page), so every access is guarded.
+import { keepOld } from '../shared/keep.js';
 export const KEY = 'biobuzz-drive.progress.v1', VERSION = 2; // 2: licence, feats, goals, looks, daily results, cups and ghosts are gone
 
 export const blank = () => ({
@@ -12,7 +13,7 @@ export const LOWER = new Set(['cycle', 'avgCycle', 'late']);
 let mem = null, doc = null;
 const local = {  // default adapter: this device
   load() { try { const s = localStorage.getItem(KEY); return s ? JSON.parse(s) : mem; } catch { return mem; } },
-  save(d) { mem = d; try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch { return false; } },
+  save(d) { mem = d; if (!keepOld(KEY, o => o.v !== VERSION)) return false; try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch { return false; } },
 };
 let adapter = local;
 
