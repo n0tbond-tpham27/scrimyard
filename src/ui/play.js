@@ -80,7 +80,7 @@ export class Play {
     await wait(Promise.all(this.views.map((v, i) => v.load(p => prog(i, p)).finally(() => prog(i, 1)))));
     wearLooks(this); dress(this.scene); this.extras(); fieldView.reset?.(this.sim);
     this.touch = (isTouch() || app.forceTouch) && !cfg?.couch ? buildTouch(app.input, me && { spec: me }) : null;
-    this.hud = new Hud({ alliance: S.alliance, practice: this.practice, tank: this.tank, touch: !!this.touch, actions: { pause: () => app.pause(), camera: () => this.nextCamera(), map: () => this.flip('map'), telemetry: () => this.flip('telemetry'), reset: () => this.resetField(), mute: () => app.mute() } });
+    this.hud = new Hud({ alliance: S.alliance, practice: this.practice, tank: this.tank, touch: !!this.touch, actions: { pause: () => app.pause(), camera: () => this.nextCamera(), map: () => this.flip('map'), telemetry: () => this.flip('telemetry'), reset: () => this.resetField(), mute: () => app.mute(), mark: cfg?.watch || cfg?.couch ? null : () => app.reports?.mark() } });
     if (this.touch && !cfg?.watch) { this.hud.root.append(this.touch.root); this.hud.root.classList.toggle('onpad', app.input.device === 'gamepad'); } if (cfg?.watch) this.hud.root.classList.add('watching'); if (game?.el) this.hud.root.append(game.el);
     this.placed = () => { this.balls.clear(); this.snap(); }; // a mode moved robots or balls: do not draw a slide
     app.input.resetToggles(); this.prev = this.sim.robots.map(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion() })); this.pose = this.sim.robots.map(() => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), yaw: 0 })); this.balls = new Map(); this.hives = {}; this.snap();

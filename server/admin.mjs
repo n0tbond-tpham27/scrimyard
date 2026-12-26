@@ -14,7 +14,8 @@ nights                        the ranked nights | night "Sat 20:00 +07:00 120" a
 backup                        a copy of the ratings now, prints where it is
 season                        which season runs, and when it ends (1 September, by itself)
 stats                         numbers of the last 7 days
-robots | robot-delete <id>    robots sent in with the form`;
+robots | robot-delete <id>    robots sent in with the form
+bugs [show <id> | done <id> | export <id> [file]]   bug reports sent from the game (docs/BUG_REPORTS.md)`;
 /** only the commands about drivers open the accounts; says which file it reads, so that an empty answer cannot be about another folder */
 async function accounts(cmd) {
   if (!'reports show ban unban refund reset rename delete find nights night backup season stats'.split(' ').includes(cmd)) return null;
@@ -38,4 +39,5 @@ const C = {
   stats() { const t = Date.now() - 7 * 864e5, l = s.since(t), p = new Set(l.flatMap(q => q.players.map(x => x.id)).filter(Boolean)), by = {}; for (const q of l) by[`${q.kind} ${q.format}`] = (by[`${q.kind} ${q.format}`] || 0) + 1; console.log(`7 days: ${l.length} matches, ${p.size} drivers, ${s.reports(1000).filter(r => r.at > t).length} reports`, by); },
   robots() { const l = new Requests(DIR).list(); if (!l.length) console.log('No robots sent in yet.'); for (const r of l) console.log(`${r.id}  ${new Date(r.at).toISOString().slice(0, 16)}  ${r.robot}, ${r.team}\n  CAD ${r.cad}\n  link ${r.site || '-'}\n  credit ${r.credit || r.team}\n  answer to ${r.reply}\n  posts ${r.posts ? 'yes' : 'ask first'}${r.notes ? '\n  ' + r.notes.replace(/\n/g, '\n  ') : ''}\n`); }, 'robot-delete'() { console.log(new Requests(DIR).remove(who) ? 'Deleted.' : 'No such id.'); },
 };
-if (Object.hasOwn(C, cmd || '')) C[cmd](); else console.log(HELP); s?.close();
+C.bugs = () => import('./lib/bugsAdmin.js').then(m => m.bugs(DIR, who, rest));
+if (Object.hasOwn(C, cmd || '')) await C[cmd](); else console.log(HELP); s?.close();

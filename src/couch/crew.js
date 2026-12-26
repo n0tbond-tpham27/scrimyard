@@ -6,7 +6,7 @@ export const COLOURS = ['#3FE0A0', '#FF8F3A', '#D59BFF', '#FFFFFF'];
 export const sideOfSeat = s => s.slice(0, -1), slotOf = s => +s.at(-1), seatName = s => `${s.startsWith('red') ? 'Red' : 'Blue'} ${s.at(-1)}`;
 
 // ---- two people on one robot: who has which button ----------------------------------------------------------------------
-const DRIVES = ['up', 'down', 'left', 'right', 'turnL', 'turnR', 'slow', 'centric', 'camera'], INTAKE = ['intake', 'intakeHold', 'reverse'], SCORES = ['shoot', 'aim', 'spin', 'flower', 'nectar', 'hoodUp', 'hoodDown', 'turretL', 'turretR', 'rpmUp', 'rpmDown'];
+const DRIVES = ['up', 'down', 'left', 'right', 'turnL', 'turnR', 'slow', 'centric', 'camera', 'bugmark'], INTAKE = ['intake', 'intakeHold', 'reverse'], SCORES = ['shoot', 'aim', 'spin', 'flower', 'nectar', 'hoodUp', 'hoodDown', 'turretL', 'turretR', 'rpmUp', 'rpmDown'];
 /** May this half of a crew use action `a`? What is in neither list (pause, reset, skip AUTO) belongs to both. who: 'drive' or 'score' has the intake. */
 export const mayUse = (as, a, who = 'score') => as === 'own' || (DRIVES.includes(a) ? as === 'drive' : INTAKE.includes(a) ? as === who : SCORES.includes(a) ? as === 'score' : true);
 

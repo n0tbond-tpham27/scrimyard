@@ -32,7 +32,7 @@ export class Hud {
     this.bMap = ib('map', 'Minimap', actions.map); this.bTele = ib('chart', 'Telemetry', actions.telemetry); this.bSound = ib('sound', 'Sound', actions.mute);
     this.root = h('div', { class: 'hud' + (touch ? ' touchui' : '') }, this.map, this.tele,
       h('div', { class: 'board' }, this.red.root, this.clockBox, this.blue.root, h('div', { class: 'hives' }, this.g.red.root, this.g.blue.root)),
-      h('div', { class: 'corner l' }, ib('pause', 'Pause', actions.pause), practice && ib('reset', 'Reset the field', actions.reset)),
+      h('div', { class: 'corner l' }, ib('pause', 'Pause', actions.pause), practice && ib('reset', 'Reset the field', actions.reset), touch && actions.mark && ib('flag', 'Mark a bug', actions.mark)),
       h('div', { class: 'corner' }, ib('camera', 'Next camera', actions.camera), !touch && [this.bMap, this.bTele, this.bSound]),
       this.mid = h('div', { class: 'mid' }, this.toastBox), this.own, this.chips, this.banner, this.perf = h('div', { class: 'perf', hidden: true }));
     if (touch) { this.pips = [0, 1, 2, 3].map(() => h('i')); this.tag = h('div', { class: 'tag', 'aria-hidden': 'true' }, this.pips, h('b', null, '+1')); this.root.prepend(this.tag); }

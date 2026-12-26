@@ -1,0 +1,29 @@
+name: Bug report
+description: Something went wrong in the game. "Report a bug" in the game fills this in for you.
+title: "Bug report"
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Everything here is public,** with your GitHub name and picture. Do not write personal information.
+  - type: input
+    id: what
+    attributes:
+      label: What went wrong
+    validations:
+      required: true
+  - type: input
+    id: when
+    attributes:
+      label: When in the match
+  - type: input
+    id: note
+    attributes:
+      label: In a few words (if you like)
+  - type: textarea
+    id: report
+    attributes:
+      label: The report from the game
+      description: The game copied it. Paste it here (Ctrl + V, or hold your finger on the box). If the game saved a file instead, drag the file into this box.
+      placeholder: BR1.

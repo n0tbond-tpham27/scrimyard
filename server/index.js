@@ -14,6 +14,7 @@ import { openStore } from './lib/store.js';
 import { loadContent, buildId, simId } from './lib/content.js';
 import { webHandler } from './lib/web.js';
 import { Requests } from './lib/requests.js';
+import { Bugs } from './lib/bugs.js';
 import { SoloRanked, Verifier, soloHandler } from './lib/solo.js';
 import { qrText } from './lib/qr.js';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -35,7 +36,7 @@ export async function startServer(o = {}) {
   const bdir = cfg.dir && cfg.backups > 0 && path.join(cfg.dir, 'backups'), backup = () => { if (!bdir) return null; try { fs.mkdirSync(bdir, { recursive: true }); const ext = store.kind === 'sqlite' ? 'db' : 'jsonl', f = path.join(bdir, `scrimyard-${new Date().toISOString().slice(0, 10)}.${ext}`); if (fs.existsSync(f)) return f; store.backup(f); for (const x of fs.readdirSync(bdir).filter(x => /^scrimyard-\d{4}/.test(x)).sort().slice(0, -cfg.backups)) fs.unlinkSync(path.join(bdir, x)); return f; } catch (e) { console.error('backup', e); return null; } }; const daily = setInterval(backup, 3600e3); daily.unref(); const soon = setTimeout(backup, 60e3); soon.unref();
   const solo = cfg.solo ? new SoloRanked({ store, content, verifier: new Verifier(), saveReplay: (id, text) => { if (rdir) fs.writeFile(path.join(rdir, id + '.sr1.txt'), text, () => { if (++saved % 50 === 1) prune(); }); } }) : null; if (solo) { const gone = store.removeAccount.bind(store); store.removeAccount = id => { solo.forget(id); gone(id); }; }
   const ipOf = q => network(cfg.proxy && String(q.headers['x-forwarded-for'] || '').split(',').at(-1).trim() || q.socket.remoteAddress || '?');
-  const allowed = o => cfg.origins.includes(o), handler = webHandler({ online: () => hub.status(), allowed, build, publicMultiplayer: cfg.publicMultiplayer, solo: solo && soloHandler(solo), urls, requests: new Requests(cfg.dir), ipOf, status: () => ({ online: hub.online(), build, sim, rooms: hub.rooms.size, ...pool.stats }) }), tls = cfg.cert && cfg.key, server = tls ? https.createServer({ cert: fs.readFileSync(cfg.cert), key: fs.readFileSync(cfg.key) }, handler) : http.createServer(handler);
+  const allowed = o => cfg.origins.includes(o), handler = webHandler({ online: () => hub.status(), allowed, build, publicMultiplayer: cfg.publicMultiplayer, solo: solo && soloHandler(solo), urls, requests: new Requests(cfg.dir), bugs: new Bugs(cfg.dir, { keep: +(E.BUG_KEEP || 200) }), ipOf, status: () => ({ online: hub.online(), build, sim, rooms: hub.rooms.size, ...pool.stats }) }), tls = cfg.cert && cfg.key, server = tls ? https.createServer({ cert: fs.readFileSync(cfg.cert), key: fs.readFileSync(cfg.key) }, handler) : http.createServer(handler);
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false }), ips = new Map(), came = new Map(), often = ip => { const t = Date.now(), l = (came.get(ip) || []).filter(x => t - x < 60e3); l.push(t); came.set(ip, l); if (came.size > 5000) for (const [k, v] of came) if (t - v.at(-1) > 60e3) came.delete(k); return l.length > cfg.perMinute; }, refuse = (sock, line) => { sock.write(`HTTP/1.1 ${line}\r\nConnection: close\r\n\r\n`); sock.destroy(); };
   server.on('upgrade', (q, sock, head) => {
     sock.on('error', () => {}); const ip = ipOf(q); if (q.url.split('?')[0] !== '/ws') return refuse(sock, '404 Not Found');
