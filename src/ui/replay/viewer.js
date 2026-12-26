@@ -19,6 +19,8 @@ import { view, pt } from '../view.js';
 import { showClock } from '../clock.js';
 import { ReplayRig, VIEWS } from './rig.js';
 import { Panel } from './panel.js';
+import { PLAIN } from '../quality.js';
+import { dresser, myLook } from '../looks/dresser.js';
 
 export { LEAD };
 export const SPEEDS = [.25, .5, 1, 2, 4], STEP = 1 / 30;     // s: one step
@@ -43,7 +45,7 @@ export class Viewer {
   loads(i = this.who) { return this.C[i] ||= cycles(this.log, i); }
   async load() {
     const { app, specs, film } = this, { arena } = pieces(), lo = app.mobile || app.quality === 'low'; this.scene = arena.scene; this.arena = arena;
-    this.views = specs.map((s, i) => { const h = film.head.robots[i], v = new RobotView(s, { alliance: h.a ? 'blue' : 'red', lo: i !== this.who || lo, simple: true, cell: cells(app.mobile), plate: h.plate || null }); return v; }); await Promise.all(this.views.map(v => v.load()));
+    this.views = specs.map((s, i) => { const h = film.head.robots[i], v = new RobotView(s, { alliance: h.a ? 'blue' : 'red', lo: i !== this.who || lo, simple: true, cell: cells(app.mobile), plate: h.plate || null }); return v; }); await Promise.all(this.views.map(v => v.load())); this.worn = dresser(); this.yours = you(film); // your own robot wears what you wear now; the replay itself knows nothing of looks
     const shape = new THREE.RingGeometry(.35, .37, 6).rotateX(-Math.PI / 2); this.ring = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .6, depthWrite: false })); this.ring.renderOrder = 2; this.ring2 = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color: 0x8fe6ff, transparent: true, opacity: .8, depthWrite: false })); this.ring2.renderOrder = 2;
   }
   // ---- in and out -------------------------------------------------------------------------------------------------------------
@@ -66,7 +68,7 @@ export class Viewer {
   }
   /** Also when the game goes somewhere else by itself: then the match behind it goes too. */
   dispose(own = false) {
-    if (this.closed) return; this.closed = true; this.app.replay = false; for (const f of this.off || []) f(); if (this.app.input.grab === this.grab) this.app.input.grab = null; this.job?.stop(); this.video?.stop(true); this.ghost?.view?.dispose(); for (const v of this.views || []) v.dispose(); if (this.ring) { this.ring.removeFromParent(); this.ring.geometry.dispose(); this.ring.material.dispose(); this.ring2.removeFromParent(); this.ring2.material.dispose(); } this.panel?.root.remove(); document.querySelectorAll('#ui>.veil.rpv').forEach(e => e.remove()); if (!own) { this.was.overlay?.remove(); this.was.session?.dispose(); }
+    if (this.closed) return; this.closed = true; this.app.replay = false; for (const f of this.off || []) f(); if (this.app.input.grab === this.grab) this.app.input.grab = null; this.job?.stop(); this.video?.stop(true); this.ghost?.view?.dispose(); this.worn?.off(); for (const v of this.views || []) v.dispose(); if (this.ring) { this.ring.removeFromParent(); this.ring.geometry.dispose(); this.ring.material.dispose(); this.ring2.removeFromParent(); this.ring2.material.dispose(); } this.panel?.root.remove(); document.querySelectorAll('#ui>.veil.rpv').forEach(e => e.remove()); if (!own) { this.was.overlay?.remove(); this.was.session?.dispose(); }
   }
   remember() { prefs.replay = { camera: this.rig.mode === 'show' ? prefs.replay?.camera : this.rig.mode, jump: this.jump, slow: this.slowTips }; save(); }
 
@@ -115,6 +117,7 @@ export class Viewer {
     const r = this.me, low = H < 520, o = this.poses[0]; o.p.set(r.pos.x, r.pos.y, r.pos.z); o.q.set(r.quat.x, r.quat.y, r.quat.z, r.quat.w); this.rig.update(dt, { pos: o.p, quat: o.q, yaw: r.yaw, alliance: r.alliance, slot: r.slot, seat: prefs.view.seat, spec: r.spec, centric: this.rig.mode === 'chase' ? 'robot' : 'field', fov: prefs.view.fov, aspect: W / H, shift: this.video ? 0 : H * (this.rig.mode === 'chase' ? .1 : H > W ? .05 : low ? .045 : .02), W, H, floorY: app.fieldData.floorOutsideY, still: reducedMotion() });
     const mode = this.rig.mode, top = mode === 'top' || mode === 'free' && this.rig.cam.position.y > 3.6; this.ring.visible = mode !== 'robot' && !this.video; this.ring.position.set(r.pos.x, .004, r.pos.z); this.ring.rotation.y = r.yaw; this.scene.fog.near = top ? 30 : 10; this.scene.fog.far = top ? 60 : 24; arena.cone.visible = !top; { const p = this.rig.cam.position; for (const a of ['red', 'blue']) arena.stand[a].visible = !(p.x * (a === 'red' ? -1 : 1) > 1.5 && Math.abs(p.x) < 4.2 && p.y < 2.6 && !top); } // people do not stand in front of the camera
     this.n = (this.n || 0) + 1; this.hud.update(stage, r, { why: 'idle', input: app.input, camera: '', centric: '', fps: this.fps }); if (this.fresh) { this.hud.n = 0; this.hud.update(stage, r, { why: 'idle', input: app.input, camera: '', centric: '' }); this.fresh = false; } if (this.n % 3 === 0 || !this.playing) this.panel.tick(); if (this.n % 12 === 0) arena.screen(stage.match.score.red.total, stage.match.score.blue.total, this.hud.clock.textContent, this.hud.phase.textContent);
+    if (this.yours >= 0) { const v = this.views[this.yours]; if (app.ql >= PLAIN) this.worn.off(); else this.worn.frame(v, myLook(), this.t, { text: String(this.film.head.robots[this.yours].plate || ''), alliance: v.alliance, bare: mode === 'robot' && this.yours === this.who }); }
     return { scene: this.scene, camera: this.rig.cam };
   }
   /** After the picture is on the canvas. */

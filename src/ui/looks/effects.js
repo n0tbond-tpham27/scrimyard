@@ -32,10 +32,10 @@ const hexGeo = r => { const s = new THREE.Shape(); for (let i = 0; i <= 6; i++) 
 
 export class Effects {
   /** scene: the field scene; view: RobotView of the player; look: {accent, trail, tip}; still: reduced motion */
-  constructor(scene, view, spec, look, { still = false } = {}) {
+  constructor(scene, view, spec, look, { still = false, light = true } = {}) {
     Object.assign(this, { scene, view, look, still }); this.root = new THREE.Group(); this.root.name = 'effects'; scene.add(this.root); this.t = 0; this.marks = []; this.bits = null; const d = spec.dims || { l: .45, w: .4 };
     const accent = lookById('accent', look.accent), color = accent.color ?? 0xf7b718;
-    if (accent.color) {
+    if (accent.color && light) { // light: false when dresser.js has put it on already
       this.glow = new THREE.Mesh(new THREE.PlaneGeometry(d.l * 1.75, d.w * 1.75).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: soft(), color, transparent: true, opacity: .62, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); this.glow.position.y = .006; this.glow.renderOrder = 1;
       const mat = new THREE.MeshBasicMaterial({ color, toneMapped: false }); this.strips = [1, -1].map(s => { const m = new THREE.Mesh(new THREE.BoxGeometry(d.l * .46, .007, .005), mat); m.position.set(0, .052, s * (d.w / 2 + .003)); view.group.add(m); return m; }); view.group.add(this.glow);
     }

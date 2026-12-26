@@ -34,7 +34,8 @@ export const kit = {
   around: (n, f) => kit.group(Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return kit.group(f(i, a)).turn(0, a, 0); })),
   /** the one part that may move: turns around y (or axis 'x', 'z') at `speed` radians a second, or sways by `sway` radians. At most one per piece */
   moving: (obj, { axis = 'y', speed = 0, sway = 0 } = {}) => { obj.userData.moving = { axis, speed, sway }; return obj; },
-  THREE,
+  // By name, not the whole library: the packed page keeps only the parts whose names stand in the code. A set that needs more must add it here, or it breaks in the test already.
+  THREE: { CatmullRomCurve3: THREE.CatmullRomCurve3, ConeGeometry: THREE.ConeGeometry, CylinderGeometry: THREE.CylinderGeometry, Euler: THREE.Euler, Path: THREE.Path, Quaternion: THREE.Quaternion, SphereGeometry: THREE.SphereGeometry, SplineCurve: THREE.SplineCurve, TorusGeometry: THREE.TorusGeometry, Vector2: THREE.Vector2, Vector3: THREE.Vector3 },
 };
 
 const MAT = {};

@@ -8,6 +8,7 @@ import { Notices } from './ui/notice.js';
 import { FrameClock, Pace } from './ui/clock.js';
 import { PUBLIC_MULTIPLAYER, SERVED } from './net/where.js';
 import { Quality, SHARP, PLAIN } from './ui/quality.js';
+import { dresser, myLook } from './ui/looks/dresser.js';
 import { begin, choose, say } from './ui/lang.js';
 import { need, handsOff } from './ui/wake.js';
 refresh(); // before the first frame of the loading screen
@@ -175,7 +176,7 @@ async function start() {
   Object.assign(app, { THREE, assets, screens, tabs, audio, autos: autos.AUTOS, playMod, getSpec: assets.getSpec, input: new inputMod.Input() }); audio.setScene(() => document.hidden || app.overlay && app.session?.paused ? 'off' : app.session && app.screen === 'play' ? 'match' : 'menu'); app.back = new Back(app); app.pad = new padMod.PadUI(app); progress('engine', 3, 1, 'Loading the field');
   const r = app.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1; app.setQuality();
   { const e = await early; rest.catch(() => {}); app.fieldData = await e.data; await e.list; } if (!assets.allSpecs().length) assets.setSpec((await import('./sim/placeholderSpec.js')).PLACEHOLDER_MECANUM); if (!assets.getSpec(prefs.robot)) prefs.robot = assets.allSpecs()[0].id;
-  app.stage = new stageMod.GarageStage(r, { mobile: app.mobile, still: reducedMotion() || app.testMode });
+  app.stage = new stageMod.GarageStage(r, { mobile: app.mobile, still: reducedMotion() || app.testMode }); { const worn = dresser(); app.stage.dress = (v, t) => worn.frame(v, myLook(), t, { text: String(prefs.number || ''), alliance: prefs.setup.alliance, plates: !!app.el?.matches('.looksp') }); }
   const G = gate(); offer('Start without waiting', G.stop, 6000); // Play loads what is missing, and the robot appears when it arrives
   await G.wait(Promise.all([Promise.race([document.fonts?.load?.('400 20px "Gasoek One"').catch(() => {}), new Promise(r => setTimeout(r, 2500))]), app.showRobot(app.mySpec(), p => progress('robot', 3, p, 'Loading your robot'))])).catch(e => { if (!e.cancelled) throw e; });
   progress('robot', 3, 1);

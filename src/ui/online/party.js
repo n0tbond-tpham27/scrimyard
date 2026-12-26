@@ -3,6 +3,8 @@ import { h, btn, icon, segmented, toggle } from '../dom.js';
 import { prefs, save, reducedMotion } from '../store.js';
 import { LEVELS } from '../../net/shared.js';
 import { LobbyStage } from '../../render/lobbyStage.js';
+import { dresser, myLook } from '../looks/dresser.js';
+import { cleanLook } from '../../progress/looks.js';
 import { cleanCode } from '../../net/room.js';
 import { giver } from './invite.js';
 import { act, LEVEL, robotName, robots, seatName, steady, sure } from './common.js';
@@ -96,7 +98,7 @@ export { inviteCards } from './invites.js';
 /** ctx: {app, to(tab), note}; returns a function that takes the screen down */
 export function partyScreen(root, S, { app, to, setMode, note = '' }) {
   const off = [], say = h('p', { class: 'on-err', role: 'alert' }, note), free = h('div', { 'data-stage': '', class: 'lb-stage' }), tags = h('div', { class: 'lb-tags' }), card = h('section', { class: 'lb-play', 'aria-label': 'Match' }), side = h('section', { class: 'lb-side', 'aria-label': 'Your lobby' }), header = lobbyHeader(S, 'play', to); let dead = false, pressed = -1e9, timer = note && setTimeout(() => { say.textContent = ''; }, 8000), sig = '';
-  const tell = t => { if (document.querySelector('.lb-live')) return; /* the open sheet says it */ say.textContent = t; clearTimeout(timer); timer = setTimeout(() => { say.textContent = ''; }, 6000); }, stage = app.lobbyStage ||= new LobbyStage(app.renderer, { mobile: app.mobile, still: reducedMotion() || app.testMode });
+  const tell = t => { if (document.querySelector('.lb-live')) return; /* the open sheet says it */ say.textContent = t; clearTimeout(timer); timer = setTimeout(() => { say.textContent = ''; }, 6000); }, stage = app.lobbyStage ||= new LobbyStage(app.renderer, { mobile: app.mobile, still: reducedMotion() || app.testMode, dresser });
   root.classList.remove('opaque'); root.classList.add('lb'); root.replaceChildren(header, say, tags, free, h('div', { class: 'lb-low' }, card, side)); const name = [0, 1, 2, 3].map(() => h('button', { type: 'button', class: 'lb-tag' })); tags.append(...name);
   off.push(bindRobotClick(root, stage, to));
   const calm = f => () => { const t = performance.now(); if (t - pressed < 500) return; pressed = t; f(); }; // the next button lies where this one was: a double tap is one tap
@@ -109,7 +111,7 @@ export function partyScreen(root, S, { app, to, setMode, note = '' }) {
     if (dead || S.closed || !S.lobby || !S.self) return;
     header.refresh(); const L = S.lobby, l = order(), lad = LADDER[L.format], mine = l[0], q = S.queue, k = JSON.stringify([L, !!q, S.penalty > 1, S.closing, S.up, S.profile.robot]); if (k === sig) return; sig = k;
     if (q) root.padBack = () => S.inLobby('cancel'); else delete root.padBack; app.back.sync(); // Back stops a search, it does not leave the site
-    stage.show(l.map((p, i) => { const id = i ? p.r : S.profile.robot, v = i ? p.vr : S.profile.variant; return { spec: robots.resolve(id, v) || robots.resolve(robots.fallback), ready: p.rdy || q || L.st === 'found' }; }));
+    stage.show(l.map((p, i) => { const id = i ? p.r : S.profile.robot, v = i ? p.vr : S.profile.variant; return { spec: robots.resolve(id, v) || robots.resolve(robots.fallback), ready: p.rdy || q || L.st === 'found', look: i ? cleanLook(p.look) : myLook() }; }));
     name.forEach((e, i) => {
       const p = l[i]; e.className = 'lb-tag' + (!p ? ' free' : i ? '' : ' me'); if (!p) { e.replaceChildren('+'); e.setAttribute('aria-label', 'Invite somebody'); e.onclick = () => friendsSheet(S, { app, to }); return; }
       const lead = p.p === L.leader, st = !p.on ? 'Reconnecting' : p.busy ? 'In a match' : q ? 'Searching' : p.rdy ? 'Ready' : lead ? 'Leader' : 'Not ready'; e.removeAttribute('aria-label'); e.replaceChildren(p.k ? badge(p.k[lad], 30) : '', h('span', {}, h('b', {}, p.n), h('small', { class: p.rdy ? 'ok' : '' }, st))); e.onclick = () => i ? personSheet(S, p) : to('robots'); e.title = i ? '' : 'Open Robots';
@@ -133,8 +135,8 @@ export function partyScreen(root, S, { app, to, setMode, note = '' }) {
 
 export function previewScreen(root, S, { app, to, setMode, tab, note, signIn }) {
   const solo = tab === 'solo', header = lobbyHeader(S, 'play', to);
-  const stage = app.lobbyStage ||= new LobbyStage(app.renderer, { mobile: app.mobile, still: reducedMotion() || app.testMode });
-  const draw = () => { header.refresh(); stage.show([{ spec: app.mySpec(), ready: false }]); };
+  const stage = app.lobbyStage ||= new LobbyStage(app.renderer, { mobile: app.mobile, still: reducedMotion() || app.testMode, dresser });
+  const draw = () => { header.refresh(); stage.show([{ spec: app.mySpec(), ready: false, look: myLook() }]); };
   const match = () => { prefs.setup.mode = 'match'; save(); app.launch(); };
   const card = h('section', { class: 'lb-play', 'aria-label': solo ? 'Solo play' : 'Online play' },
     solo ? [modeButton('wheel', 'Solo', '', () => modeSheet(S, setMode, true)), btn('Play vs AI', match, { cls: 'go', ic: 'play' }), btn('Practice', () => app.drive(), { cls: 'flat', ic: 'wheel' })] :

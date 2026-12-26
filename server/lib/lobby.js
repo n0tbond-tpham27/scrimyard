@@ -39,7 +39,7 @@ export const LOBBY = {
   },
   lobbyState(y) {
     return { k: 'lobby', code: y.code, ...(y.away.size ? { away: [...y.away.values()].map(a => a.n) } : {}), leader: y.leader, mode: y.mode, format: y.format, closed: y.closed, set: y.set, seats: y.seats.map((s, i) => usable(y, i) ? s || 0 : { x: 1 }), why: this.lobbyWhy(y), st: this.offered(y) ? 'found' : this.searching(y) ? 'search' : 'idle',
-      people: y.members.map(p => ({ p: p.id, n: p.name, r: p.prof.robot, vr: p.prof.variant, rdy: y.ready.has(p.id), on: !!p.conn, busy: this.playing(p), k: p.ranks })) };
+      people: y.members.map(p => ({ p: p.id, n: p.name, r: p.prof.robot, vr: p.prof.variant, rdy: y.ready.has(p.id), on: !!p.conn, busy: this.playing(p), k: p.ranks, ...(p.prof.look && { look: p.prof.look }) })) };
   },
   lobbyPlay(p) {
     const y = p.lobby, why = this.lobbyWhy(y); if (why) no(why); if (this.offered(y) || this.searching(y)) return;

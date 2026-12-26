@@ -229,6 +229,7 @@ test('looks: others get the hat by its known id, and no other hat', () => world(
   const a = await enter('Ann'), b = await enter('Ben'), { HATS } = await import('../../src/cosmetics/list.js'), hat = HATS[0][0]; await together(a, b);
   a.S.send('profile', { look: { hat: 'not-a-hat' } }); await until(() => a.S.self.prof); b.S.send('profile', { look: { hat } });
   await until(() => b.S.self.prof.look?.hat); assert.equal(b.S.self.prof.look.hat, hat); assert.equal(a.S.self.prof.look?.hat, undefined);
+  await until(() => a.S.lobby.people.find(p => p.p === b.S.me)?.look?.hat === hat); assert.equal(b.S.lobby.people.find(p => p.p === a.S.me).look, undefined); // the others see it in the lobby already
   a.S.send('profile', { robot: a.S.self.prof.robot }); a.S.inLobby('mode', { mode: 'private', format: '1v1' }); await until(() => a.S.lobby.mode === 'private'); await ready(a, b); a.S.inLobby('play'); await until(() => a.S.game);
   assert.equal(a.S.game.cfg.find(c => c.p === b.S.me).look.hat, hat); assert.equal(a.S.game.cfg.find(c => c.p === a.S.me).look, undefined);
 }));

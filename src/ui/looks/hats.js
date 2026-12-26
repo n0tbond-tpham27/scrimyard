@@ -1,9 +1,8 @@
-// The Hats tab of the Looks page: a small picture of every hat, and the hat on the robot on the turntable. The hats themselves are loaded here, with import().
+// The Hats tab of the Looks page: a small picture of every hat. The hats themselves are loaded here, with import(); dresser.js puts the chosen one on the robot.
 import * as THREE from 'three';
 import { h } from '../dom.js';
 import { viet } from '../lang.js';
 import { HATS } from '../../cosmetics/list.js';
-import { wearing } from '../../progress/looks.js';
 
 const PICTURES = new Map(), SIDE = 128; // drawn once, kept as long as the page is open
 let lib = null;
@@ -36,21 +35,8 @@ export function hatGrid(pick, alive) {
   return h('div', { class: 'lkset hats', role: 'group', 'aria-label': 'Hats' }, button('none', h('b', {}, 'None'), h('span', { class: 'nohat' })),
     HATS.map(([id, name, vi]) => { const img = h('img', { alt: '', width: SIDE, height: SIDE, 'data-hat': id }); seen.observe(img); return button(id, h('b', { translate: 'no' }, viet() ? vi : name), img); }));
 }
-/** The chosen hat on the robot of the turntable. frame(view, t) every frame; off() before the page is left. */
-export function hatOnTable(stage) {
-  let worn = null, key = '', view = null, asked = 0;
-  const off = () => { worn?.dispose(); worn = null; key = ''; asked++; };
-  return {
-    off,
-    frame(v, t) {
-      const hat = wearing().hat || '', now = hat + (v.isBox ? ' box' : '');
-      if (v !== view || now !== key) {
-        off(); view = v; key = now; if (!hat || v.isBox) return; const mine = asked;
-        load().then(m => { if (mine !== asked) return; worn = m.dress(v, { hat }); }).catch(e => console.warn('hat', e));
-      }
-      worn?.frame(t, null, '', true);
-    },
-    /** Turn the robot so that the hat is seen: hats sit at the front of some robots and at the back of others. */
-    show() { load().then(async () => { const at = (await import('../../cosmetics/mounts.js')).MOUNTS[stage.view?.spec.id]; if (!at) return; const [x, z] = at.at[0] > 0 ? [1, .6] : [-.6, 1], want = Math.atan2(-x, z); stage.angle = want + Math.round((stage.angle - want) / (Math.PI * 2)) * Math.PI * 2; stage.grab = 4; }).catch(() => {}); },
-  };
+/** Turn the robot so that the hat is seen: hats sit at the front of some robots and at the back of others. */
+export async function showHat(stage) {
+  const { MOUNTS } = await import('../../cosmetics/mounts.js').catch(() => ({ MOUNTS: {} })), at = MOUNTS[stage.view?.spec.id]; if (!at) return;
+  const [x, z] = at.at[0] > 0 ? [1, .6] : [-.6, 1], want = Math.atan2(-x, z); stage.angle = want + Math.round((stage.angle - want) / (Math.PI * 2)) * Math.PI * 2; stage.grab = 4;
 }
