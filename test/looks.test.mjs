@@ -8,7 +8,7 @@ const free = { plate: 'plain', accent: 'none', trail: 'none', tip: 'none' };
 test('looks: all free, unknown values fall back, random and reset', () => {
   store.clear(); L.reset(); assert.deepEqual(L.wearing(), free);
   L.wear('plate', 'champion'); L.wear('tip', 'swarm'); L.wear('accent', '<b>me</b>'); assert.deepEqual(L.wearing(), { ...free, plate: 'champion', tip: 'swarm' });
-  L.random(() => .999); assert.deepEqual(L.wearing(), { plate: 'champion', accent: 'mint', trail: 'spark', tip: 'swarm' });
+  L.random(() => .999); const { hat, ...worn } = L.wearing(); assert.ok(hat); assert.deepEqual(worn, { plate: 'champion', accent: 'mint', trail: 'spark', tip: 'swarm' });
   assert.deepEqual(L.cleanLook({ plate: 'x', trail: 'comb', text: 'hi' }), { ...free, trail: 'comb' }); assert.ok(L.isPlainLook(null));
 });
 

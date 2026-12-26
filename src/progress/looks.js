@@ -1,5 +1,6 @@
 // The robot's looks: number plate style, accent light, trail and TIP effect. All free from the start. Data and the stored choice only; src/ui/looks draws them.
 // Looks never touch physics, size or collision. The server imports the list too, to check what a client says it wears.
+import { HATS } from '../cosmetics/list.js';
 export const KEY = 'biobuzz-drive.looks.v1';
 const OLD = ['biobuzz-drive.progress.v1.old', 'biobuzz-drive.progress.v1']; // where the choice lived before
 
@@ -11,10 +12,13 @@ export const LOOKS = {
   trail: [{ id: 'none', name: 'Off' }, { id: 'line', name: 'Chalk line' }, { id: 'comb', name: 'Honeycomb' }, { id: 'spark', name: 'Sparks' }],
   tip: [{ id: 'none', name: 'Off' }, { id: 'pop', name: 'Pollen burst' }, { id: 'rings', name: 'Shockwave' }, { id: 'drip', name: 'Honey rain' }, { id: 'swarm', name: 'Swarm' }],
 };
+// Hats (src/cosmetics): none until chosen, and then the choice has no `hat` at all, so old choices and old messages are the same as before.
+const KNOWN = new Set(HATS.map(h => h[0]));
+export const hasHat = o => KNOWN.has(o?.hat);
 export const lookById = (slot, id) => LOOKS[slot].find(l => l.id === id) || LOOKS[slot][0];
-/** Any value in, four known ids out. */
-export const cleanLook = o => Object.fromEntries(SLOTS.map(([k]) => [k, lookById(k, o?.[k]).id]));
-export const isPlainLook = o => SLOTS.every(([k]) => lookById(k, o?.[k]) === LOOKS[k][0]);
+/** Any value in, known ids out: the four looks, and the hat if one is worn. */
+export const cleanLook = o => ({ ...Object.fromEntries(SLOTS.map(([k]) => [k, lookById(k, o?.[k]).id])), ...(hasHat(o) && { hat: o.hat }) });
+export const isPlainLook = o => !hasHat(o) && SLOTS.every(([k]) => lookById(k, o?.[k]) === LOOKS[k][0]);
 
 let mem = null;
 const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -31,5 +35,5 @@ export function takeOver() {
 export const wearing = () => cleanLook(read(KEY) || mem);
 export const wear = (slot, id) => write(cleanLook({ ...wearing(), [slot]: id }));
 export const reset = () => write(cleanLook());
-export const random = (rnd = Math.random) => write(Object.fromEntries(SLOTS.map(([k]) => [k, LOOKS[k][rnd() * LOOKS[k].length | 0].id])));
+export const random = (rnd = Math.random) => { const any = list => list[rnd() * list.length | 0]; write(cleanLook({ ...Object.fromEntries(SLOTS.map(([k]) => [k, any(LOOKS[k]).id])), hat: any([['none'], ...HATS])[0] })); };
 if (globalThis.document) takeOver(); // before anything rewrites the old save

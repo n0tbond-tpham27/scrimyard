@@ -1,0 +1,9 @@
+// Where the hat sits on each robot, chosen by eye; test/cosmetics.test.mjs proves that it touches, hides nothing and stays out of the way.
+// Fixed to the chassis. at: middle of the underside of the hat, metres; s: scale; lean: degrees about x (to the side) and about z (to the back is positive), like a hat worn aslant.
+// lower: open hats that go deeper over the post, until they rest on it.
+export const MOUNTS = {
+  'lambdabot': { at: [-0.168, 0.23, 0], s: 1.2, lean: [0, 14] },
+  'vespa': { at: [0.108, 0.304, 0], s: 1.1, lean: [0, 14] },
+  'carvoeiros': { at: [0.153, 0.21, 0], s: 1, lean: [0, -22] },
+  'wxyz-ri3d': { at: [-0.14, 0.4, 0.09], s: 1, lean: [20, 20], lower: { 'h3-headphones': .055, 'h3-beekeeper': .045 } },
+};

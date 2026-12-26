@@ -224,3 +224,11 @@ test('looks: the others get known ids in the match, nothing else', () => world(a
   assert.deepEqual(b.S.game.cfg.find(c => c.p === a.S.me).look, { plate: 'comb', accent: 'none', trail: 'none', tip: 'swarm' });
   assert.equal(b.S.game.cfg.find(c => c.p === b.S.me).look, undefined);
 }));
+
+test('looks: others get the hat by its known id, and no other hat', () => world(async (srv, enter) => {
+  const a = await enter('Ann'), b = await enter('Ben'), { HATS } = await import('../../src/cosmetics/list.js'), hat = HATS[0][0]; await together(a, b);
+  a.S.send('profile', { look: { hat: 'not-a-hat' } }); await until(() => a.S.self.prof); b.S.send('profile', { look: { hat } });
+  await until(() => b.S.self.prof.look?.hat); assert.equal(b.S.self.prof.look.hat, hat); assert.equal(a.S.self.prof.look?.hat, undefined);
+  a.S.send('profile', { robot: a.S.self.prof.robot }); a.S.inLobby('mode', { mode: 'private', format: '1v1' }); await until(() => a.S.lobby.mode === 'private'); await ready(a, b); a.S.inLobby('play'); await until(() => a.S.game);
+  assert.equal(a.S.game.cfg.find(c => c.p === b.S.me).look.hat, hat); assert.equal(a.S.game.cfg.find(c => c.p === a.S.me).look, undefined);
+}));

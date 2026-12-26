@@ -7,6 +7,7 @@ import { Painted, plan, byDepth, SHADOW_LAYER } from './paint.js';
 import { takeSigns } from './sign.js';
 import { undress } from './plain.js';
 import { plateNumber } from '../ui/specs.js';
+import { plateSpot } from './plateSpot.js';
 
 const sanitize = n => THREE.PropertyBinding.sanitizeNodeName(n);
 const Q = new THREE.Quaternion(), SHADE = new THREE.MeshDepthMaterial(), plans = new Map(); // one plan per model and way of use, shared by every robot of that kind; kept, so the next match starts at once
@@ -26,13 +27,6 @@ function boxModel(spec) {
   for (const w of spec.drive?.wheels || []) { const n = new THREE.Group(); n.name = sanitize(w.node || ''); n.position.set(...w.pos); const m = new THREE.Mesh(new THREE.CylinderGeometry(w.r, w.r, w.width, 18), dark); m.rotation.x = Math.PI / 2; m.castShadow = true; n.add(m); g.add(n); }
   return g;
 }
-/** Where a 14 x 6 cm sign fits on the robot's sides. */
-function plateSpot(spec) {
-  let z = 0, top = 0; for (const c of spec.colliders || []) { z = Math.max(z, Math.abs(c.c[2]) + c.h[2]); top = Math.max(top, c.c[1] + c.h[1]); }
-  for (const w of spec.drive?.wheels || []) z = Math.max(z, Math.abs(w.pos[2]) + w.width / 2);
-  z ||= (spec.dims?.w || .4) / 2; top ||= spec.dims?.h || .3; return { z: z + .006, y: Math.min(.17, Math.max(.09, top * .55)) };
-}
-
 export class RobotView {
   constructor(spec, { alliance = null, plate = null, lo = false, shadows = true, simple = false, plain = false, cell = 0 } = {}) {
     this.spec = spec; this.lo = lo; this.cell = cell; /* see shadows() in paint.js */ this.plain = plain; /* one mesh per part, for callers that repaint the parts */ this.simple = simple; this.shadows = shadows; this.group = new THREE.Group(); this.group.name = 'robot:' + spec.id;
