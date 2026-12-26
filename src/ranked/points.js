@@ -33,8 +33,11 @@ export function move(pts, { score, foes, margin = 0, weight = 1, left = false, f
 }
 /** What happened, for the screen after the match: 'placed' (first match of the season), 'rank' | 'up' (new rank | division), 'down', or null. */
 export const moment = (a, b) => !b.placed ? null : !a.placed ? 'placed' : b.i > a.i ? 'rank' : b.i < a.i || (b.div || 9) < (a.div || 9) ? 'down' : (b.div || 9) > (a.div || 9) ? 'up' : null;
-/** How much a match counts when the same people met `n` times before within a day. A small crowd meets again and again, that is fine; trading wins with a friend should not pay. */
-export const repeatWeight = n => n < 3 ? 1 : n < 5 ? .5 : .25;
+/** How much a match counts when one of the same people is `lead` wins ahead (or behind, below 0) within a day. A small crowd meets again and again, and its results go both ways: that counts fully.
+ *  Trading wins is one-sided. Decided before the match and whatever its result is, otherwise the rating would drift. */
+export const FAR = 5, repeatWeight = lead => Math.abs(lead) < FAR ? 1 : .1;
+/** wins minus losses of this driver in these matches (partners change in 2v2, so everybody has a count of their own) */
+export const leadOf = (ms, id) => ms.reduce((n, m) => n + Math.sign((m.changes?.[id]?.score ?? .5) - .5), 0);
 
 
 const pc = n => `${n > 0 ? '+' : n < 0 ? '\u2212' : ''}${Math.abs(n)} %`;
@@ -47,7 +50,8 @@ export function why(x) {
     if (q.score) out.push(`${x.score === 1 ? 'Clear score' : 'Close score'}: ${pc(q.score)}`);
   }
   if (x.partnerLeft && x.score === 0) out.push('Your partner left, so this counts half.');
-  if (x.repeat >= 3) out.push(`You have met ${x.repeat} times before within a day, so this match counts ${x.repeat < 5 ? 'half' : 'a quarter'}.`);
+  if (x.repeat >= 3) /* matches from before 27 December 2026 */ out.push(`You have met ${x.repeat} times before within a day, so this match counts ${x.repeat < 5 ? 'half' : 'a quarter'}.`);
+  if (Math.abs(x.lead) >= FAR) out.push(`Against the same people you have ${x.lead > 0 ? 'won' : 'lost'} ${Math.abs(x.lead)} more than you ${x.lead > 0 ? 'lost' : 'won'} within a day, so this match counts a tenth.`);
   if (x.kept === 'day') out.push('Rank protected: a loss in your first ranked match of the day costs nothing.');
   if (x.kept === 'elite') out.push('You reached Elite, so you stay in Elite until the season ends.');
   return out;

@@ -309,6 +309,8 @@ export default {
   'Yellow': 'Vàng',
   '{a} card': 'Thẻ {a}',
   'You have met {a} times before within a day, so this match counts {b}.': 'Bạn đã gặp đối thủ này {a} lần trong một ngày, nên trận này chỉ tính {b}.',
+  'Against the same people you have won {a} more than you lost within a day, so this match counts a tenth.': 'Với cùng những người này, trong một ngày bạn thắng nhiều hơn thua {a} trận, nên trận này chỉ tính một phần mười.',
+  'Against the same people you have lost {a} more than you won within a day, so this match counts a tenth.': 'Với cùng những người này, trong một ngày bạn thua nhiều hơn thắng {a} trận, nên trận này chỉ tính một phần mười.',
   '{n} POLLEN': '{n} POLLEN',
   '{n} NECTAR': '{n} NECTAR',
   'TIP with {a}': 'TIP với {a}',
