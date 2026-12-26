@@ -5,7 +5,7 @@ import { cleanText, INPUT_MAX } from '../../src/net/codec.js';
 import { Matchmaker, QUEUES } from './matchmaker.js';
 import { WIRE, WIRE_MIN } from '../../src/net/wire.js';
 import { START, rateMatch, expected, team as teamOf, idle, softReset } from './rating.js';
-import { rankOf, rankName, move, moment, home, repeatWeight, seasonOf, seasonStart, FIRST_SEASON } from '../../src/ranked/points.js';
+import { rankOf, rankName, move, moment, home, repeatWeight, leadOf, seasonOf, seasonStart, FIRST_SEASON } from '../../src/ranked/points.js';
 import { Pulse, nextNight } from './pulse.js';
 import { AUTH, ACCOUNT } from './accounts.js';
 import { LOBBY, LOBBY_ON } from './lobby.js';
@@ -140,17 +140,17 @@ export class Hub {
   }
   /** The two numbers of everybody in a ranked match: hidden rating and points. Also for the robot each one drove, which has a ladder of its own. */
   rate(r, base) {
-    const L = r.set.format === '1v1' ? 'r1' : 'r2', out = {}, s = base.winner === 'tie' ? 0.5 : base.winner === 'red' ? 1 : 0, P = base.players.filter(p => p.id), left = new Set(P.filter(p => p.left).map(p => p.side)), met = this.met(P, base), repeat = repeatWeight(met), W = new Map(), half = new Set(), side = a => P.filter(p => p.side === a);
-    for (const p of P) { const lost = base.winner !== 'tie' && base.winner !== p.side; if (left.has(p.side) && !p.left && lost) half.add(p.id); W.set(p.id, p.left ? 1 : repeat * (half.has(p.id) ? 0.5 : 1)); } // your partner left: half the loss
+    const L = r.set.format === '1v1' ? 'r1' : 'r2', out = {}, s = base.winner === 'tie' ? 0.5 : base.winner === 'red' ? 1 : 0, P = base.players.filter(p => p.id), left = new Set(P.filter(p => p.left).map(p => p.side)), past = this.met(P, base), met = past.length, lead = id => leadOf(past, id), W = new Map(), half = new Set(), side = a => P.filter(p => p.side === a);
+    for (const p of P) { const lost = base.winner !== 'tie' && base.winner !== p.side; if (left.has(p.side) && !p.left && lost) half.add(p.id); W.set(p.id, p.left ? 1 : repeatWeight(lead(p.id)) * (half.has(p.id) ? 0.5 : 1)); } // your partner left: half the loss
     const teams = { red: teamOf(side('red').map(p => this.rating(p.id, L))), blue: teamOf(side('blue').map(p => this.rating(p.id, L))) }, chance = expected(teams.red, teams.blue), total = base.red.total + base.blue.total, margin = base.forfeit || !(total > 0) ? 0 : Math.abs(base.red.total - base.blue.total) / total; base.met = met; const nets = new Set(P.map(p => this.people.get(p.id)?.conn?.ip || p.id)); if (nets.size === 1) base.near = 1; // all from one network: a school, or one person with two devices. Only the admin tool shows it
     for (const [ladder, only] of [[L, null], ...[...new Set(P.map(p => p.robot))].map(b => [`${L}:${b}`, b])]) { const rec = p => ({ id: p.id, rating: this.rating(p.id, ladder === L || p.robot === only ? ladder : L) }), n = rateMatch(side('red').map(rec), side('blue').map(rec), s, W);
       for (const p of P) { if (only && p.robot !== only) continue; let x = n.get(p.id); const o = this.rating(p.id, ladder), won = base.winner === p.side && !p.left, tie = base.winner === 'tie' && !p.left, score = won ? 1 : tie ? .5 : 0, games = o.games + 1; if (p.left && x.r >= o.r) x = { ...x, r: Math.min(o.r - 8, 2 * o.r - x.r) }; // leaving is never worth points
         const was = this.points(o), m = move(was ?? 0, { score, foes: teams[p.side === 'red' ? 'blue' : 'red'].r, margin, weight: W.get(p.id), left: p.left, first: !o.games || day(o.at) < day(base.at), best: Math.max(o.peak ?? 0, was ?? 0) }), peak = Math.max(o.peak ?? 0, was ?? 0, m.pts);
         if (this.store.account(p.id)) this.store.setRating(p.id, this.s, ladder, { r: x.r, rd: x.rd, vol: x.vol, games, wins: o.wins + won, ties: o.ties + tie, losses: o.losses + (!won && !tie ? 1 : 0), at: this.now(), pts: m.pts, peak });
-        if (!only) { const a = rankOf(was, o.games), b = rankOf(m.pts, games); out[p.id] = { by: m.by, dr: +(x.r - o.r).toFixed(2), before: a, after: b, moment: moment(a, b), parts: m.parts, kept: m.kept, score, p: +(p.side === 'red' ? chance : 1 - chance).toFixed(3), weight: W.get(p.id), repeat: met, left: p.left || undefined, partnerLeft: half.has(p.id) || undefined }; } } } this.boards.clear(); return out;
+        if (!only) { const a = rankOf(was, o.games), b = rankOf(m.pts, games); out[p.id] = { by: m.by, dr: +(x.r - o.r).toFixed(2), before: a, after: b, moment: moment(a, b), parts: m.parts, kept: m.kept, score, p: +(p.side === 'red' ? chance : 1 - chance).toFixed(3), weight: W.get(p.id), lead: lead(p.id), left: p.left || undefined, partnerLeft: half.has(p.id) || undefined }; } } } this.boards.clear(); return out;
   }
-  /** how often exactly these people played ranked against each other within a day */
-  met(P, base) { const key = m => m.players.filter(p => p.id).map(p => p.id).sort().join(), k = P.map(p => p.id).sort().join(); return this.store.matches(P[0].id, 30).filter(m => m.kind === 'ranked' && m.format === base.format && !m.aborted && base.at - m.at < 864e5 && key(m) === k).length; }
+  /** the ranked matches that exactly these people played with each other within a day */
+  met(P, base) { const key = m => m.players.filter(p => p.id).map(p => p.id).sort().join(), k = P.map(p => p.id).sort().join(); return this.store.matchesSince(P[0].id, base.at - 864e5 + 1).filter(m => m.kind === 'ranked' && m.format === base.format && !m.aborted && key(m) === k); }
 
   // ---- queue, party ----
   partyOf(p) { return p.party ? { code: p.party.code, people: p.party.members.map(x => ({ p: x.id, n: x.name, on: !!x.conn })) } : null; }

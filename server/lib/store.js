@@ -17,7 +17,7 @@ const FIELDS = 'r,rd,vol,games,wins,losses,ties,at,pts,shield,peak';
    board(season, ladder, {min, region, country, team, limit}) -> [{id,name,tag,region,country,team,...rec}], most points first | rank(season, ladder, id, min) | peaks(id) -> highest points ever
    ratings(id) -> 1v1 and 2v2 of every season [{season, ladder, ...rec}] | adoptSeason(from, to): a season from before they had years, its points moved to the ladder of eight ranks
    block(id, other, on) | blocks(id) -> [other] | stale(before) -> ids not seen since | backup(file) | since(at) -> matches
-   addMatch(m, playerIds) | matches(id, limit) | match(mid) | meta(k, v?) | addReport(r) | reports(limit) | close() */
+   addMatch(m, playerIds) | matches(id, limit) | matchesSince(id, at) | match(mid) | meta(k, v?) | addReport(r) | reports(limit) | close() */
 class SqliteStore {
   constructor(db) {
     this.kind = 'sqlite'; this.db = db; db.exec(`PRAGMA busy_timeout=3000; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;
@@ -55,6 +55,7 @@ class SqliteStore {
   rank(s, l, id, min = 5) { const me = this.rating(id, s, l); return me && me.games >= min ? this.one('SELECT COUNT(*) n FROM ratings r JOIN accounts a ON a.id=r.id WHERE season=? AND ladder=? AND games>=? AND banned=0 AND COALESCE(r.pts,r.r)>?', s, l, min, me.pts ?? me.r).n + 1 : null; }
   addMatch(m, ids) { this.run('INSERT OR REPLACE INTO matches VALUES(?,?,?)', m.id, m.at, JSON.stringify(m)); for (const p of ids) this.run('INSERT OR REPLACE INTO played VALUES(?,?,?)', p, m.id, m.at); }
   matches(id, limit = 30) { return this.all('SELECT m.json FROM played p JOIN matches m ON m.id=p.mid WHERE p.pid=? ORDER BY p.at DESC LIMIT ?', id, limit).map(r => JSON.parse(r.json)); }
+  matchesSince(id, at) { return this.all('SELECT m.json FROM played p JOIN matches m ON m.id=p.mid WHERE p.pid=? AND p.at>=?', id, at).map(r => JSON.parse(r.json)); }
   match(id) { const r = this.one('SELECT json FROM matches WHERE id=?', id); return r && JSON.parse(r.json); }
   meta(k, v) { if (v !== undefined) this.run('INSERT OR REPLACE INTO meta VALUES(?,?)', k, JSON.stringify(v)); const r = this.one('SELECT v FROM meta WHERE k=?', k); return r ? JSON.parse(r.v) : null; }
   addReport(r) { this.run('INSERT INTO reports VALUES(?,?)', r.at, JSON.stringify(r)); } reports(n = 50) { return this.all('SELECT json FROM reports ORDER BY at DESC LIMIT ?', n).map(r => JSON.parse(r.json)); }
@@ -87,6 +88,6 @@ class JsonStore {
   adoptSeason(from, to) { this.log('ado', from, to); }
   peaks(id) { let p = null; for (const [k, v] of this.rat) if (k.startsWith(id + '|') && v.peak != null) p = Math.max(p ?? 0, v.peak); return p; } block(i, o, on) { this.log('blo', i, o, !!on); } blocks(i) { return [...this.bl.get(i) || []]; } stale(t) { return [...this.acc.values()].filter(a => a.seen < t && !a.banned).map(a => a.id); } backup(f) { if (this.file) fs.copyFileSync(this.file, f); } since(t) { return [...this.mat.values()].filter(m => m.at >= t).sort((a, b) => a.at - b.at); }
   board(s, l, { min = 5, region = null, country = null, team = null, limit = 100 } = {}) { return this.rows(s, l, min).filter(r => (!region || r.region === region) && (!country || r.country === country) && (!team || r.team === team)).slice(0, limit); } rank(s, l, id, min = 5) { const i = this.rows(s, l, min).findIndex(r => r.id === id); return i < 0 ? null : i + 1; }
-  addMatch(m, ids) { this.log('mat', m, ids); } matches(id, n = 30) { return (this.pl.get(id) || []).slice(-n).reverse().map(i => this.mat.get(i)).filter(Boolean); } match(id) { return this.mat.get(id) || null; }
+  addMatch(m, ids) { this.log('mat', m, ids); } matches(id, n = 30) { return (this.pl.get(id) || []).slice(-n).reverse().map(i => this.mat.get(i)).filter(Boolean); } matchesSince(id, at) { return (this.pl.get(id) || []).map(i => this.mat.get(i)).filter(m => m && m.at >= at); } match(id) { return this.mat.get(id) || null; }
   meta(k, v) { if (v !== undefined) this.log('met', k, v); return this.met[k] ?? null; } addReport(r) { this.log('rep', r); } reports(n = 50) { return this.rep.slice(-n).reverse(); } close() {}
 }

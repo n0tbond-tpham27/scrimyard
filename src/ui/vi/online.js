@@ -172,6 +172,7 @@ export default {
   'is a loss with ten points on top, and ranked closes for a minute, longer each time. If your connection breaks, you have 30 seconds to come back.': 'là thua và mất thêm mười điểm, và Đấu hạng đóng một phút, mỗi lần một lâu hơn. Nếu mất kết nối, bạn có 30 giây để quay lại.',
   'The same people again:': 'Gặp lại cùng một người:',
   'from the fourth match within a day a match counts half, from the sixth a quarter.': 'từ trận thứ tư trong một ngày, trận chỉ tính một nửa, từ trận thứ sáu chỉ tính một phần tư.',
+  'The same people again within a day: matches count fully while results go both ways. Once you have won 5 more than you lost, or lost 5 more than you won, a match counts a tenth until it is closer.': 'Gặp lại cùng những người đó trong một ngày: trận tính đủ khi hai bên đều có thắng có thua. Khi bạn thắng nhiều hơn thua 5 trận, hoặc thua nhiều hơn thắng 5 trận, trận chỉ tính một phần mười cho tới khi khoảng cách nhỏ lại.',
   'No AI drivers': 'Không có AI',
   'in ranked. If nobody is there, the game says so.': 'trong Đấu hạng. Nếu không có ai, game sẽ nói rõ.',
   'ten weeks. Then placement starts again.': 'mười tuần. Sau đó phân hạng lại từ đầu.',
