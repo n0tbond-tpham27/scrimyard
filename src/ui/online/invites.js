@@ -18,11 +18,11 @@ const solo = app => app.screen === 'play' && !!app.session && !app.session.onlin
 const ending = s => ['settle', 'post'].includes(s.sim?.match.phase);
 
 export function inviteCards(app, S) {
-  const box = h('div', { class: 'lb-asks', role: 'status' }); let sig = '', asking = null, going = null, there = false, told = null, sized = ''; box.addEventListener('mousedown', e => { if (box.classList.contains('drive')) e.preventDefault(); }); // no focus: Space goes on shooting
+  const box = h('div', { class: 'lb-asks', role: 'status' }); let sig = '', asking = null, going = null, sent = 0, there = false, told = null, sized = ''; box.addEventListener('mousedown', e => { if (box.classList.contains('drive')) e.preventDefault(); }); // no focus: Space goes on shooting
   /** What leaving costs, as a sentence, or null (cfg.stake of the mode). */
   const stake = () => { const s = app.session; return !solo(app) || ending(s) ? null : s.cfg?.stake?.() || (s.cfg?.couch ? 'This ends the game for everybody here.' : null); };
   const tell = t => { if (!t || document.querySelector('.lb:not(.lb-preview),.lb-live')) return; /* says it itself */ if (app.session?.online && app.screen === 'play') return; if (solo(app) && !app.overlay) app.session.hud.toast(t, '', 5000); else app.notice(t); };
-  const join = i => { if (stake() && asking !== i) { asking = i; return draw(); } asking = null; if (S.inLobby('join', { code: i.code })) { going = i; there = false; } else tell('No connection right now. Trying again.'); draw(); };
+  const join = i => { if (stake() && asking !== i) { asking = i; return draw(); } asking = null; if (S.inLobby('join', { code: i.code })) { going = i; sent = S.now(); there = false; } else tell('No connection right now. Trying again.'); draw(); };
   /** The server let them in: only now the match here ends. One that is being counted is counted first. */
   const arrive = () => {
     if (!there || app.busy) return; if (solo(app)) { const s = app.session; if (ending(s)) { if (app.overlay) app.resume(); return; } s.cfg?.quit?.(); } there = false; going = null; app.closeSettings?.(); if (!document.querySelector('.lb:not(.lb-preview)')) S.again();
@@ -40,9 +40,9 @@ export function inviteCards(app, S) {
     const p = room({ w: r.width, h: r.height, W: view.W, H: view.H, boxes, list }) || (drive && asking && at ? [at.x, at.y] : null) /* a question does not go away */, [x, y] = p || list[0]; at = drive && p ? { x, y, w: r.width, h: r.height } : null; box.style.visibility = drive && !p ? 'hidden' : ''; box.style.right = 'auto'; box.style.left = x + 'px'; box.style.top = y + 'px';
   };
   const draw = () => {
-    if (S.up && !app.busy && told !== solo(app) && S.send('solo', { on: solo(app) })) told = solo(app); arrive(); const pause = solo(app) && app.overlay?.querySelector('.sheet'), drive = solo(app) && !pause;
-    const l = S.closed || app.busy || there || app.screen === 'play' && !solo(app) || drive && (app.session.bare || app.endEdit) ? [] : S.asked.slice(drive ? -1 : -3); if (!l.includes(asking)) asking = null; if (going && !there && !l.includes(going)) going = null;
-    if (!l.length) { sig = ''; return box.remove(); } const home = pause || document.getElementById('ui'); if (box.parentNode !== home) { if (pause) pause.querySelector('.body').prepend(box); else home.append(box); sig = ''; }
+    if (S.up && !app.busy && told !== solo(app) && S.send('solo', { on: solo(app) })) told = solo(app); arrive(); const pause = solo(app) && app.overlay?.querySelector('.sheet>.body'), drive = solo(app) && !pause;
+    const l = S.closed || app.busy || there || app.screen === 'play' && !solo(app) || drive && (app.session.bare || app.endEdit) ? [] : S.asked.slice(drive ? -1 : -3); if (!l.includes(asking)) asking = null; if (going && !there && S.now() - sent > 10000) going = null; /* no answer. The list may lose the invitation before the lobby itself arrives */
+    if (!l.length) { sig = ''; return box.remove(); } const home = pause || document.getElementById('ui'); if (box.parentNode !== home) { if (pause) pause.prepend(box); else home.append(box); sig = ''; }
     const k = [l.map(i => i.code + i.from + i.at), l.indexOf(asking), l.indexOf(going), drive, !!pause, drive && app.input.device === 'gamepad' && !!app.session.cfg?.frail?.(), drive && app.input.device].join(), sees = [view.W, view.H, !drive && !pause && app.back?.top()?.className].join(); if (k === sig && sees === sized && !(drive && (!at || lies()))) return; const fresh = k !== sig; sig = k; sized = sees;
     box.classList.toggle('drive', !!drive); box.classList.toggle('inpause', !!pause); if (fresh) box.replaceChildren(...l.map(i => card(i, drive))); if (pause) box.style.left = box.style.top = box.style.right = box.style.visibility = ''; else place(drive);
   };
