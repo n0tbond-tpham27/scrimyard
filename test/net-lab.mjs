@@ -16,7 +16,7 @@ export const pct = (a, p) => { if (!a.length) return 0; const s = [...a].sort((x
 class StandIn {
   constructor(sim, robot, o, seed) { this.sim = sim; this.robot = robot; if (sim.remote) sim.rng = rng(seed); sim.match.rules ||= { pins: [] }; this.bot = new BotDriver(sim, robot, o, sim.match); }
   frame(dt) {
-    const { sim, robot: r } = this; if (!['teleop', 'practice'].includes(sim.match.phase) || r.enabled === false) return; if (sim.remote && !sim.keepsSide) for (const a of ['red', 'blue']) { const h = sim.field.hives[a]; if (h.state === 'stable') h.stableSide = h.upSide; }
+    const { sim, robot: r } = this; if (!(['teleop', 'practice'].includes(sim.match.phase) || sim.match.phase === 'auto' && (sim.remote ? sim.drivesAuto : !sim.match.autos[r.index]) /* nobody chose a routine: he drives in AUTO */) || r.enabled === false) return; if (sim.remote && !sim.keepsSide) for (const a of ['red', 'blue']) { const h = sim.field.hives[a]; if (h.state === 'stable') h.stableSide = h.upSide; }
     this.bot.update(dt); const c = r.cmd; for (const k of STICKS) if (typeof c[k] === 'number') c[k] = Math.round(Math.max(-1, Math.min(1, c[k])) * 100) / 100; c.pilot = false; c.rpmTrim = 0; this.c = c; 
   }
 }
@@ -26,7 +26,7 @@ export async function run({ net = 'lan', seed = 1, seconds = 40, robots = duel()
   const N = typeof net === 'string' ? NETS[net] : net, R = robots.map((r, i) => ({ spec: spec(r.robot || 'vespa'), level: 'worlds', style: 'offense', human: true, slot: 1, alliance: i % 2 ? 'blue' : 'red', ...r }));
   for (const r of R) { r.controller = r.human ? 'player' : 'bot'; r.bot = r.human ? null : { level: r.level, style: r.style }; r.start = startPose(fieldData, r); }
   const H = await createSim({ RAPIER, fieldData, robots: R, mode, seed, options: { hiveCalibration: 'official' } }); let now = 0, owe = 0, post = 0; const guests = [], bytes = { down: 0, up: 0, n: 0, nu: 0, max: 0 };
-  const link = new HostLink(H, { seats: R.map((r, i) => ({ local: !dedicated && i === 0 && r.human, human: !!r.human, auto: 'preloads-leave' })), now: () => now * 1000, send: x => { const m = JSON.parse(JSON.stringify(x)), n = JSON.stringify(x).length + 24; for (const g of guests) { bytes.down += n / guests.length; bytes.n += 1 / guests.length; bytes.max = Math.max(bytes.max, n); g.down.send({ ...m }, n); } } });
+  const link = new HostLink(H, { seats: R.map((r, i) => ({ local: !dedicated && i === 0 && r.human, human: !!r.human })), now: () => now * 1000, send: x => { const m = JSON.parse(JSON.stringify(x)), n = JSON.stringify(x).length + 24; for (const g of guests) { bytes.down += n / guests.length; bytes.n += 1 / guests.length; bytes.max = Math.max(bytes.max, n); g.down.send({ ...m }, n); } } });
   for (let i = dedicated ? 0 : 1; i < R.length; i++) if (R[i].human) {
     const order = R.map((_, k) => k).filter(k => k !== i); order.unshift(i); const g = { i, down: new Link(N, seed * 7919 + i * 31), up: new Link(N, seed * 104729 + i * 17), order };
     g.sim = createRemoteSim({ RAPIER, fieldData, robots: order.map(k => ({ ...R[k], name: 'R' + k })), map: R.map((_, k) => order.indexOf(k)), me: 0, mode, options: { hiveCalibration: 'official' }, send: s => { bytes.up += s.length + 24; bytes.nu++; g.up.send(s); } });

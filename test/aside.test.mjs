@@ -49,7 +49,7 @@ const near = async a => { const sim = await createSim({ RAPIER, ...a }); return 
 const all = sim => [ask(sim), flowerPrompt(new FlowerAssist(sim, sim.robots[0])), sim.robots.map(r => shotEnvelope(sim, r))];
 
 test('with a routine in AUTO: the same on both sides, and the sticks count for nothing', async () => {
-  const r = await both(['vespa', 'lambdabot'], { options: { playerAuto: 'preloads-leave' }, ranked: true, frames: 1500, look: all, each: (sim, i) => { if (!i) sim.match.start(); return [cmd(i), 1 / 60, true]; } }); assert.equal(r.phase, 'auto'); assert.ok(r.near.sim.match.autos[0], 'the routine runs');
+  const r = await both(['vespa', 'lambdabot'], { options: { playerAuto: 'preloads-leave' }, frames: 1500, look: all, each: (sim, i) => { if (!i) sim.match.start(); return [cmd(i), 1 / 60, true]; } }); assert.equal(r.phase, 'auto'); assert.ok(r.near.sim.match.autos[0], 'the routine runs');
 });
 test('a whole match, driven from the first second of AUTO: same poses, same score, same inputs written down, and the mirror answers alike', async () => {
   const r = await both(['vespa', 'lambdabot', 'wxyz-ri3d', 'vespa'], { ranked: true, frames: 20000, look: all, each: (sim, i) => { if (!i) sim.match.start(); if (i === 6000) sim.match.requestNectar('red'); return [cmd(i), dts(i), true]; } });
