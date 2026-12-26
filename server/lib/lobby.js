@@ -3,13 +3,15 @@
 import { randomInt } from 'node:crypto';
 import { SEATS, LEVELS } from '../../src/net/shared.js';
 import { KEPT } from './kept.js';
+import { INVITES, INVITES_ON } from './invites.js';
 
 const no = t => { throw Object.assign(new Error(t), { say: true }); }, MODES = ['quick', 'ranked', 'private'], FORMATS = ['1v1', '2v2', 'any']; // any: ranked alone, in both queues at once
-export const CAP = 4, INVITE = 60, FRIENDS = 100, OPEN = 50, SIZE = { '1v1': 1, '2v2': 2, any: 1 }, NAME = { quick: 'Quick Play', ranked: 'Ranked', private: 'Private' };
+export const CAP = 4, FRIENDS = 100, OPEN = 50, SIZE = { '1v1': 1, '2v2': 2, any: 1 }, NAME = { quick: 'Quick Play', ranked: 'Ranked', private: 'Private' };
 const usable = (y, i) => y.format === '2v2' || SEATS[i][1] === 1;
 
 export const LOBBY = {
   ...KEPT,
+  ...INVITES,
   // ---- lobbies
   newLobby(p) { const y = { code: this.code(), leader: p.id, members: [p], mode: 'quick', format: '2v2', ready: new Set(), closed: false, kicked: new Set(), bench: new Set(), invited: new Map(), away: new Map(), set: this.roomSettings({}), seats: [null, null, null, null], sent: '' }; this.lobbies.set(y.code, y); p.lobby = y; this.seatFree(y); this.dirtyLobby.add(y); return y; }, // 2v2: Quick Play fills up with AI, so the first press of Play always leads to a match
   /** is this person driving or watching a match that still runs? */
@@ -47,7 +49,7 @@ export const LOBBY = {
   },
   /** Who changed? Called with every tick. */
   lobbyFlush() {
-    const n = this.now(), all = n - (this.swept || 0) > 500; if (all) { this.swept = n; this.keptSweep(n); } // readiness, connections, matches and ranks change in many places; looking twice a second is simpler than remembering each of them
+    const n = this.now(), all = n - (this.swept || 0) > 500; if (all) { this.swept = n; this.keptSweep(n); this.askSweep(); } // readiness, connections, matches and ranks change in many places; looking twice a second is simpler than remembering each of them
     for (const y of all ? this.lobbies.values() : this.dirtyLobby) { if (this.lobbies.get(y.code) !== y || !y.members.length) continue; const s = this.lobbyState(y), t = JSON.stringify(s); if (t === y.sent) continue; y.sent = t; for (const p of y.members) this.tell(p.conn, t); } this.dirtyLobby.clear();
     // ponytail: every friends list is put together every 2 s, about 50,000 look-ups at 500 people with 100 friends each; send changes only when a server gets that full
     if (n - (this.looked || 0) > 2000) { this.looked = n; for (const p of this.people.values()) if (p.conn && p.friends) this.friendSend(p); }
@@ -59,7 +61,7 @@ export const LOBBY = {
   friendState(p) {
     const out = { k: 'friends', list: [], inn: [], out: [] }; for (const f of p.friends) {
       if (!f.ok) { if (f.mine) out.out.push({ p: f.id, n: f.name }); else out.inn.push({ p: f.id, n: f.name }); continue; }
-      const q = this.people.get(f.id), y = q?.conn && q.lobby; out.list.push({ p: f.id, n: f.name, st: !y ? 'off' : this.playing(q) ? 'match' : this.searching(y) ? 'search' : 'on', size: y ? y.members.length : 0, here: !!y && y === p.lobby, join: !!y && y !== p.lobby && !y.closed && y.members.length < CAP && !y.kicked.has(p.id) });
+      const q = this.people.get(f.id), y = q?.conn && q.lobby; out.list.push({ p: f.id, n: f.name, st: !y ? 'off' : this.playing(q) ? 'match' : this.searching(y) ? 'search' : 'on', ...(y && this.inSolo(q) && { solo: 1 }), ...([...this.asks || []].some(a => a.by === p.id && a.q === f.id) && { inv: 1 }), size: y ? y.members.length : 0, here: !!y && y === p.lobby, join: !!y && y !== p.lobby && !y.closed && y.members.length < CAP && !y.kicked.has(p.id) });
     } return out;
   },
   isFriend(p, id) { return p.friends.some(f => f.ok && f.id === id); },
@@ -93,10 +95,11 @@ const FR = {
   remove(p, d) { if (typeof d.p !== 'string' || !p.friends.some(x => x.id === d.p)) return; this.store.unfriend(p.id, d.p); this.friendLoad(p.id); this.friendLoad(d.p); },
 };
 export const LOBBY_ON = {
+  ...INVITES_ON,
   lobby(p, d) { if (!p.lobby || typeof d.do !== 'string' || !Object.hasOwn(DO, d.do)) return; DO[d.do].call(this, p, d); if (p.lobby) this.dirtyLobby.add(p.lobby); },
   friend(p, d) { if (typeof d.do === 'string' && Object.hasOwn(FR, d.do)) FR[d.do].call(this, p, d); },
   invite(p, d) {
-    const y = p.lobby; if (typeof d.p !== 'string' || !this.isFriend(p, d.p)) no('You can invite friends.'); const q = this.people.get(d.p); if (!q?.conn) no('That friend is offline now.'); if (q.lobby === y) return; if (y.members.length >= CAP) no('Your lobby is full.'); if (this.playing(q)) no(`${q.name} is in a match.`); if (y.kicked.has(q.id) && y.leader !== p.id) no('The leader removed that player.');
-    this.limit('invite:' + p.id, 30, 600, 'You sent many invitations. Wait a few minutes.'); y.invited.set(q.id, this.now() + INVITE * 1000); this.to(q, { k: 'invited', from: p.id, n: p.name, code: y.code, secs: INVITE }); this.to(p, { k: 'info', text: `Invitation sent to ${q.name}.` });
+    const y = p.lobby; if (typeof d.p !== 'string' || !this.isFriend(p, d.p)) no('You can invite friends.'); const q = this.people.get(d.p); if (!q?.conn) no('That friend is offline now.'); if (q.lobby === y) return; if (y.members.length >= CAP) no('Your lobby is full.'); if (y.kicked.has(q.id) && y.leader !== p.id) no('The leader removed that player.');
+    this.limit('invite:' + p.id, 30, 600, 'You sent many invitations. Wait a few minutes.'); this.ask(p, q, y);
   },
 };

@@ -51,7 +51,7 @@ export function friendsSheet(S, { app, to, tab = 'list' } = {}) {
     const F = S.friends || { list: [], inn: [], out: [] }, order = { on: 0, search: 1, match: 2, off: 3 }, list = [...F.list].sort((a, b) => order[a.st] - order[b.st] || a.n.localeCompare(b.n)), full = S.lobby.people.length >= 4, on = list.filter(f => f.st !== 'off');
     count.hidden = !F.inn.length; count.textContent = F.inn.length;
     if (tab === 'add') return [S.leads && [bar('Your lobby'), h('div', { class: 'on-row lb-code' }, h('span', {}, 'Code ', h('b', {}, S.lobby.code)), sure('New code', 'Old one stops working. Sure?', () => S.inLobby('newcode'), { cls: 'flat' }))]];
-    const row = f => h('div', { class: 'lb-friend ' + f.st }, face(f), h('b', {}, f.n), chips(f.here ? 'In your lobby' : WORD[f.st], !f.here && f.size > 1 && `Lobby of ${f.size}`), h('div', {}, f.join && btn('Join', () => { S.inLobby('friend', { p: f.p }); close(); }, { cls: 'flat', 'aria-label': 'Join ' + f.n }), !f.here && ['on', 'search'].includes(f.st) && !full && btn('Invite', () => S.call('invite', { p: f.p }), { cls: 'go', 'aria-label': 'Invite ' + f.n }), act(`More about ${f.n}`, 'More', [['card', 'Driver card'], ['mute', S.covers(f.p) ? 'Unmute' : 'Mute'], ['end', 'Remove friend']], v => { if (v === 'card') { close(); driverCard(S, f.p); } else if (v === 'end') S.friend('remove', { p: f.p }); else S.cover(f.p, !S.covers(f.p)); })));
+    const row = f => h('div', { class: 'lb-friend ' + f.st }, face(f), h('b', {}, f.n), chips(f.here ? 'In your lobby' : f.solo && f.st === 'on' ? 'Playing Solo' : WORD[f.st], !f.here && f.size > 1 && `Lobby of ${f.size}`), h('div', {}, f.join && btn('Join', () => { S.inLobby('friend', { p: f.p }); close(); }, { cls: 'flat', 'aria-label': 'Join ' + f.n }), !f.here && f.st !== 'off' && !full && btn(f.inv ? 'Invited' : 'Invite', () => S.call('invite', { p: f.p }), { cls: 'go', disabled: !!f.inv, 'aria-label': 'Invite ' + f.n }), act(`More about ${f.n}`, 'More', [['card', 'Driver card'], ['mute', S.covers(f.p) ? 'Unmute' : 'Mute'], ['end', 'Remove friend']], v => { if (v === 'card') { close(); driverCard(S, f.p); } else if (v === 'end') S.friend('remove', { p: f.p }); else S.cover(f.p, !S.covers(f.p)); })));
     return [F.inn.length > 0 && [bar('Requests', F.inn.length), F.inn.map(f => h('div', { class: 'lb-friend new' }, face(f), h('b', {}, f.n), chips('Wants to be your friend'), h('div', {}, btn('Accept', () => S.friend('yes', { p: f.p }), { cls: 'go' }), btn('Decline', () => S.friend('remove', { p: f.p }), { cls: 'flat' }))))],
       bar('Online', on.length), on.length ? on.map(row) : h('p', { class: 'lb-none' }, list.length ? 'Nobody online right now.' : 'No friends here yet.', ' ', btn('Add somebody', () => go('add'), { cls: 'flat' })),
       list.length > on.length && [bar('Offline', list.length - on.length), list.filter(f => f.st === 'off').map(row)],
@@ -91,13 +91,7 @@ function bindRobotClick(root, stage, to) {
   return () => root.removeEventListener('click', openLocker);
 }
 
-/** Invitations, wherever you are in the game except on the field. Lives as long as the session. */
-export function inviteCards(app, S) {
-  const box = h('div', { class: 'lb-asks', role: 'status' }); let sig = ''; const draw = () => {
-    const l = S.closed || app.screen === 'play' || app.busy ? [] : S.asked, k = l.map(i => i.code + i.from + i.at).join(); if (l.length && !box.isConnected) document.getElementById('ui').append(box); if (k === sig) return; sig = k; if (!l.length) return box.remove();
-    box.replaceChildren(...l.slice(-3).map(i => { const drop = () => { S.invites = S.invites.filter(x => x !== i); draw(); }; return h('div', { class: 'lb-ask' }, h('span', {}, h('b', {}, i.n), ' invites you to a lobby'), btn('Join', () => { S.inLobby('join', { code: i.code }); drop(); if (!document.querySelector('.lb:not(.lb-preview)')) S.again(); }, { cls: 'go' }), btn('Not now', drop, { cls: 'flat' })); }));
-  }, t = setInterval(draw, 400), off = [S.on('invited', () => { draw(); try { app.audio?.sfx.tick(); } catch {} }), S.on('closed', () => { clearInterval(t); box.remove(); off.forEach(f => f()); })];
-}
+export { inviteCards } from './invites.js';
 
 /** ctx: {app, to(tab), note}; returns a function that takes the screen down */
 export function partyScreen(root, S, { app, to, setMode, note = '' }) {
