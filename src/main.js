@@ -93,7 +93,7 @@ const app = {
   hudButtons() { return [...this.session?.hud.root.querySelectorAll('button') || []].filter(b => !b.closest('.touch,.corner') && b.getClientRects().length); },
   async openModule(m) { if (this.busy) return; const el = this.el; try { const x = await m.load(); if (this.el !== el || this.busy) return; /* went somewhere else meanwhile */ await x.open(this); } catch (e) { console.error(e); this.notice(`${m.name} did not load. Check your connection and try again.`); } },
   /** A short message over the menus: ui/notice.js. */
-  notice(t) { (this.notes ||= new Notices(ui, () => this.back?.top() || this.el)).say(t); },
+  notice(t, ms) { (this.notes ||= new Notices(ui, () => this.back?.top() || this.el)).say(t, ms); },
   mute() { prefs.audio.mute = !prefs.audio.mute; save(); this.audio.applyVolume(); this.session?.hud.syncButtons(); },
   fullscreen() { toggleFull(); },
   /** English or Vietnamese, at once and for the next visits. */

@@ -133,3 +133,41 @@ test('launch: nobody holds up a match for ever by dropping out', () => world(asy
   const [a, b] = [await enter('Ann'), await enter('Bob')]; for (const p of [a, b]) { p.S.inLobby('mode', { mode: 'ranked', format: '1v1' }); await until(() => p.S.lobby.format === '1v1'); p.S.inLobby('play'); } b.noLoad = true; await accept(a, b); await until(() => a.sim && b.g); const t = Date.now(), iv = setInterval(() => b.S.ws?.terminate(), 900);
   try { await until(() => srv.hub.mm.blocked(b.S.me, Date.now() / 1000) > 0, 9000); } finally { clearInterval(iv); } assert.ok(Date.now() - t < 7000); assert.equal(srv.hub.mm.blocked(a.S.me, Date.now() / 1000), 0);
 }, { load: 1, reconnect: 2 }));
+
+// ---- a search that ends says why (lib/stopped.js) ----
+const sized = async (p, format, mode = 'ranked') => { p.S.inLobby('mode', { mode, format }); await until(() => p.S.lobby.mode === mode && p.S.lobby.format === format); };
+const hears = (p, t) => until(() => p.info.includes(t), 8000, `${p.nick} hears "${t}", heard ${JSON.stringify(p.info)}`);
+/** Ann and Bob search 2v2 together */
+const duo = async enter => { const a = await enter('Ann'), b = await enter('Bob'); await together(a, b); await sized(a, '2v2'); await ready(a, b); a.S.inLobby('play'); await until(() => a.S.queue && b.S.queue); a.info.length = b.info.length = 0; return [a, b]; };
+const again = async (a, b) => { await until(() => !a.S.queue && !b.S.queue); await ready(a, b); a.S.inLobby('play'); await until(() => a.S.queue && b.S.queue); a.info.length = b.info.length = 0; };
+test('search notice: cancel, mode, a third friend, removed, left: the others read who and what now', () => world(async (srv, enter) => {
+  const [a, b] = await duo(enter), READY = 'Press Ready again.', BOTH = 'Press Play again when everybody is ready.';
+  b.S.inLobby('cancel'); await hears(a, `Bob stopped the search. ${BOTH}`); assert.deepEqual(b.info, [], 'whoever did it knows'); await again(a, b);
+  b.S.stopFinding(); await hears(a, `Bob stopped the search. ${BOTH}`); await again(a, b);
+  a.S.inLobby('mode', { mode: 'quick', format: '2v2' }); await hears(b, `Ann changed the mode, so the search stopped. ${READY}`); await until(() => a.S.lobby.mode === 'quick'); await again(a, b);
+  a.S.inLobby('lead', { p: b.S.me }); await until(() => b.S.leads); await sleep(200); assert.ok(a.S.queue && b.S.queue && srv.hub.mm.tickets.size === 2, 'another leader is no reason to stop'); b.S.inLobby('lead', { p: a.S.me }); await until(() => a.S.leads);
+  const c = await enter('Cat'); c.S.inLobby('join', { code: a.S.lobby.code }); await hears(a, 'Cat joined, so the search stopped. Choose a mode for 3 players.'); await hears(b, 'Cat joined, so the search stopped. The leader chooses a mode for 3 players.'); a.S.inLobby('kick', { p: c.S.me }); await until(() => a.S.lobby.people.length === 2); await again(a, b);
+  a.S.inLobby('kick', { p: b.S.me }); await hears(b, 'The leader removed you from the lobby.'); assert.equal(b.info.length, 1, String(b.info)); assert.equal(b.S.queue, null);
+  const code = a.S.lobby.code; b.S.friend('add', { name: 'Ann' }); await until(() => a.S.friends.inn.length); a.S.friend('yes', { p: b.S.me }); await until(() => a.S.friends.list.length); a.S.call('invite', { p: b.S.me }); await until(() => b.S.asked.length); b.S.inLobby('join', { code }); await until(() => a.S.lobby.people.length === 2); await again(a, b);
+  a.S.inLobby('leave'); await hears(b, 'Ann left the lobby, so the search stopped. Press Play again.'); assert.ok(b.S.leads);
+}));
+test('search notice: a friend comes while somebody searches alone', () => world(async (srv, enter) => {
+  const a = await enter('Ann'), b = await enter('Bob'); await sized(a, 'any'); a.S.inLobby('play'); await until(() => a.S.queue); b.S.inLobby('join', { code: a.S.lobby.code }); await hears(a, 'Bob joined, so the search stopped. Press Play again when everybody is ready.');
+  b.S.inLobby('leave'); await until(() => a.S.lobby.people.length === 1); await sized(a, '1v1'); a.S.inLobby('play'); await until(() => a.S.queue); b.S.inLobby('join', { code: a.S.lobby.code }); await hears(a, 'Bob joined, so the search stopped. Choose a mode for 2 players.');
+}));
+test('search notice: a lost connection, for the partner and for whoever comes back', () => world(async (srv, enter) => {
+  const [a, b] = await duo(enter), away = async (p, f) => { const dial = p.S.dial; p.S.dial = () => {}; p.S.ws.terminate(); await until(() => !srv.hub.people.get(p.S.me)?.conn); await f(); p.S.dial = dial; p.S.dial(); await until(() => p.S.up); };
+  await away(b, () => hears(a, 'Bob lost the connection, so the search stopped. Press Play again when everybody is ready.')); await hears(b, 'You lost the connection, so the search stopped. Press Ready again.'); await again(a, b);
+  await away(b, async () => { a.S.inLobby('cancel'); await until(() => !srv.hub.mm.tickets.size); }); await hears(b, 'Ann stopped the search. Press Ready again.'); await again(a, b);
+  await away(b, () => sleep(100)); await sleep(1500); assert.ok(b.S.queue, 'a short break stops nothing'); assert.deepEqual(b.info, []);
+  await away(b, () => until(() => !srv.hub.people.has(b.S.me), 9000)); await hears(b, 'The connection was lost, so the search stopped. Press Play again.');
+}, { queueGrace: 1, reconnect: 4 }));
+test('search notice: a found match that does not start', () => world(async (srv, enter) => {
+  const [a, b] = await duo(enter), [c, d] = [await enter('Cat'), await enter('Dan')], P = [a, b, c, d]; await together(c, d); await sized(c, '2v2'); await ready(c, d); c.S.inLobby('play'); await until(() => P.every(p => p.S.offer)); b.S.accept(false);
+  await hears(a, 'Bob did not accept the match, so the search stopped. Press Play again when everybody is ready.'); await hears(c, 'Someone did not accept. You are first in line again.'); assert.ok(c.S.queue && d.S.queue);
+  srv.hub.mm.pen.clear(); await until(() => !b.S.offer && !a.S.queue); await ready(a, b); a.S.inLobby('play'); await until(() => P.every(p => p.S.offer)); c.info.length = a.info.length = 0; let done = 0; srv.hub.close(() => done++); await hears(c, 'The server updates itself, so the search stopped. Press Play again in a few minutes.'); assert.ok(!c.info.some(t => /accept/.test(t)), 'nobody is blamed'); await until(() => P.every(p => !p.S.queue && !p.S.offer)); assert.equal(srv.hub.mm.tickets.size, 0); assert.equal(srv.hub.mm.pen.size, 0);
+}));
+test('search notice: a press meant for the search does not refuse the match found in the same moment', () => world(async (srv, enter) => {
+  const [a, b] = await duo(enter), [c, d] = [await enter('Cat'), await enter('Dan')], P = [a, b, c, d]; await together(c, d); await sized(c, '2v2'); await ready(c, d); c.S.inLobby('play'); await until(() => P.every(p => p.S.offer));
+  a.S.stopFinding(); b.S.inLobby('cancel'); b.S.inLobby('leave'); await said(b, /just found/); await sleep(100); assert.equal(srv.hub.offers.size, 1); assert.equal(srv.hub.mm.pen.size, 0); assert.equal(a.S.lobby.people.length, 2); await accept(...P); await until(() => P.every(p => p.sim));
+}));
