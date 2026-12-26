@@ -15,17 +15,17 @@ export const LOBBY = {
   offered(y) { return [...this.offers.values()].some(o => !o.done && y.members.some(p => o.ids.includes(p.id))); },
   searching(y) { return y.members.some(p => this.mm.tickets.has(p.id)); },
   /** Something about the lobby changes: a search ends and everybody has to be ready again. While a found match waits for its Accept nothing may change, or somebody would pay for it. */
-  shake(y) { if (this.offered(y)) no('A match was just found. Try again in a moment.'); for (const p of y.members) if (this.mm.tickets.has(p.id)) this.unqueue(p); y.ready.clear(); this.dirtyLobby.add(y); },
+  shake(y, by, what, how) { if (this.offered(y)) no('A match was just found. Try again in a moment.'); for (const p of y.members) if (this.mm.tickets.has(p.id)) this.unqueue(p, what, { by, ...how }); y.ready.clear(); this.dirtyLobby.add(y); },
   /** everybody without a seat takes a free one, except those whom the leader put beside the field */
   seatFree(y) { y.seats = y.seats.map((s, i) => s && usable(y, i) && (!s.p || y.members.some(p => p.id === s.p)) ? s : null); for (const p of y.members) if (!y.bench.has(p.id) && !y.seats.some(s => s?.p === p.id)) { const order = [0, 2, 1, 3], i = order.find(i => usable(y, i) && !y.seats[i]); if (i != null) y.seats[i] = { p: p.id }; } },
   lobbyJoin(p, y) {
     if (p.lobby === y) return; const invited = (y.invited.get(p.id) || 0) > this.now(); if (y.kicked.has(p.id) && !invited) no('The leader removed you. You need a new invitation.'); if (y.members.length >= CAP) no('That lobby is full.'); if (y.members.some(m => this.blocks(m.id).has(p.id))) no('You cannot join that lobby.');
-    if (this.playing(p)) no('Finish your match first.'); if (p.lobby && this.offered(p.lobby)) no('A match was just found. Try again in a moment.'); this.shake(y); this.lobbyLeave(p, { fresh: false }); this.exit(p); y.invited.delete(p.id); y.kicked.delete(p.id); y.members.push(p); if (y.format === 'any') y.format = '2v2'; p.lobby = y; this.seatFree(y); for (const x of y.members) if (x !== p) this.to(x, { k: 'chat', note: true, text: `${p.name} joined.` });
+    if (this.playing(p)) no('Finish your match first.'); if (p.lobby && this.offered(p.lobby)) no('A match was just found. Try again in a moment.'); this.shake(y, p, 'joined', { more: 1 }); this.lobbyLeave(p, { fresh: false }); this.exit(p); y.invited.delete(p.id); y.kicked.delete(p.id); y.members.push(p); if (y.format === 'any') y.format = '2v2'; p.lobby = y; this.seatFree(y); for (const x of y.members) if (x !== p) this.to(x, { k: 'chat', note: true, text: `${p.name} joined.` });
   },
   /** fresh: into a new lobby of their own; false when they go somewhere else or offline */
   lobbyLeave(p, { fresh = true, text = '' } = {}) {
-    const y = p.lobby; if (!y) return; this.unqueue(p); p.lobby = null; y.members = y.members.filter(x => x !== p); y.bench.delete(p.id); y.ready.clear();
-    if (!y.members.length) this.lobbies.delete(y.code); else { if (y.leader === p.id) y.leader = (y.members.find(x => x.conn) || y.members[0]).id; this.seatFree(y); this.dirtyLobby.add(y); } if (fresh) { this.newLobby(p); if (text) this.to(p, { k: 'info', text }); }
+    const y = p.lobby; if (!y) return; p.lobby = null; y.members = y.members.filter(x => x !== p); y.bench.delete(p.id); y.ready.clear();
+    if (!y.members.length) this.lobbies.delete(y.code); else { if (y.leader === p.id) y.leader = (y.members.find(x => x.conn) || y.members[0]).id; this.seatFree(y); this.dirtyLobby.add(y); } this.unqueue(p, 'left the lobby'); if (fresh) { this.newLobby(p); if (text) this.to(p, { k: 'info', text }); }
   },
   /** Why the leader cannot start now, as a sentence, or null. */
   lobbyWhy(y) {
@@ -67,19 +67,19 @@ const lead = (hub, p) => { const y = p.lobby; if (!y || y.leader !== p.id) no('O
 const DO = {
   join(p, d) { const code = typeof d.code === 'string' ? d.code.trim().toUpperCase() : '', y = /^[A-Z]{4}$/.test(code) && this.lobbies.get(code); if (!y) { this.limit('code:' + p.id, 20, 60, 'Too many tries. Wait a minute.'); no(`No lobby has the code ${/^[A-Z]{1,4}$/.test(code) ? code : 'you typed'}.`); } this.lobbyJoin(p, y); },
   friend(p, d) { if (typeof d.p !== 'string' || !this.isFriend(p, d.p)) no('That player is not your friend.'); const q = this.people.get(d.p), y = q?.conn && q.lobby; if (!y) no('That friend is offline now.'); if (y.closed && !((y.invited.get(p.id) || 0) > this.now())) no('That lobby is invite only.'); this.lobbyJoin(p, y); },
-  leave(p) { if (p.lobby.members.length > 1) this.lobbyLeave(p); },
-  mode(p, d) { const y = lead(this, p); if (!MODES.includes(d.mode) || !FORMATS.includes(d.format) || d.format === 'any' && (d.mode !== 'ranked' || y.members.length > 1) || d.mode === y.mode && d.format === y.format) return; this.shake(y); y.bench.clear(); y.mode = d.mode; y.format = d.format; this.seatFree(y); },
-  ready(p, d) { const y = p.lobby; if (d.on === true && !this.playing(p)) y.ready.add(p.id); else if (this.searching(y)) this.shake(y); else y.ready.delete(p.id); },
+  leave(p) { if (this.offered(p.lobby)) no('A match was just found. Try again in a moment.'); if (p.lobby.members.length > 1) this.lobbyLeave(p); },
+  mode(p, d) { const y = lead(this, p); if (!MODES.includes(d.mode) || !FORMATS.includes(d.format) || d.format === 'any' && (d.mode !== 'ranked' || y.members.length > 1) || d.mode === y.mode && d.format === y.format) return; this.shake(y, p, 'changed the mode'); y.bench.clear(); y.mode = d.mode; y.format = d.format; this.seatFree(y); },
+  ready(p, d) { const y = p.lobby; if (d.on === true && !this.playing(p)) y.ready.add(p.id); else if (this.searching(y)) this.shake(y, p); else y.ready.delete(p.id); },
   play(p) { lead(this, p); this.lobbyPlay(p); },
-  cancel(p) { if (this.searching(p.lobby)) this.shake(p.lobby); },
-  kick(p, d) { const y = lead(this, p), x = member(y, d.p); if (x === p) return; this.shake(y); y.kicked.add(x.id); y.invited.delete(x.id); this.lobbyLeave(x, { text: 'The leader removed you from the lobby.' }); },
-  lead(p, d) { const y = lead(this, p), x = member(y, d.p); if (!x.conn) no(`${x.name} is reconnecting.`); this.shake(y); y.leader = x.id; },
+  cancel(p) { if (this.searching(p.lobby)) this.shake(p.lobby, p); },
+  kick(p, d) { const y = lead(this, p), x = member(y, d.p); if (x === p) return; this.shake(y, p, `removed ${x.name}`, { gone: x }); y.kicked.add(x.id); y.invited.delete(x.id); this.lobbyLeave(x, { text: 'The leader removed you from the lobby.' }); },
+  lead(p, d) { const y = lead(this, p), x = member(y, d.p); if (!x.conn) no(`${x.name} is reconnecting.`); if (!this.searching(y)) this.shake(y, p); /* a search goes on */ y.leader = x.id; },
   closed(p, d) { lead(this, p).closed = d.on === true; },
   newcode(p) { const y = lead(this, p); this.limit('room:' + p.id, 12, 600, 'You made many codes. Wait a few minutes.'); const code = this.code(); this.lobbies.delete(y.code); y.code = code; this.lobbies.set(code, y); },
-  set(p, d) { const y = lead(this, p); if (!d.set || typeof d.set !== 'object') return; this.shake(y); y.set = this.roomSettings({ ...y.set, ...d.set }); },
+  set(p, d) { const y = lead(this, p); if (!d.set || typeof d.set !== 'object') return; this.shake(y, p, 'changed the rules'); y.set = this.roomSettings({ ...y.set, ...d.set }); },
   /** the leader puts somebody on a place (two people change places) or, with i = -1, beside the field */
-  seat(p, d) { const y = lead(this, p), x = member(y, d.p), at = y.seats.findIndex(s => s?.p === x.id); if (d.i !== -1 && !(seat(d.i) && usable(y, d.i))) return; this.shake(y); const old = d.i >= 0 ? y.seats[d.i] : null; if (d.i >= 0) y.bench.delete(x.id); else y.bench.add(x.id); if (old?.p && at < 0) y.bench.add(old.p); if (at >= 0) y.seats[at] = d.i >= 0 ? old : null; if (d.i >= 0) y.seats[d.i] = { p: x.id }; },
-  bot(p, d) { const y = lead(this, p); if (!seat(d.i) || !usable(y, d.i) || y.seats[d.i]?.p) return; this.shake(y); y.seats[d.i] = LEVELS.includes(d.level) ? { b: d.level, r: this.content.specs.has(d.r) ? d.r : this.content.ids[randomInt(this.content.ids.length)] } : null; if (!y.seats[d.i]) return; },
+  seat(p, d) { const y = lead(this, p), x = member(y, d.p), at = y.seats.findIndex(s => s?.p === x.id); if (d.i !== -1 && !(seat(d.i) && usable(y, d.i))) return; this.shake(y, p, 'changed the teams'); const old = d.i >= 0 ? y.seats[d.i] : null; if (d.i >= 0) y.bench.delete(x.id); else y.bench.add(x.id); if (old?.p && at < 0) y.bench.add(old.p); if (at >= 0) y.seats[at] = d.i >= 0 ? old : null; if (d.i >= 0) y.seats[d.i] = { p: x.id }; },
+  bot(p, d) { const y = lead(this, p); if (!seat(d.i) || !usable(y, d.i) || y.seats[d.i]?.p) return; this.shake(y, p, 'changed the teams'); y.seats[d.i] = LEVELS.includes(d.level) ? { b: d.level, r: this.content.specs.has(d.r) ? d.r : this.content.ids[randomInt(this.content.ids.length)] } : null; if (!y.seats[d.i]) return; },
 };
 const FR = {
   add(p, d) {

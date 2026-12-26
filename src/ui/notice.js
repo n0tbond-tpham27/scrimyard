@@ -27,9 +27,10 @@ export class Notices {
   /** top(): the part of the page that has the word now (ui/back.js) */
   constructor(ui, top) { this.ui = ui; this.top = top; this.at = { x: view.W / 2, up: LOW }; }
   get list() { return [...this.ui.querySelectorAll(':scope>.notice.said')]; }
-  say(t) {
+  /** ms: stay at least so long */
+  say(t, ms = 4000) {
     const e = h('p', { class: 'notice said', role: 'status' }, t); for (const x of this.list) if (x.textContent === e.textContent) x.remove(); // said again: one is enough
-    const alone = !this.list.length; this.ui.append(e); for (const x of this.list.slice(0, -MOST)) x.remove(); this.place(alone); setTimeout(() => e.remove(), Math.max(4000, 55 * t.length)); return e;
+    const alone = !this.list.length; this.ui.append(e); for (const x of this.list.slice(0, -MOST)) x.remove(); this.place(alone); setTimeout(() => e.remove(), Math.max(ms, 55 * t.length)); return e;
   }
   /** look: find a place anew. Otherwise the newest takes the place that is there and the older ones move up, unless that does real harm. */
   place(look = true) {
