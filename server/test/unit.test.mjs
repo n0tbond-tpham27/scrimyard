@@ -52,3 +52,7 @@ test('a match on the server tells which robots have a RED CARD, for the order of
   let res = null; const run = await MatchRun.create({ RAPIER, ...loadContent(), cfg: { id: 'x', m: 1, seed: 5, mode: 'match', options: { hiveCalibration: 'official', foulsOff: false }, robots: [bot('red'), bot('blue')] }, onEnd: x => { res = x; } }); for (let i = 0; i < 150; i++) run.step(); run.op('go'); for (let i = 0; i < 240; i++) run.step();
   run.sim.match.rules.call('G420', { robot: run.sim.robots[1], level: 'MAJOR', text: 'tipped an opponent over', card: 'red' }); run.op('end'); run.dispose(); assert.deepEqual(res.disqualified, [1]); assert.equal(res.winner, 'red'); assert.deepEqual(JSON.parse(JSON.stringify(res)).disqualified, [1]);
 });
+test('the parts of the hub do not overwrite each other', async () => {
+  const src = fs.readFileSync(new URL('../lib/hub.js', import.meta.url), 'utf8'), own = [...src.matchAll(/^  (?:async )?(\w+)\([^)]*\) \{/gm)].map(m => m[1]), seen = new Map(own.map(k => [k, 'hub.js']));
+  for (const [file, name] of [['kept', 'KEPT'], ['outage', 'OUTAGE'], ['stopped', 'STOPPED']]) for (const k of Object.keys((await import(`../lib/${file}.js`))[name])) { assert.ok(!seen.has(k), `${k} is in ${seen.get(k)} and in ${file}.js`); seen.set(k, file + '.js'); }
+});

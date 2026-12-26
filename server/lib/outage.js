@@ -37,13 +37,13 @@ export const OUTAGE = {
     for (const r of this.matches.values()) if (r.run) { r.run.made += gap; if (r.run.ranked && r.run.going && !r.run.void && gap >= this.t.reconnect * 1000) this.callOff(r, 'server'); }
   },
   /** Something to tell a person who is not here: kept for a day, or until the server restarts. lines: whole messages */
-  keep(id, x) { const n = this.now(); this.news ||= new Map(); for (const [i, y] of this.news) if (n - y.at > 864e5) this.news.delete(i); this.news.set(id, { ...x, at: n }); },
+  keepNews(id, x) { const n = this.now(); this.news ||= new Map(); for (const [i, y] of this.news) if (n - y.at > 864e5) this.news.delete(i); this.news.set(id, { ...x, at: n }); },
   tellNews(p) { const x = this.news?.get(p.id); if (!x) return; this.news.delete(p.id); for (const l of x.lines || []) if (l) this.to(p, l); this.to(p, { k: 'info', text: x.text }); },
   /** A driver is out of a ranked match: from which network, and what they read when they are back, also while the others still play. */
-  goneFor(id, run, why) { const p = this.people.get(id), side = SEATS[run.cfg.find(c => c.p === id).seat][0]; (run.nets ||= []).push({ side, ip: p?.conn?.ip ?? p?.ip }); if (why === 'lost') this.keep(id, { text: run.going ? AWAY : TEXT.away }); },
+  goneFor(id, run, why) { const p = this.people.get(id), side = SEATS[run.cfg.find(c => c.p === id).seat][0]; (run.nets ||= []).push({ side, ip: p?.conn?.ip ?? p?.ip }); if (why === 'lost') this.keepNews(id, { text: run.going ? AWAY : TEXT.away }); },
   /** The match is over. Whoever was away too long gets the result as soon as they are here. */
   lateResult(r, run, msg, changes, score = () => null) {
     if (!run.ranked) return; for (const { p: id } of run.cfg) { if (!id || !this.store.account(id) || !(run.left.get(id) === 'lost' || this.nobody(run) && !run.left.has(id)) || [...r.people].some(p => p.id === id)) continue;
-      const off = msg.aborted && !this.nobody(run) ? 'away' : msg.aborted, end = { ...msg, aborted: off, score: score(id), change: changes[id] || null, ladders: this.card(id) }, q = this.people.get(id); if (!q) this.keep(id, { lines: [run.snap, end], text: TEXT[off] || AWAY }); else if (!q.room) this.to(q, end); } // in another match by now: they have read it already
+      const off = msg.aborted && !this.nobody(run) ? 'away' : msg.aborted, end = { ...msg, aborted: off, score: score(id), change: changes[id] || null, ladders: this.card(id) }, q = this.people.get(id); if (!q) this.keepNews(id, { lines: [run.snap, end], text: TEXT[off] || AWAY }); else if (!q.room) this.to(q, end); } // in another match by now: they have read it already
   },
 };
