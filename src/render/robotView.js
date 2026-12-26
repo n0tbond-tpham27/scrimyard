@@ -37,8 +37,10 @@ export class RobotView {
   constructor(spec, { alliance = null, plate = null, lo = false, shadows = true, simple = false, plain = false, cell = 0 } = {}) {
     this.spec = spec; this.lo = lo; this.cell = cell; /* see shadows() in paint.js */ this.plain = plain; /* one mesh per part, for callers that repaint the parts */ this.simple = simple; this.shadows = shadows; this.group = new THREE.Group(); this.group.name = 'robot:' + spec.id;
     this.model = boxModel(spec); this.group.add(this.model); this.bind(); this.isBox = true;
-    this.plate = plate; this.alliance = alliance; if (plate) { const p = plateSpot(spec); this.putPlates([1, -1].map(s => ({ at: [-.01, p.y, s * p.z], out: [0, 0, s], w: .15, h: .066 }))); }
+    this.plate = plate; this.alliance = alliance; if (plate) this.addPlates();
   }
+  /** The plates a robot without a sign of its own carries, one on each side. */
+  addPlates() { const p = plateSpot(this.spec); this.putPlates([1, -1].map(s => ({ at: [-.01, p.y, s * p.z], out: [0, 0, s], w: .15, h: .066 }))); }
   /** Number plates of this size in these places. The number and colour of the match, or else the robot's own number on red. */
   putPlates(spots) {
     this.dropPlates(); const tex = plateTexture(this.plate || plateNumber(this.spec, ''), this.alliance || 'red'), mat = new THREE.MeshStandardMaterial({ map: tex, roughness: .6 }), geo = mergeGeometries(spots.map(s => new THREE.PlaneGeometry(s.w, s.h).applyMatrix4(new THREE.Matrix4().makeRotationY(Math.atan2(s.out[0], s.out[2])).setPosition(...s.at))));

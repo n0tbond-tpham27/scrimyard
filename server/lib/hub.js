@@ -13,6 +13,7 @@ import { OUTAGE } from './outage.js';
 import { career } from './career.js';
 import { winnerOf, scoreOf } from '../../src/shared/verdict.js';
 import { anonymous } from './store.js';
+import { cleanLook, isPlainLook } from '../../src/progress/looks.js';
 import { nameProblem, cleanName, randomName, badWord } from './names.js';
 
 export { WIRE };
@@ -115,11 +116,11 @@ export class Hub {
   // ---- matches ----
   robotFor(r, p) { const { content: C } = this, mine = C.specs.has(p.prof.robot) ? p.prof.robot : C.ids[0]; if (r.set.robots === 'starter' && !C.starters.includes(mine)) return [C.starters[0], '']; if (r.set.robots === 'same' && r.host && r.host !== p.id) { const h = this.people.get(r.host); if (h) return [h.prof.robot, h.prof.variant]; } return [mine, p.prof.variant]; }
   begin(r) {
-    if (r.run) return; const ranked = r.kind === 'ranked', cfg = []; r.seats.forEach((s, seat) => { if (!s || !this.usable(r, seat)) return; if (s.p) { const p = this.people.get(s.p); if (!p) return; const [robot, variant] = this.robotFor(r, p); cfg.push({ seat, p: p.id, robot, variant, level: 'regional', nick: p.name, auto: p.prof.auto }); } else cfg.push({ seat, p: null, robot: this.content.specs.has(s.r) ? s.r : this.content.ids[randomInt(this.content.ids.length)], variant: '', level: s.b, nick: '', auto: '' }); });
+    if (r.run) return; const ranked = r.kind === 'ranked', cfg = []; r.seats.forEach((s, seat) => { if (!s || !this.usable(r, seat)) return; if (s.p) { const p = this.people.get(s.p); if (!p) return; const [robot, variant] = this.robotFor(r, p); cfg.push({ seat, p: p.id, robot, variant, level: 'regional', nick: p.name, auto: p.prof.auto, look: p.prof.look }); } else cfg.push({ seat, p: null, robot: this.content.specs.has(s.r) ? s.r : this.content.ids[randomInt(this.content.ids.length)], variant: '', level: s.b, nick: '', auto: '' }); });
     if (!cfg.length) no('Put at least one robot on the field.'); r.m++; const S = r.set, run = { id: newId(9), cfg, ranked, m: r.m, loaded: new Set(), bots: new Set(), left: new Map(), going: false, goAt: null, made: this.now(), delay: [] };
     const options = { hiveCalibration: ranked ? 'official' : S.cal, foulsOff: ranked ? false : !S.fouls, practiceFouls: !!S.fouls };
     const ok = this.pool.start(run.id, { id: run.id, m: r.m, seed: randomInt(2 ** 31), mode: ranked ? 'match' : S.mode, options, robots: cfg.map(c => ({ robot: c.robot, variant: c.variant, alliance: SEATS[c.seat][0], slot: SEATS[c.seat][1], human: !!c.p, level: c.level, auto: c.auto })) }); if (!ok) { r.m--; no('Every field on this server is in use. Try again in a minute.'); }
-    run.start = { k: 'start', m: r.m, id: run.id, ranked, mode: ranked ? 'match' : S.mode, cal: options.hiveCalibration, kind: r.kind, format: S.format, cfg: cfg.map(c => [c.seat, c.p || 0, c.robot, c.variant, c.level, c.nick, c.auto]), ...(r.kind !== 'custom' ? { who: cfg.filter(c => c.p).map(c => this.face(c.p, S.format)) } : {}) }; r.run = run; r.missed = null; r.paused = false; r.voteEnds = null; r.ready.clear(); r.votes.clear(); this.matches.set(run.id, r); for (const p of r.people) this.to(p, run.start); this.touch(r); this.lobby(); this.log(`match ${run.id} starts, ${r.kind} ${S.format}, ${cfg.filter(c => c.p).map(c => c.nick).join(', ')}`);
+    run.start = { k: 'start', m: r.m, id: run.id, ranked, mode: ranked ? 'match' : S.mode, cal: options.hiveCalibration, kind: r.kind, format: S.format, cfg: cfg.map(c => [c.seat, c.p || 0, c.robot, c.variant, c.level, c.nick, c.auto, ...(c.look ? [c.look] : [])]), ...(r.kind !== 'custom' ? { who: cfg.filter(c => c.p).map(c => this.face(c.p, S.format)) } : {}) }; r.run = run; r.missed = null; r.paused = false; r.voteEnds = null; r.ready.clear(); r.votes.clear(); this.matches.set(run.id, r); for (const p of r.people) this.to(p, run.start); this.touch(r); this.lobby(); this.log(`match ${run.id} starts, ${r.kind} ${S.format}, ${cfg.filter(c => c.p).map(c => c.nick).join(', ')}`);
   }
   /** a driver is gone for good */
   dropDriver(r, id, why) {
@@ -236,7 +237,7 @@ const ON = {
     if (d.region !== undefined) { p.region = one(d.region, REGIONS, null); this.store.setAccount(p.id, { region: p.region }); }
     if (d.country !== undefined) { p.country = typeof d.country === 'string' && /^[A-Z]{2}$/.test(d.country) ? d.country : null; this.store.setAccount(p.id, { country: p.country }); this.boards.clear(); }
     if (d.team !== undefined) { const t = int(d.team, 1, 99999); if (t !== p.team) { this.limit('team:' + p.id, 5, 86400, 'You changed your team often. Try again tomorrow.'); p.team = t; this.store.setAccount(p.id, { team: t }); this.boards.clear(); } }
-    if (typeof d.robot === 'string' && this.content.specs.has(d.robot)) { const v = typeof d.variant === 'string' ? d.variant.slice(0, 40) : ''; p.prof = { robot: d.robot, variant: this.content.specs.get(d.robot).variants?.some(x => x.id === v) ? v : '', auto: p.prof.auto }; } if (typeof d.auto === 'string' && /^[\w-]{0,40}$/.test(d.auto)) p.prof.auto = d.auto; this.to(p, { k: 'me', me: this.self(p) }); this.touch(p.room);
+    if (typeof d.robot === 'string' && this.content.specs.has(d.robot)) { const v = typeof d.variant === 'string' ? d.variant.slice(0, 40) : ''; p.prof = { robot: d.robot, variant: this.content.specs.get(d.robot).variants?.some(x => x.id === v) ? v : '', auto: p.prof.auto, ...(p.prof.look && { look: p.prof.look }) }; } if (d.look && typeof d.look === 'object') p.prof.look = isPlainLook(d.look) ? undefined : cleanLook(d.look) /* known ids only, nothing typed by a player */; if (typeof d.auto === 'string' && /^[\w-]{0,40}$/.test(d.auto)) p.prof.auto = d.auto; this.to(p, { k: 'me', me: this.self(p) }); this.touch(p.room);
   },
   me(p) { this.to(p, { k: 'me', me: this.self(p) }); },
   list(p, d) { if (d.on === false) this.watchers.delete(p); else { this.watchers.add(p); this.to(p, this.list()); } },

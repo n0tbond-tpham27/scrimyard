@@ -133,3 +133,12 @@ test('launch: nobody holds up a match for ever by dropping out', () => world(asy
   const [a, b] = [await enter('Ann'), await enter('Bob')]; for (const p of [a, b]) { p.S.inLobby('mode', { mode: 'ranked', format: '1v1' }); await until(() => p.S.lobby.format === '1v1'); p.S.inLobby('play'); } b.noLoad = true; await accept(a, b); await until(() => a.sim && b.g); const t = Date.now(), iv = setInterval(() => b.S.ws?.terminate(), 900);
   try { await until(() => srv.hub.mm.blocked(b.S.me, Date.now() / 1000) > 0, 9000); } finally { clearInterval(iv); } assert.ok(Date.now() - t < 7000); assert.equal(srv.hub.mm.blocked(a.S.me, Date.now() / 1000), 0);
 }, { load: 1, reconnect: 2 }));
+
+test('looks: the others get known ids in the match, nothing else', () => world(async (srv, enter) => {
+  const a = await enter('Ann'), b = await enter('Ben'); await together(a, b);
+  a.S.send('profile', { look: { plate: 'comb', tip: 'swarm', accent: 'not a look', text: 'rude' } });
+  await until(() => a.S.self.prof.look); assert.deepEqual(a.S.self.prof.look, { plate: 'comb', accent: 'none', trail: 'none', tip: 'swarm' });
+  a.S.send('profile', { robot: a.S.self.prof.robot }); a.S.inLobby('mode', { mode: 'private', format: '1v1' }); await until(() => a.S.lobby.mode === 'private'); await ready(a, b); a.S.inLobby('play'); await until(() => b.S.game);
+  assert.deepEqual(b.S.game.cfg.find(c => c.p === a.S.me).look, { plate: 'comb', accent: 'none', trail: 'none', tip: 'swarm' });
+  assert.equal(b.S.game.cfg.find(c => c.p === b.S.me).look, undefined);
+}));

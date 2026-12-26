@@ -24,6 +24,7 @@ import { AutoLine } from './autoSays.js';
 import { FlowerAssist, OnePress, canEmpty, dropsNectar, flowerCommand, flowerPrompt, flowerWhy } from './flower.js';
 import { open as openAside } from '../aside/link.js';
 import { put, say } from './lang.js';
+import { wearLooks } from './looks/play.js';
 
 let arena = null, fieldView = null, building = null; // built once, kept between matches
 const TQ = new THREE.Quaternion(), other = a => a === 'red' ? 'blue' : 'red', lerp = (a, b, t) => a + (b - a) * t;
@@ -73,7 +74,7 @@ export class Play {
     const people = cfg?.couch ? cfg.couch.sharp : 1 /* robots drawn with every part: those that are looked at closely */, lo = app.mobile || app.quality === 'low', part = robots.map(() => 0), prog = (i, v) => { part[i] = v; onProgress?.(part.reduce((a, b) => a + b, 0) / part.length); };
     this.plates = []; this.views = robots.map((r, i) => { const v = new RobotView(r.spec, { alliance: r.alliance, lo: i >= people || lo, simple: i >= people, cell: cellOf(app.mobile), plate: this.plates[i] = r.plate || i === 0 && prefs.number || plateNumber(r.spec, (r.alliance === 'red' ? 'R' : 'B') + r.slot) }); this.scene.add(v.group); return v; });
     await wait(Promise.all(this.views.map((v, i) => v.load(p => prog(i, p)).finally(() => prog(i, 1)))));
-    dress(this.scene); this.extras(); fieldView.reset?.(this.sim);
+    wearLooks(this); dress(this.scene); this.extras(); fieldView.reset?.(this.sim);
     this.touch = (isTouch() || app.forceTouch) && !cfg?.couch ? buildTouch(app.input, me && { spec: me }) : null;
     this.hud = new Hud({ alliance: S.alliance, practice: this.practice, tank: this.tank, touch: !!this.touch, actions: { pause: () => app.pause(), camera: () => this.nextCamera(), map: () => this.flip('map'), telemetry: () => this.flip('telemetry'), reset: () => this.resetField(), mute: () => app.mute() } });
     if (this.touch && !cfg?.watch) { this.hud.root.append(this.touch.root); this.hud.root.classList.toggle('onpad', app.input.device === 'gamepad'); } if (cfg?.watch) this.hud.root.classList.add('watching'); if (game?.el) this.hud.root.append(game.el);
