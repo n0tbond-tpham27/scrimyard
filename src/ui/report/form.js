@@ -19,7 +19,7 @@ export async function start(app, d) {
   await look();
   if (!d?.film) return ask(app, d, null);
   const v = await watch(app, d.film, { t: d.now ?? d.marks[0] ?? 0 }); if (!v) return;
-  v.play(false); inViewer(app, v, d);
+  v.play(false); v.seek(d.now ?? d.marks[0] ?? 0); /* play() at the very end would have started again */ inViewer(app, v, d);
 }
 /** The flags on the timeline and the list of moments. */
 function moments(v, box, marks, remove) {
