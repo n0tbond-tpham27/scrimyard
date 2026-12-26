@@ -9,6 +9,7 @@ import { FrameClock, Pace } from './ui/clock.js';
 import { PUBLIC_MULTIPLAYER, SERVED } from './net/where.js';
 import { Quality, SHARP, PLAIN } from './ui/quality.js';
 import { begin, choose, say } from './ui/lang.js';
+import { need, handsOff } from './ui/wake.js';
 refresh(); // before the first frame of the loading screen
 const words = begin(prefs.lang); // Vietnamese, when that is the language: its sentences are on their way
 
@@ -196,6 +197,7 @@ async function start() {
   addEventListener('online', () => { if (!app.session && !app.busy && app.stage.view?.isBox) app.robotChanged(); });
   try { (await import('./ui/progress/index.js')).install(app); } catch (e) { console.warn('progress', e); } // the game works without it
   try { (await import('./ui/analysis/index.js')).install(app); } catch (e) { console.warn('analysis', e); } // after progress: it adds to that results screen
+  need(() => handsOff(app)); // the screen stays on during AUTO and replays
   try { (await import('./ui/replay/index.js')).install(app); } catch (e) { console.warn('replay', e); } // last: it takes the log from the analysis
   await Promise.race([words, some(5000)]); // late is not lost: then the page changes when it arrives
   if (PUBLIC_MULTIPLAYER) {
