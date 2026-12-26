@@ -15,7 +15,7 @@ test('a friend in Solo: the invitation lasts until a minute after the match, and
   const a = await enter('Ann'), b = await enter('Bob'); await befriend(a, b); b.S.send('solo', { on: true }); await until(() => row(a, b).solo, 8000);
   a.S.call('invite', { p: b.S.me }); await until(() => b.S.asked.length); await told(a, /Bob is playing Solo\. The invitation shows there/); assert.ok(!a.info.some(t => /^Invitation sent/.test(t))); await until(() => row(a, b).inv, 8000);
   const now = b.S.now.bind(b.S); let ahead = 0; b.S.now = () => now() + ahead * 1000; for (let i = 0; i < 4; i++) { ahead += 50; later(srv, 50); await sleep(700); } assert.equal(b.S.asked.length, 1, 'three minutes later it is still there');
-  b.S.send('solo', { on: false }); await sleep(700); ahead += 40; later(srv, 40); await sleep(700); assert.equal(b.S.asked.length, 1, 'and 40 s after the match'); a.S.inLobby('newcode'); await until(() => b.S.asked[0]?.code === a.S.lobby.code);
+  b.S.send('solo', { on: false }); await sleep(700); ahead += 40; later(srv, 40); await sleep(700); assert.equal(b.S.asked.length, 1, 'and 40 s after the match'); const old = a.S.lobby.code; a.S.inLobby('newcode'); await until(() => a.S.lobby.code !== old && b.S.asked[0]?.code === a.S.lobby.code);
   b.S.inLobby('join', { code: b.S.asked[0].code }); await until(() => a.S.lobby.people.length === 2); await until(() => !srv.hub.asks.size); assert.equal(b.S.asked.length, 0); assert.ok(!a.info.some(t => /did not answer|declined/.test(t)));
 }));
 
