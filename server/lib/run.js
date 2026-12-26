@@ -31,7 +31,7 @@ export class MatchRun {
   }
   close(aborted = null) {
     if (this.ended) return; if (!aborted) this.refresh(); /* a whole one: it may be all that somebody sees who was offline */ this.ended = true; const m = this.sim.match, sc = m.score, side = a => ({ total: sc[a].total, tips: sc[a].tips, auto: sum(sc[a].auto), tele: sum(sc[a].tele), foulsFor: sc[a].foulsFor, rp: sc[a].rp.total });
-    this.result = { aborted, red: side('red'), blue: side('blue'), winner: m.result?.winner ?? null, fouls: m.log.filter(l => l.type === 'foul').length, shots: this.shots, steps: this.sim.steps, hash: this.hash() }; this.onEnd(this.result);
+    this.result = { aborted, red: side('red'), blue: side('blue'), winner: m.result?.winner ?? null, disqualified: [...m.result?.disqualified || []] /* robots with a RED CARD, in the order of cfg; winner is by points, hub.js settles the rest */, fouls: m.log.filter(l => l.type === 'foul').length, shots: this.shots, steps: this.sim.steps, hash: this.hash() }; this.onEnd(this.result);
   }
   /** fingerprint of the final state */
   hash() { const f = v => v.toFixed(6), s = [this.sim.steps, this.sim.match.score.red.total, this.sim.match.score.blue.total, ...this.sim.robots.flatMap(r => [f(r.pos.x), f(r.pos.z), f(r.yaw)]), ...this.sim.balls.list.flatMap(b => [b.state, f(b.pos.x), f(b.pos.y), f(b.pos.z)])]; return createHash('sha1').update(s.join()).digest('hex').slice(0, 16); }

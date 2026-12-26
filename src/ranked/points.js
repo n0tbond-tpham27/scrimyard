@@ -45,7 +45,7 @@ const pc = n => `${n > 0 ? '+' : n < 0 ? '\u2212' : ''}${Math.abs(n)} %`;
 export function why(x) {
   if (x.left) return ['You left the match. That is a loss, and 10 % on top.'];
   const out = [], q = x.parts; if (q) {
-    out.push(x.score === 1 ? `Win: ${pc(q.result)}` : x.score === 0 ? `Loss: ${pc(q.result)}` : 'Tie: 0 %');
+    out.push(x.score === 1 ? `Win: ${pc(q.result)}` : x.score === 0 ? `${x.card ? 'Loss by RED CARD' : 'Loss'}: ${pc(q.result)}` : 'Tie: 0 %');
     if (q.foes) out.push(`Opponents ${q.foes > 0 ? 'above' : 'below'} your rank: ${pc(q.foes)}`);
     if (q.score) out.push(`${x.score === 1 ? 'Clear score' : 'Close score'}: ${pc(q.score)}`);
   }

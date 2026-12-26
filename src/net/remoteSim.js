@@ -127,7 +127,7 @@ class RemoteSim {
   }
   finish(extra = {}) {
     const m = this.match; if (m.result) return; const R = m.score.red.total, B = m.score.blue.total; if (m.phase !== 'post') { m.phase = this.heardPhase = 'post'; m.clock = 0; this.emit('phase', { phase: 'post', clock: 0 }); }
-    m.result = { red: R, blue: B, winner: R === B ? 'tie' : R > B ? 'red' : 'blue', rp: { red: m.score.red.rp.total, blue: m.score.blue.rp.total }, flowers: [], cards: {}, ...extra }; this.emit('matchEnd', m.result);
+    m.result = { red: R, blue: B, winner: R === B ? 'tie' : R > B ? 'red' : 'blue', rp: { red: m.score.red.rp.total, blue: m.score.blue.rp.total }, flowers: [], cards: {}, disqualified: [...new Set(m.log.filter(l => l.type === 'card' && l.color === 'red').map(l => l.robot))], ...extra }; this.emit('matchEnd', m.result);
   }
   /** the match cannot go on (the host left): stop where it stands, with the last known score */
   abort(reason) { if (this.over || this.match.result) return; this.over = true; for (const r of this.robots) r.enabled = false; this.finish({ aborted: reason }); }
