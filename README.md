@@ -19,6 +19,8 @@ node play.mjs
 
 There is no build step. The game opens at http://localhost:8123.
 
+The public page plays a packed copy. To bring `main` there: `npm run publish-page`, see [docs/PUBLISH.md](docs/PUBLISH.md).
+
 ## Play with others on the same Wi-Fi
 ```
 cd server
