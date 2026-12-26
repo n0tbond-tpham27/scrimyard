@@ -10,6 +10,7 @@ import { wasIn } from '../net/p2p/session.js';
 import { cleanRoomCode, CODE_LENGTH } from '../net/p2p/code.js';
 import { lobbyScreen } from './online/lobby.js';
 import { awake } from './online/awake.js';
+import { need, sync, serverWaits } from './wake.js';
 import { styles, profile, robots, top, mem, remember } from './online/common.js';
 import { nameProblem, cleanName } from '../shared/names.js';
 import { emblem } from './online/emblem.js';
@@ -124,7 +125,7 @@ function atServer(root, { app, at, tab, join, note, authenticate, onStart, show,
     if (PUBLIC_MULTIPLAYER) open(app, options);
     else openRanked(app, options);
   };
-  if (fresh) { S.at = at; S.again = back; stopSearch?.(); stopSearch = search(app, S, { back }); if (PUBLIC_MULTIPLAYER) inviteCards(app, S); }
+  if (fresh) { S.on('closed', need(() => serverWaits(S))); S.on('change', sync); S.at = at; S.again = back; stopSearch?.(); stopSearch = search(app, S, { back }); if (PUBLIC_MULTIPLAYER) inviteCards(app, S); }
   if (PUBLIC_MULTIPLAYER && S.game?.shown) S.leaveRoom(); // back from a match
   const needsAccount = id => ['friends', 'rank', 'board', 'log', 'me'].includes(id);
   let authRequested = authenticate || (!!join && !OFFLINE.includes(tab)) || needsAccount(tab);
