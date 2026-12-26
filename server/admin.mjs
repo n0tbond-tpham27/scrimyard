@@ -14,7 +14,8 @@ nights                        the ranked nights | night "Sat 20:00 +07:00 120" a
 backup                        a copy of the ratings now, prints where it is
 season                        which season runs, and when it ends (1 September, by itself)
 stats                         numbers of the last 7 days
-robots | robot-delete <id>    robots sent in with the form`;
+robots | robot-delete <id>    robots sent in with the form
+bugs [show <id> | done <id> | export <id> [file]]   bug reports sent from the game (docs/BUG_REPORTS.md)`;
 const DIR = process.env.DATA_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data'), s = await openStore(DIR, { kind: process.env.STORE || 'auto' }), [cmd, who = '', ...rest] = process.argv.slice(2), m = who.match(/^(.+)#(\d{4})$/), a = m ? s.accountByTag(m[1], m[2]) : s.accountByUser(who), day = t => new Date(t).toISOString().slice(0, 16).replace('T', ' '), need = () => { if (!a) { console.log('No driver', who || '(write the username, or a name with its number, for example "Late Servo#1234")'); process.exit(1); } return a; }, season = () => { const n = Math.max(FIRST_SEASON, seasonOf(Date.now())); return { n, start: seasonStart(n) }; };
 const C = {
   reports() { const l = s.reports(100); if (!l.length) console.log('No reports.'); for (const r of l) { const t = s.account(r.about), b = s.account(r.by); console.log(day(r.at), r.why.padEnd(7), (t ? `${t.name}#${t.tag}${t.banned ? ' (banned)' : ''}` : r.name + ' (deleted)').padEnd(24), 'match', r.match || '-', 'from', b ? `${b.name}#${b.tag}` : 'a deleted driver'); } },
@@ -32,4 +33,5 @@ const C = {
   stats() { const t = Date.now() - 7 * 864e5, l = s.since(t), p = new Set(l.flatMap(q => q.players.map(x => x.id)).filter(Boolean)), by = {}; for (const q of l) by[`${q.kind} ${q.format}`] = (by[`${q.kind} ${q.format}`] || 0) + 1; console.log(`7 days: ${l.length} matches, ${p.size} drivers, ${s.reports(1000).filter(r => r.at > t).length} reports`, by); },
   robots() { const l = new Requests(DIR).list(); if (!l.length) console.log('No robots sent in yet.'); for (const r of l) console.log(`${r.id}  ${new Date(r.at).toISOString().slice(0, 16)}  ${r.robot}, ${r.team}\n  CAD ${r.cad}\n  link ${r.site || '-'}\n  credit ${r.credit || r.team}\n  answer to ${r.reply}\n  posts ${r.posts ? 'yes' : 'ask first'}${r.notes ? '\n  ' + r.notes.replace(/\n/g, '\n  ') : ''}\n`); }, 'robot-delete'() { console.log(new Requests(DIR).remove(who) ? 'Deleted.' : 'No such id.'); },
 };
-if (Object.hasOwn(C, cmd || '')) C[cmd](); else console.log(HELP); s.close();
+C.bugs = () => import('./lib/bugsAdmin.js').then(m => m.bugs(DIR, who, rest));
+if (Object.hasOwn(C, cmd || '')) await C[cmd](); else console.log(HELP); s.close();
