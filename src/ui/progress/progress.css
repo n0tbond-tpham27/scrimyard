@@ -44,3 +44,7 @@
 /* touch: it sits beside pause and reset, or beside the camera where the score is too close; the replay offer goes into the column under the score */
 .hud.touchui .pgtools{display:block;left:calc(114px + var(--sal));right:auto;top:calc(10px + var(--sat))}.touchui .pgtools .pgchip{width:46px;height:46px;padding:0;justify-content:center}.touchui .pgtools .pgchip span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media (orientation:portrait) and (max-width:540px){.hud.touchui .pgtools{top:calc(4px + var(--sat));left:calc(114px + var(--sal))}}@media (orientation:landscape) and (max-height:520px){.hud.touchui .pgtools{left:calc(104px + var(--sal));top:calc(8px + var(--sat))}}@media (orientation:landscape) and (max-height:520px) and (max-width:760px){.hud.touchui .pgtools{left:auto;right:calc(57px + var(--sar))}}
+/* ---- ghosts ---- */
+.pgrec{flex:none;width:13px;height:13px;border-radius:50%;background:#ff6a70}.pgrec.on{border-radius:2px;background:#fff}
+.pglist{display:grid;gap:8px}.pgrow{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;width:100%;min-height:66px;padding:8px 12px;background:var(--comb);color:var(--ink)}
+.pgrow .tx{display:grid;min-width:0}.pgrow b{font-size:18px}.pgrow small{font-size:16px;font-weight:600}.pgrow em{font-style:normal;font-size:15px}

@@ -1,5 +1,5 @@
 # After a match (src/progress, src/ui/progress)
-The results screen with "Run it back", one true line about what you improved or nearly beat, highlights, and after about an hour of driving one quiet, dismissable "good place to stop" line. The licence, feats, robot goals, workshop looks, drills, daily tasks, weekly cup and ghosts that used to be here were removed on 25 December 2026, with what they had saved.
+The results screen with "Run it back", one true line about what you improved or nearly beat, highlights, and after about an hour of driving one quiet, dismissable "good place to stop" line. The licence, feats, robot goals, workshop looks, drills, daily tasks and weekly cup that used to be here were removed on 25 December 2026, with what they had saved. Ghosts stayed (below).
 
 ## Files
 | file | what |
@@ -10,6 +10,12 @@ The results screen with "Run it back", one true line about what you improved or 
 | replay.js | 12 s buffer, highlight clips, slow motion and camera path |
 | breaks.js, index.js | hour note; `finishRun` |
 | src/ui/progress/* | screens and drawing |
+
+## Ghosts
+A ghost is a run as a short text, `SG1.…` (src/progress/ghost.js: where the robot drove, 20 times a second, no physics). It is stored on the device under `biobuzz-drive.ghosts.v1` (ghostStore.js); ghosts saved by older versions inside the progress document are taken over the first time. The screens are src/ui/progress/ghosts.js.
+- Practice: "Record run" starts from a reset field, "Save run" keeps it and it drives along. Two minutes at most. Resetting the field starts it again.
+- Race to 3 TIPS (leaderboard): your fastest run with this robot on this field drives along, or the ghost you chose with "Race". A faster run replaces it.
+- Sharing: pause in Practice, or the race results, then "Ghosts": Race, Share, Delete, Add a friend's. A code of an older drill still works and plays its rounds one after another.
 
 ## Hooking it up
 `install(app)` once, after `app` is ready (needs `app.playMod`, `app.screens`). It wraps `Play.create` and `app.screens.results`. `play.progress` is the Run: `.facts()`, `.out`, `.buffer`, `.watch(clip, done)`.
