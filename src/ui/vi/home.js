@@ -563,6 +563,8 @@ export default {
   'Preloads + garden cycle': 'Preload + một vòng GARDEN',
   'Launch the preloads, collect the 4 POLLEN of the own GARDEN, launch those into the new upward CELL, park if time allows.': 'Bắn preload, nhặt 4 POLLEN ở GARDEN của mình, bắn chúng vào CELL mới lên phía trên, PARK nếu còn giờ.',
   'Max tips': 'Nhiều TIP nhất',
+  '4 TIPS (alone)': '4 TIP (một mình)',
+  'A fixed plan for a robot that is alone: preloads, GARDEN, both FLOWERS and the POLLEN in the LOADING ZONE, then what the TIPS spilled. Usually three TIPS; Chilicola v2 gets the fourth about one time in five. Start at the audience wall beside the GARDEN. With a partner, or from far away, it runs "Max tips".': 'Kế hoạch cố định cho robot chơi một mình: preload, GARDEN, hai FLOWER và POLLEN trong LOADING ZONE, rồi bóng rơi ra từ các TIP. Thường được ba TIP; Chilicola v2 khoảng một trong năm lần được TIP thứ tư. Bắt đầu ở tường phía khán giả, cạnh GARDEN. Khi có đồng đội, hoặc bắt đầu ở xa, nó chạy "Nhiều TIP nhất".',
   'Launch the preloads, empty the two FLOWERS on the own side, collect POLLEN from the TILES when that is quicker, and launch until time runs out. Parks at the end, unless the last seconds bring one more TIP.': 'Bắn preload, lấy bóng từ hai FLOWER bên mình, nhặt POLLEN trên sàn khi như vậy nhanh hơn, và bắn tới khi hết giờ. Cuối cùng PARK, trừ khi mấy giây cuối còn kịp thêm một TIP.',
   'Leave only': 'Chỉ LEAVE',
   'Drive off the wall and stop. 3 points.': 'Rời tường rồi dừng. 3 điểm.',

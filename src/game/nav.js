@@ -30,7 +30,7 @@ export class Nav {
    * Path of {x,z} from the robot to the goal, simplified by line of sight. opts.side = -1|+1 keeps the centre on that half (AUTO).
    * The goal itself may be tight against a wall; the planner then ends at the nearest free cell and the goal is appended.
    */
-  path(robot, goal, { side = 0, avoid = [] } = {}) {
+  path(robot, goal, { side = 0, avoid = [], over = 0 } = {}) {
     const n = this.n, base = this.base(robot), { g, from, closed, cost } = this, ro = extents(robot.spec).radius;
     cost.set(base);
     for (const o of this.sim.robots) {
@@ -39,7 +39,7 @@ export class Nav {
       this.stamp(cost, px, pz, R, 6); this.stamp(cost, px, pz, R + 0.18, 1);
     }
     for (const a of avoid) this.stamp(cost, a.x, a.z, a.r, a.c ?? 1.5);
-    if (side) for (let ix = 0; ix < n; ix++) if (this.at(ix) * side < 0.22) /* the whole robot, not only its middle: contact over the centre line in AUTO is G402 */ for (let iz = 0; iz < n; iz++) cost[iz * n + ix] = Infinity;
+    if (side) for (let ix = 0; ix < n; ix++) if (this.at(ix) * side < 0.22 - over) /* the whole robot, not only its middle: contact over the centre line in AUTO is G402 */ for (let iz = 0; iz < n; iz++) cost[iz * n + ix] = Infinity;
     g.fill(Infinity); closed.fill(0);
     const s = this.idx(robot.pos.z) * n + this.idx(robot.pos.x), tx = this.idx(goal.x), tz = this.idx(goal.z), t = tz * n + tx;
     if (this.farBy !== Math.hypot) { this.farBy = Math.hypot; this.far = new Float64Array(n * n); for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) this.far[a * n + b] = Math.hypot(a, b); }

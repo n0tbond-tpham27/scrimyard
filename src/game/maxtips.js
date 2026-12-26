@@ -35,7 +35,7 @@ export class FlowerVisit {
     if ((this.dry += dt) > (p.held ? 3 : 5)) return this.end('stuck');                                                     // once in some hundred visits a ball wedges itself: launch what is there and come back
     this.idle += (at ? 1 : 0.5) * dt; if (this.idle > 1) { this.idle = 0; this.tries++; this.back = 0.35; }          // nothing comes: a short step back, then in again
     if (this.back > 0) this.back -= dt; const stay = lost || room && !down, to = this.back > 0 ? room + 0.03 : lined && !stay ? -0.03 : hold + 0.12 * clamp(Math.abs(yaw) - 0.2, 0, 1), d = to - out;     // it turns a little further out: the corner of the robot or the match loader would knock the POLLEN away
-    let vn = clamp(Math.sign(d) * Math.min(4 * Math.abs(d), Math.sqrt(4 * Math.abs(d))), lined && !stay ? out < 0.05 ? -0.3 : -0.85 : -1.2, 0.8), vt = -Math.sign(lat) * Math.min(5 * Math.abs(lat), Math.sqrt(4 * Math.abs(lat)), 1.2);
+    let vn = clamp(Math.sign(d) * Math.min(4 * Math.abs(d), Math.sqrt(4 * Math.abs(d))), lined && !stay ? out < 0.05 ? -0.3 : -0.85 : -1.2, 0.8), vt = -Math.sign(lat) * Math.min(5 * Math.abs(lat), Math.sqrt((p.slide || 4) * Math.abs(lat)), 1.2);
     this.go(vn, vt, yaw); return true;
   }
   /** Speeds along and across, m/s: what the wheels need for that, and more as long as it does not come. A small command does not move a robot at all: sideways Chilicola needs 0.3 of a full stick and the others 0.2 before the wheels give way. */
@@ -49,18 +49,18 @@ export class FlowerVisit {
 
 // ---- what next ---------------------------------------------------------------------------------------------------------
 /** Enough is in the CELL (balls in the air do not count: some miss) and it is about to TIP. If it does not after a moment, one more ball helps */
-const landed = p => p.hive.load ? p.hive.load() : p.cellLoad(), full = p => p.hive.state !== 'tipping' && landed(p) >= 0.985 && p.fullFor < 1.8;
+export const landed = p => p.hive.load ? p.hive.load() : p.cellLoad(), full = p => p.hive.state !== 'tipping' && landed(p) >= 0.985 && p.fullFor < 1.8;
 /** The CELL to plan for: the one that is up after a TIP that is under way or that the partner finishes right now. */
 function upSide(p) {
   const h = p.hive; if (h.state === 'tipping') return -h.stableSide; if (full(p)) return -h.upSide;
   const mate = !p.firing && p.mates().find(m => m.pilot.firing && p.sim.time - (m.pilot.lastShot ?? -9) < 1.5); return mate && p.cellLoad() + mate.pilot.ammo >= 1.05 ? -h.upSide : h.upSide;
 }
-const leg = (p, a, b) => dist2(a.x, a.z, b.x, b.z) / (p.vmax * p.speed * 0.75) + 0.35 + (a.z * b.z < 0 && laneShut(p) ? 2 : 0);
+export const leg = (p, a, b) => dist2(a.x, a.z, b.x, b.z) / (p.vmax * p.speed * 0.75) + 0.35 + (a.z * b.z < 0 && laneShut(p) ? 2 : 0);
 /** A robot that stands in the lane between wall and HIVE frame: the only other way to the far side leads under the HIVE and is narrow */
 const laneShut = p => p.sim.robots.some(o => o !== p.robot && o.pos.x * p.side > 0.75 && Math.abs(o.pos.z) < 0.55 && Math.hypot(o.vel.x, o.vel.z) < 0.15);
 /** About where it launches from */
 const stand = p => { const u = upSide(p), o = p.openingFor(u); return p.spot?.up === u ? p.spot : { x: o.x + p.side * 0.1, z: o.z + u * 0.9 }; };
-const home = (p, from) => leg(p, from, p.parkPose()) + 0.35;
+export const home = (p, from) => leg(p, from, p.parkPose()) + 0.35;
 const RATE = 0.65, TIPPED = 1.5, LIKE = 1.25;       // balls per second that a trip brings on average: a detour has to be better than that; a TIP is worth so many balls; a FLOWER gives four at once and nobody pushes them away
 /** What there is to fetch: {f or b, n balls, t seconds until they are on board, at: where the robot is then} */
 function flowers(p) {
@@ -74,7 +74,7 @@ function flowers(p) {
   }
   return out;
 }
-function floor(p) {
+export function floor(p) {
   const claimed = p.partnerTargets(), L = p.sim.balls.list.filter(b => p.usable(b) && !claimed.has(b) && (b.pos.x + 0.6 * (b.body?.linvel().x || 0)) * p.side > 0.16), out = [], v = p.vmax * p.speed, want = p.cap - p.held;
   const edge = b => { const x = p.half - Math.abs(b.pos.x), z = p.half - Math.abs(b.pos.z); return x < 0.15 && z < 0.4 || z < 0.15 && x < 0.4 ? 0.9 : Math.min(x, z) < 0.12 ? 0.3 : 0; };           // along a wall it takes longer, in a corner much longer
   const risk = b => { let t = 0; for (const o of p.sim.robots) if (o !== p.robot && within(o.pos.x, o.pos.z, b.pos.x, b.pos.z, 0.4)) t += 2; for (const o of p.sim.balls.list) if (o.state === 'free' && isNectar(o) && within(o.pos.x, o.pos.z, b.pos.x, b.pos.z, p.takesNectar ? 0.25 : 0.18)) t += p.takesNectar ? 3 : 0.4; return t; };
@@ -100,11 +100,11 @@ export function* maxTips(p) {
   const run = plan(p); for (;;) { p.fullFor = p.hive.state !== 'tipping' && landed(p) >= 0.985 ? (p.fullFor || 0) + p.dt : 0; p.tipFor = p.hive.state === 'tipping' ? (p.tipFor || 0) + p.dt : 0; if (run.next().done) return; warm(p); free(p); yield; }
 }
 /** A ball that stopped between gate and wheel (Ri3D's last ball does that) keeps the launcher on the job, and then the whole robot turns with the aim instead of driving where it should: pull it back a little. */
-function free(p) {
+export function free(p) {
   const P = p.robot.path, b = P.items[0]; if (!b || !(b.s > P.gate + 0.003)) { p.past = 0; return; } if ((p.past = (p.past || 0) + p.dt) > 0.4) { p.cmd.intake = -1; p.cmd.shoot = p.cmd.flower = false; }
 }
 /** A heavy wheel cannot brake: do not let it run faster on the way than the next shot needs (without a solution it is told to run at a middle speed). VESPA waited up to 1.5 s for that. */
-function warm(p) {
+export function warm(p) {
   const s = p.spot, a = p.robot.telemetry.aim?.solution, up = p.hive.state !== 'tipping' && s?.up === p.hive.upSide; if (up && !s.rpm) s.rpm = tryShot(p.sim, p.robot, s.x, s.z, s.yaw, p.kind)?.rpm || 0;
   if (s?.rpm || a?.ok) p.rpm = s?.rpm || a.rpm; if (p.cmd.spin && !p.cmd.shoot && p.rpm && p.robot.telemetry.flywheelRPM > 1.01 * p.rpm) p.cmd.spin = false;
 }
