@@ -106,3 +106,37 @@ test('the page: logging out offline keeps the guest driver', async () => {
   const [S, hear] = mk(); hear({ k: 'welcome', me: { id: 'p', name: 'P' } });
   S.up = false; S.logout(); same(S.closed, true); same(box.key, 'g'.repeat(40)); same(box.guest, null);
 });
+test('RED CARD in ranked 1v1: the disqualified driver loses, whatever the score, and every list says so', async () => {
+  const W = await world(), a = W.driver('Ann'), b = W.driver('Ben'), by = id => id === a.id ? a : b; await play(W, [a, b]); a.say('leave'); b.say('leave'); await play(W, [b, a], { winner: 'blue', red: 60, blue: 90 }); a.say('leave'); b.say('leave'); // the first loss of the day is protected
+  for (const d of [a, b]) { d.last.found = null; d.say('queue', { q: 'ranked1' }); } for (let i = 0; i < 200 && !b.last.found; i++) W.run(1000); for (const d of [a, b]) d.say('accept', { id: d.last.found.id, on: true }); for (const d of [a, b]) d.say('loaded', { m: d.last.start.m }); W.run(9000); const [[id]] = W.hub.matches, red = by(a.last.start.cfg.find(c => c[0] < 2)[1]), blue = red === a ? b : a, was = [red, blue].map(d => W.hub.rating(d.id, 'r1'));
+  W.pool.end(id, { red: { total: 139 }, blue: { total: 27 }, winner: 'red', disqualified: [a.last.start.cfg.findIndex(c => c[1] === red.id)] }); W.run(200);
+  same(red.last.end.winner, 'blue'); same(red.last.end.score, 0); same(blue.last.end.score, 1); same(red.last.end.cards.length, 1); const [r, l] = [red, blue].map(d => W.hub.rating(d.id, 'r1')); same(r.losses, was[0].losses + 1); same(r.wins, was[0].wins); same(l.wins, was[1].wins + 1); assert.ok(r.r < was[0].r && l.r > was[1].r);
+  const c = red.last.end.change; same(c.card, true); assert.ok(c.by <= 0); same(c.parts.score, 0, '0 points are no close score'); same(blue.last.end.change.parts.score, 0, 'and no clear one for the others'); assert.match(why(c).join(), /Loss by RED CARD/); assert.doesNotMatch(why(blue.last.end.change).join(), /RED CARD/);
+  red.say('history'); blue.say('history'); const h = red.last.history.rows[0]; same(h.score, 0); same(h.red, 139); same(h.winner, 'blue'); same(h.players.filter(p => p.card).length, 1); same(blue.last.history.rows[0].score, 1); same(W.hub.form(red.id, 1), 'L'); same(W.hub.form(blue.id, 1), 'W');
+  red.say('who', { p: blue.id }); const v = red.last.who.against, n = red.last.history.rows.map(x => x.score); same(v.w, n.filter(x => x === 1).length); same(v.l, n.filter(x => x === 0).length); red.say('career'); same(red.last.career.seasons[0].ladders.r1.losses, r.losses);
+});
+/** one ranked match with RED CARDS: seats 0, 1 are red, 2, 3 blue. leave: a seat that leaves on the way.  -> per seat {score, by, dr, change} */
+async function carded(size, cards, { red = 90, blue = 60, leave = [] } = {}) {
+  const W = await world(), D = ['Ann', 'Ben', 'Cho', 'Dan'].slice(0, size * 2).map(n => W.driver(n)); for (const d of D) d.say('queue', { q: 'ranked' + size }); for (let i = 0; i < 200 && !D.every(d => d.last.found); i++) W.run(1000); for (const d of D) d.say('accept', { id: d.last.found.id, on: true }); W.run(200); for (const d of D) d.say('loaded', { m: d.last.start.m }); W.run(9000);
+  const [[id]] = W.hub.matches, cfg = D[0].last.start.cfg, at = s => D.find(d => d.id === cfg.find(c => c[0] === s)?.[1]), seats = cfg.map(c => c[0]), res = { red: { total: red }, blue: { total: blue }, winner: red > blue ? 'red' : red < blue ? 'blue' : 'tie', disqualified: cards.map(s => seats.indexOf(s)) }, op = W.pool.op; W.pool.op = (i, ...a) => a[0] === 'end' ? queueMicrotask(() => W.pool.end(i, res)) : op.call(W.pool, i, ...a);
+  const who = Object.fromEntries(seats.map(s => [s, at(s)])); for (const s of leave) who[s].say('leave'); await new Promise(f => setImmediate(f)); if (W.hub.matches.has(id)) W.pool.end(id, res); W.run(200); const m = W.store.matches(D[0].id, 1)[0]; return { winner: m.winner, W, who, at: s => ({ score: who[s].last.end?.score, c: m.changes[who[s].id], x: W.hub.rating(who[s].id, size === 1 ? 'r1' : 'r2') }) };
+}
+test('RED CARD in ranked 2v2: a loss for that driver, the partner and the opponents keep the result; both of a side: the others win', async () => {
+  let g = await carded(2, [0]); same(g.winner, 'red'); same(g.at(0).score, 0); same(g.at(0).x.losses, 1); same(g.at(0).x.wins, 0); assert.ok(g.at(0).c.dr < 0); same(g.at(1).score, 1); same(g.at(1).x.wins, 1); assert.ok(g.at(1).c.dr > 0); same(g.at(2).score, 0); same(g.at(2).x.losses, 1); assert.ok(!g.at(1).c.card && g.at(0).c.card);
+  g.who[0].say('career'); same(g.who[0].last.career.seasons[0].ladders.r2.streak, 0); g.who[1].say('career'); same(g.who[1].last.career.seasons[0].ladders.r2.streak, 1); g.who[0].say('who', { p: g.who[2].id }); assert.deepEqual(g.who[0].last.who.against, { w: 0, l: 1 });
+  g = await carded(2, [0, 1]); same(g.winner, 'blue'); assert.deepEqual([0, 1, 2, 3].map(s => g.at(s).score), [0, 0, 1, 1]);
+  g = await carded(2, [0], { red: 70, blue: 70 }); same(g.winner, 'tie'); assert.deepEqual([0, 1, 2, 3].map(s => g.at(s).score), [0, .5, .5, .5]);
+  g = await carded(2, [0, 1, 2]); same(g.winner, 'blue'); assert.deepEqual([0, 1, 2, 3].map(s => g.at(s).score), [0, 0, 0, 1]);
+});
+test('RED CARD on both sides is a tie; a leaver still loses and nobody disqualified wins by it', async () => {
+  let g = await carded(1, [0, 2]); same(g.winner, 'tie'); same(g.at(0).score, .5); same(g.at(2).score, .5); same(g.at(0).x.ties, 1);
+  g = await carded(1, [0], { leave: [2] }); same(g.winner, 'tie'); same(g.at(0).score, .5); same(g.at(2).x.losses, 1); same(g.at(2).c.left, true);
+  g = await carded(1, [], { leave: [2] }); same(g.winner, 'red'); same(g.at(0).score, 1);
+});
+test('RED CARD on the page: one sentence says why, for the server’s word, without it, and for old servers', async () => {
+  const { settled, news } = await import('../../src/ui/cards.js'), bots = ['red', 'red', 'blue', 'blue'].map((alliance, index) => ({ alliance, index })), sim = (n, card) => ({ robots: n === 2 ? [bots[0], { ...bots[2], index: 1 }] : bots, match: { score: { red: { total: 139 }, blue: { total: 27 } }, log: card.map(robot => ({ type: 'card', color: 'red', robot })) } });
+  let s = sim(2, [0]), x = settled(s, s.robots[0], null); same(x.winner, 'blue'); same(x.score, 0); same(x.lost, true); assert.match(x.news.join(), /You got a RED CARD.*whatever the score/); x = settled(s, s.robots[1], null); same(x.score, 1); same(x.lost, false); assert.match(x.news.join(), /^Your opponent got a RED CARD.*you win/); x = settled(s, null, null); same(x.winner, 'blue'); same(x.news.length, 1);
+  s = sim(2, []); x = settled(s, s.robots[0], { order: [1, 0] }, { winner: 'red', cards: [0], left: [], score: 1 }); same(x.score, 1); assert.match(x.news.join(), /^Your opponent/, 'the server’s robots are in another order'); x = settled(s, s.robots[0], null, { winner: 'red' }); same(x.score, 1); same(x.news.length, 0);
+  s = sim(4, [1]); assert.match(settled(s, s.robots[0], null).news.join(), /^Your partner got/); assert.match(settled(s, s.robots[1], null).news.join(), /Your partner keeps/); assert.match(settled(s, s.robots[2], null).news.join(), /^An opponent got/); same(settled(s, s.robots[2], null).score, 0);
+  assert.deepEqual(news([{ side: 'red', card: true, left: true }, { side: 'blue' }], null, 0), []); const vi = (await import('../../src/ui/vi/online.js')).default, src = fs.readFileSync(new URL('../../src/ui/cards.js', import.meta.url), 'utf8'); for (const [, t] of src.matchAll(/'([A-Z][^']* [^']*\.)'/g)) assert.ok(vi[t], t);
+});

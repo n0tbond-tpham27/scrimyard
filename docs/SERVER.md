@@ -54,6 +54,7 @@ Commands: `npm test`, `node test/chrome.mjs match | shots | join | void | public
 - **Limit.** A match that begins has its share of the processor until its end. When nothing is left, people wait in the search and are told so.
 - **Search.** In one queue or in several at once. Starts at about 90 rating points either way (more while a rating is uncertain) and grows by 6 points a second up to 600. A duo counts as 40 points stronger (estimate).
 - **Not accepting, not loading, leaving:** ranked closes for 1, 5, 15, then 30 minutes; a day without it forgets. Leaving a running match is always a loss. A partner left alone loses half as much. If a whole ALLIANCE leaves, the others win.
+- **RED CARD.** A loss for that driver, whatever the score; the partner keeps the result. Rules: docs/RANKED_ONLINE.md.
 - **Seasons.** From 1 September to 31 August, named like FTC's: 2026-2027. They change by themselves: ratings move a quarter of the way back to 1500, and everyone starts again in Bronze. A database from before (seasons of ten weeks, six ranks) is taken along at the first start.
 
 ## Ranked against AI drivers, checked by the server (not switched on)

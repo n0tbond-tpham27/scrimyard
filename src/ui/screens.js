@@ -6,6 +6,7 @@ import { prefs, save, KB_DEFAULT, GP_DEFAULT, PAD_DEFAULT, ACTIONS, isTouch } fr
 import { keyName } from './input.js';
 import { showClock } from './clock.js';
 import { redCard, RED_TEXT } from './stats.js';
+import { settled } from './cards.js';
 import { refuse, bound } from './saved.js';
 import { padTab } from './pad/panel.js';
 import { ratings, numbers, plainKey, plainNotes, facts, teamLine, provenance, isOurs, OUR_NAME } from './specs.js';
@@ -82,15 +83,15 @@ export function pause(app, { practice, cfg = null }) {
 }
 
 export function results(app, sim, stats, me) {
-  const sc = sim.match.score, R = sc.red, B = sc.blue, mine = me.alliance, win = R.total === B.total ? null : R.total > B.total ? 'red' : 'blue';
+  const sc = sim.match.score, R = sc.red, B = sc.blue, mine = me.alliance, net = app.session?.online, end = net ? settled(sim, app.session.cfg?.watch ? null : me, net, net.session?.outcome?.id === net.id ? net.session?.outcome : null) : null /* online a RED CARD can decide */, win = end ? end.winner === 'tie' ? null : end.winner : R.total === B.total ? null : R.total > B.total ? 'red' : 'blue';
   const row = (label, f) => h('tr', { class: f(R) || f(B) ? '' : 'zero' }, h('th', { scope: 'row' }, label), h('td', {}, String(f(R))), h('td', {}, String(f(B)))), sec = t => h('tr', { class: 'sec' }, h('th', { scope: 'col' }, t), h('td', {}, 'Red'), h('td', {}, 'Blue'));
   const rp = (label, k) => h('tr', {}, h('th', { scope: 'row' }, label), ...['red', 'blue'].map(a => { const v = sc[a].rp[k], n = k === 'win' ? v : v ? 1 : 0; return h('td', {}, h('span', { class: `rp ${a}${n ? ' on' : ''}` }, String(n))); }));
-  const fouls = sim.match.log.filter(l => l.type === 'foul' || l.type === 'card'), clock = l => `${l.phase === 'auto' || l.phase === 'transition' ? 'AUTO' : 'TELEOP'} ${l.phase === 'transition' ? '2:00' : showClock(l.phase, l.clock || 0)}`, out = !app.session?.cfg?.watch && redCard(sim, me), who = f => { const r = sim.robots[f.robot]; return r ? `${r.alliance === 'red' ? 'Red' : 'Blue'} ${r.slot}` : f.alliance === 'red' ? 'Red' : 'Blue'; };
+  const fouls = sim.match.log.filter(l => l.type === 'foul' || l.type === 'card'), clock = l => `${l.phase === 'auto' || l.phase === 'transition' ? 'AUTO' : 'TELEOP'} ${l.phase === 'transition' ? '2:00' : showClock(l.phase, l.clock || 0)}`, out = end ? end.lost : !app.session?.cfg?.watch && redCard(sim, me), who = f => { const r = sim.robots[f.robot]; return r ? `${r.alliance === 'red' ? 'Red' : 'Blue'} ${r.slot}` : f.alliance === 'red' ? 'Red' : 'Blue'; };
   const bot = h('span', { class: 'chomp' }), won = win === mine && !out, mk = mountMark(bot, { size: 90, variant: 'dark' }), gap = Math.abs(R.total - B.total); setTimeout(() => mk.play(!win || off || eye ? 'chomp' : won ? 'win' : 'loss', win ? undefined : 1400).catch?.(() => {}), 350); if (!win) setTimeout(() => mk.stop(), 3200);
   const off = !!app.session?.aborted, eye = !!app.session?.online && !!app.session.cfg?.watch, say = off || eye ? '' : line(!win ? VOICE.tie : won ? VOICE.win : gap > 80 ? VOICE.lossBig : VOICE.loss).replace(/^You win\. /, '').replace(/^A tie\. /, '');
   return h('main', { class: 'screen results dark' }, h('div', { class: 'res' },
     h('div', { class: 'final' }, h('div', { class: 'r' }, h('b', {}, String(R.total)), h('span', {}, 'Red', mine === 'red' && !eye && ' (you)')), h('div', { class: 'v' }, bot, h('strong', {}, off ? 'Stopped' : eye ? win ? win === 'red' ? 'Red wins' : 'Blue wins' : 'Tie' : out ? 'RED CARD' : win ? (won ? 'You win' : 'You lose') : 'Tie')), h('div', { class: 'b' }, h('b', {}, String(B.total)), h('span', {}, 'Blue', mine === 'blue' && !eye && ' (you)'))),
-    out ? h('p', { class: 'say dq' }, RED_TEXT) : h('p', { class: 'say' }, say),
+    end?.news.length && !off ? end.news.map(t => h('p', { class: 'say dq' }, t)) : out ? h('p', { class: 'say dq' }, RED_TEXT) : h('p', { class: 'say' }, say),
     h('div', { class: 'cols scroll' },
       h('div', { class: 'drivers' }, stats.cards().map(c => h('section', { class: `drv ${c.alliance}${c.me ? ' me' : ''}` }, h('header', {}, h('b', {}, c.me && !eye ? `You, ${c.station}` : c.station), h('span', {}, c.name)), h('dl', {}, c.rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v))))))),
       h('table', { class: 'tbl' }, h('tbody', {}, sec('AUTO'), row('LEAVE', s => s.auto.leave), row('PARK', s => s.auto.park), row('HIVE TIPS', s => s.auto.tip), sec('TELEOP'), row('HIVE TIPS', s => s.tele.tip), row('Left in the CELL', s => s.tele.cell), row('FLOWER bottom NECTAR', s => s.tele.flowerBottom), row('FLOWERS owned', s => s.tele.flower), row('GARDEN', s => s.tele.garden), row('PARK', s => s.tele.park), row('From fouls', s => s.foulsFor),
