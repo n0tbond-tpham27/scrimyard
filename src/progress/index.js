@@ -11,3 +11,4 @@ export { Store };
 export * as Replay from './replay.js'; export * as Breaks from './breaks.js'; export * as Nudge from './nudge.js';
 export { Observer } from './observer.js';
 export * as Looks from './looks.js'; // loaded with the store, so an old choice is taken over before the old save is rewritten
+export * as Ghost from './ghost.js'; export * as Ghosts from './ghostStore.js';

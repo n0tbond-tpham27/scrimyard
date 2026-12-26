@@ -3,6 +3,7 @@ import { h, btn, nth, day, robotName, prefs } from './kit.js';
 import { BOARDS, TIPS, boardOf, show } from '../../board/rules.js';
 import * as Book from '../../board/book.js'; import * as Net from '../../board/net.js'; import * as Store from '../../board/store.js';
 import { breakNote } from '../progress/results.js';
+import { ghostsButton } from '../progress/ghosts.js';
 import { send } from './send.js'; import { share } from './card.js';
 
 /** o = what run.js finish() returns; go = {again, home} */
@@ -14,6 +15,7 @@ export function after(app, p, o, go) {
     h('div', { class: 'pgnext' }, h('div', { class: 'pgbar' }, h('div', { class: 'pgmain' }, sendB || btn('Again', go.again, { cls: 'go big', ic: 'reset' })), h('div', { class: 'pgside' }, sendB && btn('Again', go.again, { cls: 'alt', ic: 'reset' }), o.v != null && !o.why && btn('Share', () => share({ robot, board, v: o.v, at: o.at, best: o.best }), { cls: 'flat' }), detail && btn('Full score', () => { root.replaceWith(detail); app.el = detail; }, { cls: 'flat' }), btn('Leaderboard', go.home, { cls: 'flat' }))))));
   if (sendB) { sendB.hidden = true; const ag = btn('Again', go.again, { cls: 'go big', ic: 'reset' }), row = root.querySelector('.pgmain'), side = root.querySelector('.pgside .alt'); row.append(ag); side.hidden = true; Net.config().then(c => { if (c.open) { sendB.hidden = false; ag.remove(); side.hidden = false; } }); }
   app.analysisCard?.(p, root); if (board === 'race') root.querySelector('.anteaser:not(.rpteaser)')?.remove(); /* the analysis is about whole matches */ detail?.querySelector('.bar')?.replaceChildren(btn('Back', () => { detail.replaceWith(root); app.el = root; }, { cls: 'flat', ic: 'back' }), btn('Again', go.again, { cls: 'go', ic: 'reset' }));
+  if (board === 'race') root.querySelector('.pgside')?.append(ghostsButton(app, { again: go.again }));
   root.padBack = go.home; queueMicrotask(() => { if (matchMedia('(hover:hover)').matches) root.querySelector('.go')?.focus({ preventScroll: true }); }); return root;
 }
 export { BOARDS, day, prefs };

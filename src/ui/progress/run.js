@@ -4,6 +4,7 @@ import { Observer, Breaks, Replay, Store } from '../../progress/index.js';
 import { prefs } from '../store.js';
 import { h, icon } from './kit.js';
 import { playClip } from './replayer.js';
+import { practiceGhost } from './ghosts.js';
 
 export class Run {
   constructor(app, play) {
@@ -23,10 +24,10 @@ export class Run {
     this.obs.sample(dt); this.buffer.push(); Replay.spotBuzzer(this.buffer, this.obs); this.played += dt;
   }
   facts(extra) { return this.obs.facts({ legal: this.legal, balance: this.cfg ? 'official' : prefs.setup.calibration, ...extra }); }
-  /** Practice: a button for the last TIP. */
+  /** Practice: a button for the last TIP, and ghosts. */
   practiceTools() {
     const { play } = this, tools = h('div', { class: 'pgtools' }), again = h('button', { type: 'button', class: 'pgchip hot', hidden: true, onclick: () => this.watch(this.fresh) }, icon('camera', 20), h('span', {}, 'Watch that TIP'));
-    (play.touch ? play.hud.mid : tools).append(again); play.hud.root.append(tools); let timer; this.buffer.onClip = c => { this.fresh = c; if (!c) return; again.hidden = false; clearTimeout(timer); timer = setTimeout(() => { again.hidden = true; }, 7000); };
+    (play.touch ? play.hud.mid : tools).append(again); play.hud.root.append(tools); practiceGhost(play, tools); let timer; this.buffer.onClip = c => { this.fresh = c; if (!c) return; again.hidden = false; clearTimeout(timer); timer = setTimeout(() => { again.hidden = true; }, 7000); };
   }
   /** Show a clip now. The session pauses meanwhile. */
   watch(clip, done) { const { play, app } = this; if (!clip || this.playing) return; const was = play.paused; play.paused = true; app.audio.hush(); app.input.active = false; this.playing = playClip(app, play, clip, { onDone: () => { this.playing = null; play.paused = was; if (!was) app.input.active = true; done?.(); } }); }

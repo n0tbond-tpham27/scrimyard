@@ -2,6 +2,7 @@
 import { Run } from './run.js';
 import { styles } from './kit.js';
 import { finishRun, Store } from '../../progress/index.js';
+import { pauseGhosts } from './ghosts.js';
 import { matchResults, addStrip, runItBack, breakNote } from './results.js';
 import * as Rec from '../../modes/records.js';
 
@@ -24,5 +25,5 @@ export function results(app, play, full) {
 export function install(app) {
   if (app.progressOn) return; app.progressOn = true; styles(); Store.get(); Rec.reload(); /* both delete what older versions saved and no longer exists */ const { Play } = app.playMod, create = Play.create, screens = app.screens;
   Play.create = async (...a) => { const p = await create.apply(Play, a); attach(app, p); return p; };
-  app.screens = { ...screens, results: (a, sim, stats, me) => { const s = app.session, full = () => screens.results(a, sim, stats, me); return s && s.sim === sim ? results(app, s, full) : full(); } };
+  app.screens = { ...screens, pause: (a, o) => { const el = screens.pause(a, o); return o.practice ? pauseGhosts(a, el) : el; }, results: (a, sim, stats, me) => { const s = app.session, full = () => screens.results(a, sim, stats, me); return s && s.sim === sim ? results(app, s, full) : full(); } };
 }
