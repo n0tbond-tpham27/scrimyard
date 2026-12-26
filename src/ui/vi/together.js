@@ -236,7 +236,7 @@ export default {
   'Shown with the team’s permission': 'Hiển thị với sự cho phép của đội',
   'See it': 'Xem',
   'See {a} in the garage': 'Xem {a} trong gara',
-  'These teams and companies shared their designs. Visit them, and ask them before you reuse their work.': 'Các đội và công ty này đã chia sẻ thiết kế của họ. Hãy ghé trang của họ, và hỏi họ trước khi dùng lại.',
+  'These teams shared their designs. Visit them, and ask them before you reuse their work.': 'Các đội này đã chia sẻ thiết kế của họ. Hãy ghé trang của họ, và hỏi họ trước khi dùng lại.',
   'Your robot could be here': 'Robot của bạn có thể ở đây',
   'Team number and name': 'Số đội và tên đội',
   'For example 36789 Lambda Robotics': 'Ví dụ 36789 Lambda Robotics',
