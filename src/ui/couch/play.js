@@ -18,6 +18,7 @@ import { SharedRig, sharedList, cut } from './camera.js';
 import { SeatHud, badge, buttonsOf, legendRow } from './hud.js';
 import { GAMES, Race } from '../../couch/games.js';
 import { say } from '../lang.js';
+import { pinLeft } from '../../game/rules.js';
 
 const B = Play.prototype, other = a => a === 'red' ? 'blue' : 'red', own = (o, k, get) => Object.defineProperty(o, k, { get, configurable: true });
 /** The app as one player sees it: his own controls, everything else is that of the app. Calls that change the app go to the app itself. */
@@ -68,6 +69,7 @@ export class CouchPlay extends Play {
   /** What concerns one robot goes to its player, the rest to everybody. */
   event(e) {
     const T = e.type, s = this.bySim.get(e.robot ?? e.index), of = a => this.seats.filter(x => x.me.alliance === a), keep = () => this.stats.event(e), name = e.alliance === 'red' ? 'Red' : 'Blue';
+    if (T === 'pin') this.bySim.get(e.pinner)?.hud.pinWarn(pinLeft(e.count));
     if (T === 'phase') for (const x of this.seats) if (e.phase === 'auto' || e.phase === 'teleop' && x.routine) x.app.input.rpmTrim = 0;
     if (T === 'hiveTip') { keep(); const mine = of(e.alliance); sfx.tip(mine.length > 0); this.hud.toast(`${name} HIVE tipped, +20`, e.alliance); for (const x of this.seats) { const m = mine.includes(x); x.app.input.rumble(m ? .8 : .3, 260); if (m) x.hud.say(this.race ? 'TIP' : '+20', null, 900); } }
     else if (T === 'shot') { keep(); sfx.shot(s ? 1 : .4, this.sim.robots[e.robot ?? e.index]?.spec.shooter?.type === 'catapult'); s?.app.input.rumble(.35, 70, true); }

@@ -27,6 +27,7 @@ import { FlowerAssist, OnePress, canEmpty, dropsNectar, flowerCommand, flowerPro
 import { open as openAside } from '../aside/link.js';
 import { put, say } from './lang.js';
 import { wearLooks } from './looks/play.js';
+import { pinLeft } from '../game/rules.js';
 
 let arena = null, fieldView = null, building = null; // built once, kept between matches
 const TQ = new THREE.Quaternion(), other = a => a === 'red' ? 'blue' : 'red', lerp = (a, b, t) => a + (b - a) * t;
@@ -212,6 +213,7 @@ export class Play {
     else if (e.type === 'collision' || e.type === 'bump') { const v = e.speed || e.dv || 1; sfx.bump(v); this.app.input.rumble(Math.min(1, v / 3), 110); }
     else if (e.type === 'ballHit' || e.type === 'hit') sfx.hit(e.speed || e.v || 2);
     else if (e.type === 'pin' && e.pinned === me.index) hud.toast(`You are being pinned, ${e.count} s`, other(me.alliance), 1100);
+    else if (e.type === 'pin' && e.pinner === me.index) hud.pinWarn(pinLeft(e.count));
     else if (e.type === 'matchEnd') { this.aborted = e.aborted; if (e.aborted) sfx.abort(); hud.say(e.aborted ? 'Match stopped' : 'Final', null, 1500); setTimeout(() => this.app.session === this && this.app.finish(), this.app.testMode ? 0 : 1600); }
   }
   /** The score shows what would count if the match ended now, so it also goes down. Said once per reason, or it looks like a fault. */

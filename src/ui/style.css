@@ -492,3 +492,5 @@ textarea{border:0;border-radius:0;padding:11px 13px;background:var(--wax);color:
 @media (orientation:portrait){.langs{right:calc(var(--pad) + var(--sar) - 9px);top:calc(100px + var(--sat))}}
 @media (orientation:landscape) and (min-height:521px){.langs{right:calc(var(--pad) + var(--sar) - 9px);color:var(--wax);z-index:21}}
 @media (max-width:560px) and (orientation:portrait){.garage .bars dd{white-space:normal}}
+
+.pinwarn{position:absolute;left:50%;bottom:30%;transform:translateX(-50%);z-index:5;width:max-content;max-width:min(320px,calc(70*var(--vw)));text-align:center;pointer-events:none;background:var(--wax);color:var(--ink);font-size:16px;line-height:1.2;padding:8px 13px}

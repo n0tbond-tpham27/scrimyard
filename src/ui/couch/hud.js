@@ -1,4 +1,5 @@
 // The small display of one player: number and colour, balls on board, what Shoot would do, and his own messages. It answers to the same calls as the big one (ui/hud.js).
+import { Hud } from '../hud.js';
 import { h } from '../dom.js';
 import { hold, forAction, stick } from '../pad/glyph.js';
 import { keyName } from '../input.js';
@@ -20,6 +21,7 @@ export class SeatHud {
     this.root = h('section', { class: 'cseat', 'aria-label': `${crew.map(p => p.name).join(' and ')}, ${station}`, style: { '--pc': crew[0].colour } }, this.banner, h('div', { class: 'cpfoot' }, this.toastBox, this.legend = h('div', { class: 'cplegend', hidden: true }), this.tip = h('div', { class: 'fprompt', role: 'status', hidden: true }), this.chips, this.own));
   }
   syncButtons() {} hide(on) { this.root.classList.toggle('bare', on); } tagAt() {} foul() {}
+  pinWarn(left) { Hud.prototype.pinWarn.call(this, left); }
   state(w) { this.own.classList.toggle('ready', w === 'ready'); this.own.classList.toggle('bad', w === 'jam' || w === 'over'); }
   toast(text, cls = '', ms = 2600) { const e = h('div', { class: 'toast ' + cls }, text); this.toastBox.append(e); while (this.toastBox.children.length > 2) this.toastBox.firstChild.remove(); setTimeout(() => e.remove(), ms); }
   say(big, small, ms = 1200) { clearTimeout(this.bt); this.banner.hidden = !big; if (!big) return; this.banner.replaceChildren(big, small ? h('small', {}, small) : ''); if (ms) this.bt = setTimeout(() => { this.banner.hidden = true; }, ms); }

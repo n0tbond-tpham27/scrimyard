@@ -245,3 +245,13 @@ test('10.3.1 / G304.G: every shipped robot holds its 4 preloads', async () => {
   const bad = []; for (let i = 0; i < SPECS.length; i += 4) { const ids = [0, 1, 2, 3].map(k => SPECS[(i + k) % SPECS.length].id), sim = await makeMatch({ specs: ids, controllers: ['idle', 'idle', 'idle', 'idle'] }); sim.robots.forEach(r => { if (r.held.length !== 4) bad.push(`${r.spec.id} ${r.held.length}`); }); assert.equal(sim.balls.list.filter(b => b.kind === 'pollen').length, 40); sim.dispose(); }
   assert.deepEqual(bad, []);
 });
+test('G421: a PIN that is over takes its squeeze with it, no second is charged twice', async () => {
+  const { Rules } = await import('../src/game/rules.js'), mk = (index, alliance, x) => ({ index, alliance, pos: { x, z: 0, y: 0 }, vel: { x: 0, y: 0, z: 0 }, spec: { colliders: [] }, held: [] }), p = mk(0, 'red', 1.2), q = mk(1, 'blue', 1.6), o = mk(2, 'blue', 0.9), at = [];
+  const sim = { robots: [p, q, o], emit() {}, field: { flowers: [], hives: {} }, balls: { list: [] }, time: 0 }, R = new Rules({ sim, phase: 'teleop', foulsEnabled: true, frameRails: [], scoring: { foul() {} }, note(type) { if (type === 'foul') at.push(Math.round(sim.time)); } });
+  for (let i = 0; i < 40 * 14; i++) { const t = sim.time = i / 40; for (const x of R.pins) x.gap = 0; R.countPins(1 / 40, t > 12.2 && t < 12.7 ? [[p, q], [o, p]] : [[p, q]]); }   // the pinner is itself squeezed for half a second
+  assert.deepEqual(at, [3, 6, 9, 12]);
+});
+test('G421: the pinner is told the seconds left until the next MAJOR', async () => {
+  const { pinLeft } = await import('../src/game/rules.js');
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(pinLeft), [2, 1, 0, 2, 1, 0, 2]);
+});
