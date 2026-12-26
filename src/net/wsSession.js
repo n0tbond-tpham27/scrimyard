@@ -80,7 +80,7 @@ export class ServerSession {
     return s.silence(t / 1000) > 1.5 ? { level: 'bad', text: 'Waiting for the server' } : { level: 'ok', text: '', ping: Math.max(this.lag, s.me >= 0 ? Math.round(s.lag * 1000) : 0) };
   }
   leaveGame() { const g = this.game; this.game = null; if (g && this.room?.st === 'match' && g.role === 'driver' && !g.sim?.match.result) { this.send('leave'); this.room = null; this.lines.length = 0; } this.disk.set({ match: 0 }); }
-  tick() { const t = this.now(); if (this.up && this.self && t - (this.pinged || -1e9) > 2500) { this.pinged = t; this.send('ping', { t: Math.round(t), l: this.lag }); } if (this.game?.sim) this.game.sim.hold = !!this.room?.paused || (!this.up && t - this.offAt > 700); if (!this.up && this.offAt != null && this.self && t - this.offAt > (this.closing ? 240000 : 60000)) this.end('The connection to the server was lost.'); }
+  tick() { const t = this.now(); if (!this.up && !this.game && t - (this.ticked ?? t) > 5000) this.offAt = t; /* the page slept, on a phone for example: try again now, do not give up at once */ this.ticked = t; if (this.up && this.self && t - (this.pinged || -1e9) > 2500) { this.pinged = t; this.send('ping', { t: Math.round(t), l: this.lag }); } if (this.game?.sim) this.game.sim.hold = !!this.room?.paused || (!this.up && t - this.offAt > 700); if (!this.up && this.offAt != null && this.self && t - this.offAt > (this.closing ? 240000 : 60000)) this.end('The connection to the server was lost.'); }
 }
 const HEAR = {
   /** not logged in: guest = name of the driver this browser had before there were accounts; must = the password came from the admin, choose a new one */
