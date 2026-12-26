@@ -22,14 +22,15 @@ export function rankOf(pts, games = 1) {
 }
 export const rankName = k => !k?.placed ? 'Unranked' : k.div ? `${k.name} ${ROMAN[k.div]}` : k.name;
 /** One rated match. pts = progress before, score = 1, .5, 0. foes = rating of the other side, margin = how one-sided the score was (0 even .. 1), weight = how much the match counts,
- *  left = this driver left it, first = first match of the day, best = the highest progress of this season.   -> {pts, by, parts: {result, foes, score}, kept: 'day' | 'elite' | null} */
-export function move(pts, { score, foes, margin = 0, weight = 1, left = false, first = false, best = pts }) {
+ *  left = this driver left it, first = first match of the day, best = the highest progress of this season, lead and own = how far this side and this driver are above the others (proven).
+ *  -> {pts, by, parts: {result, foes, score}, fair: fairWeight, kept: 'day' | 'elite' | null} */
+export function move(pts, { score, foes, margin = 0, weight = 1, left = false, first = false, best = pts, lead = 0, own = lead }) {
   const wide = Math.min(1, margin / P.wide), won = score === 1, lost = score === 0 || left;
   const parts = { result: won ? P.result : lost ? -P.result : 0, foes: Math.max(-P.foes, Math.min(P.foes, Math.round((home(foes) - pts) * P.pull))) || 0, score: won ? Math.round(P.score * wide) : lost ? Math.round(P.score * (1 - wide)) : 0 };
-  let to = pts + (left ? -P.result - P.leave : Math.round((parts.result + parts.foes + parts.score) * weight)), kept = null;
+  const sum = parts.result + parts.foes + parts.score, fair = left || !sum ? 1 : fairWeight(sum > 0 ? Math.max(lead, own) : -lead); let to = pts + (left ? -P.result - P.leave : Math.round(sum * weight * fair)), kept = null;
   if (first && to < pts && !left) { to = pts; kept = 'day'; }
   if (to < ELITE && best >= ELITE) { to = Math.min(pts, ELITE); kept = 'elite'; } // min: somebody the admin moved below stays there
-  to = Math.max(0, to); return { pts: to, by: to - pts, parts: left ? null : parts, kept };
+  to = Math.max(0, to); return { pts: to, by: to - pts, parts: left ? null : parts, fair, kept };
 }
 /** What happened, for the screen after the match: 'placed' (first match of the season), 'rank' | 'up' (new rank | division), 'down', or null. */
 export const moment = (a, b) => !b.placed ? null : !a.placed ? 'placed' : b.i > a.i ? 'rank' : b.i < a.i || (b.div || 9) < (a.div || 9) ? 'down' : (b.div || 9) > (a.div || 9) ? 'up' : null;
@@ -38,6 +39,11 @@ export const moment = (a, b) => !b.placed ? null : !a.placed ? 'placed' : b.i > 
 export const FAR = 5, repeatWeight = lead => Math.abs(lead) < FAR ? 1 : .1;
 /** wins minus losses of this driver in these matches (partners change in 2v2, so everybody has a count of their own) */
 export const leadOf = (ms, id) => ms.reduce((n, m) => n + Math.sign((m.changes?.[id]?.score ?? .5) - .5), 0);
+/** What a driver has shown so far: the rating less twice its uncertainty. A new account stands at 800, whoever drives it, and rises with its first matches. */
+export const proven = x => x.r - 2 * x.rd;
+/** How much a match counts that goes as everybody expected: in full up to 400 points of lead, then less, from 600 on nothing. An upset always counts in full.
+ *  So anybody may meet anybody, and beating beginners or a row of new accounts lifts nobody. */
+export const fairWeight = lead => Math.max(0, Math.min(1, (600 - lead) / 200));
 
 
 const pc = n => `${n > 0 ? '+' : n < 0 ? '\u2212' : ''}${Math.abs(n)} %`;
@@ -50,6 +56,7 @@ export function why(x) {
     if (q.foes) out.push(`Opponents ${q.foes > 0 ? 'above' : 'below'} your rank: ${pc(q.foes)}`);
     if (q.score) out.push(`${x.score === 1 ? 'Clear score' : 'Close score'}: ${pc(q.score)}`);
   }
+  if (x.fair < 1) out.push(`${x.score === 0 ? 'Opponents far above you, or you are new: this loss' : `Opponents far below you or new: this ${x.score === 1 ? 'win' : 'tie'}`} counts ${Math.round(x.fair * 100)} %.`);
   if (x.partnerLeft && x.score === 0) out.push('Your partner left, so this counts half.');
   if (x.repeat >= 3) /* matches from before 27 December 2026 */ out.push(`You have met ${x.repeat} times before within a day, so this match counts ${x.repeat < 5 ? 'half' : 'a quarter'}.`);
   if (Math.abs(x.lead) >= FAR) out.push(`Against the same people you have ${x.lead > 0 ? 'won' : 'lost'} ${Math.abs(x.lead)} more than you ${x.lead > 0 ? 'lost' : 'won'} within a day, so this match counts a tenth.`);

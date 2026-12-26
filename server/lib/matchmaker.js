@@ -4,7 +4,7 @@ export const QUEUES = {
   ranked1: { size: 1, ranked: true, label: 'Ranked 1v1' }, ranked2: { size: 2, ranked: true, label: 'Ranked 2v2' },
   casual1: { size: 1, ranked: false, label: 'Quick play 1v1', botsAfter: 20 }, casual2: { size: 2, ranked: false, label: 'Quick play 2v2', botsAfter: 20 },
 };
-export const WINDOW = { base: 90, perSecond: 6, max: 600, casualPerSecond: 40 }, PREMADE = 40; // PREMADE: two friends play better together than two strangers, estimate
+export const WINDOW = { base: 90, perSecond: 6, all: 120, casualPerSecond: 40 }, PREMADE = 40; // PREMADE: two friends play better together than two strangers, estimate. all: after so many seconds in ranked everybody is near enough; points.js (fairWeight) keeps such a match fair
 const DODGE = [60, 300, 900, 1800], FORGET = 24 * 3600;      // s of pause after leaving or not accepting, growing; forgotten after a day without
 const RECENT = 1800, SEEN = 40;                               // s for which a wait that somebody had says something about the next one; how many are remembered
 
@@ -22,7 +22,7 @@ export class Matchmaker {
   }
   leave(playerId) { const t = this.tickets.get(playerId); if (!t) return null; this.drop(t); return t; }
   drop(t) { for (const x of t.all) { const l = this.q[x.queue], i = l.indexOf(x); if (i >= 0) l.splice(i, 1); for (const p of x.players) if (this.tickets.get(p.id)?.all === t.all) this.tickets.delete(p.id); } }
-  window(t, now) { const w = Math.max(0, now - t.since); return QUEUES[t.queue].ranked ? Math.min(WINDOW.max, WINDOW.base + 0.25 * Math.min(t.rd, 200) + w * WINDOW.perSecond) : Math.min(2000, 200 + w * WINDOW.casualPerSecond); }
+  window(t, now) { const w = Math.max(0, now - t.since); return QUEUES[t.queue].ranked ? w >= WINDOW.all ? 9999 : WINDOW.base + 0.25 * Math.min(t.rd, 200) + w * WINDOW.perSecond : Math.min(2000, 200 + w * WINDOW.casualPerSecond); }
   penalise(id, now) { const p = this.pen.get(id), n = p && now - p.at < FORGET ? p.n + 1 : 1; this.pen.set(id, { n, at: now, until: now + DODGE[Math.min(n, DODGE.length) - 1] }); return this.pen.get(id).until - now; }
   blocked(id, now) { const p = this.pen.get(id); return p && p.until > now ? p.until - now : 0; }
   /** [{queue, red:[tickets], blue:[tickets], gap, bots}] for everything that can start now, `most` matches at most: the others keep their place */
