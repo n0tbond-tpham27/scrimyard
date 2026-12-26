@@ -5,6 +5,7 @@ import { cleanText } from './codec.js';
 import { WIRE } from './wire.js';
 import { knownAuto } from '../game/autos.js';
 import { wearing, cleanLook, onChange } from '../progress/looks.js';
+import { checkLine, dropLine, ping, watchLine } from './lineWatch.js';
 
 const KEY = 'biobuzz-drive.server', HOLD = 28; // s: the server keeps a seat for 30
 const int = (v, a, b, d) => Number.isInteger(v) && v >= a && v <= b ? v : d, text = (v, n = 200) => cleanText(v, n);
@@ -15,7 +16,7 @@ const disk = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {};
 export class ServerSession {
   /** env: {url, sim (number of the simulation, may be empty), robots:{resolve,fallback}, profile:{nick,robot,variant,auto}, now?, WebSocket?, disk?} */
   constructor(env) {
-    Object.assign(this, { env, subs: {}, self: null, room: null, queue: null, offer: null, party: null, game: null, lines: [], list: null, last: null, closed: false, up: false, auth: null, lobby: null, friends: null, invites: [], tries: 0, lag: 0, why: null, transport: 'server', playedM: null, outcome: null, closing: false, need: null }); this.disk = env.disk || disk; this.profile = { ...env.profile }; this.key = this.disk.get().key; if (!/^[\w-]{32,64}$/.test(this.key || '')) this.disk.set({ key: this.key = newKey() });
+    Object.assign(this, { env, subs: {}, self: null, room: null, queue: null, offer: null, party: null, game: null, lines: [], list: null, last: null, closed: false, up: false, auth: null, lobby: null, friends: null, invites: [], tries: 0, lag: 0, why: null, transport: 'server', playedM: null, outcome: null, closing: false, need: null }); this.disk = env.disk || disk; watchLine(this); this.profile = { ...env.profile }; this.key = this.disk.get().key; if (!/^[\w-]{32,64}$/.test(this.key || '')) this.disk.set({ key: this.key = newKey() });
   }
   set self(v) { this._self = v; this.selfAt = v ? this.now() : 0; } get self() { return this._self; }
   /** seconds until ranked opens again */
@@ -27,9 +28,9 @@ export class ServerSession {
   /** resolves when the server said welcome, rejects with a sentence */
   connect() { return new Promise((ok, bad) => { const off = [this.on('welcome', () => { off.forEach(f => f()); ok(this); }), this.on('closed', why => { off.forEach(f => f()); bad(new Error(why || 'The server is not answering.')); })]; this.dial(); }); }
   dial() {
-    if (this.closed) return; const W = this.env.WebSocket || globalThis.WebSocket; let ws; try { ws = new W(this.env.url); } catch { return this.retry(); } this.ws = ws; const t = setTimeout(() => ws.close(), 8000);
+    if (this.closed) return; const W = this.env.WebSocket || globalThis.WebSocket; let ws; try { ws = new W(this.env.url); } catch { return this.retry(); } this.ws = ws; const t = setTimeout(() => dropLine(this, ws), 8000);
     ws.onopen = () => { ws.send(JSON.stringify({ k: 'hello', v: WIRE, sim: this.env.sim || '', key: this.key, name: this.profile.nick })); };
-    ws.onmessage = e => { if (typeof e.data !== 'string' || ws !== this.ws) return; let d; try { d = JSON.parse(e.data); } catch { return; } if (d && typeof d === 'object' && Object.hasOwn(HEAR, d.k)) { clearTimeout(t); HEAR[d.k].call(this, d); } };
+    ws.onmessage = e => { if (typeof e.data !== 'string' || ws !== this.ws) return; this.heard = this.now(); this.unanswered = null; let d; try { d = JSON.parse(e.data); } catch { return; } if (d && typeof d === 'object' && Object.hasOwn(HEAR, d.k)) { clearTimeout(t); HEAR[d.k].call(this, d); } };
     ws.onclose = e => { clearTimeout(t); if (ws !== this.ws) return; const was = this.up; this.up = false; if (was) this.offAt = this.now(); if (this.final || [4001, 4002, 4003, 4004, 4005, 4006].includes(e.code)) return this.end(this.final || 'The server closed the connection.'); this.retry(); this.fire('change'); }; ws.onerror = () => {};
   }
   retry() { if (this.closed) return; if (!this.self && !this.auth && this.tries >= 2) return this.end(this.env.wifi ? 'The server is not answering. Check that you are on its Wi-Fi.' : 'The online server is not answering right now.'); const d = Math.min(4000, 300 * 2 ** this.tries++) * (0.7 + Math.random() * 0.6); clearTimeout(this.rt); this.rt = setTimeout(() => this.dial(), d); }
@@ -87,7 +88,7 @@ export class ServerSession {
     return s.silence(t / 1000) > 1.5 ? { level: 'bad', text: 'Waiting for the server' } : { level: 'ok', text: '', ping: Math.max(this.lag, s.me >= 0 ? Math.round(s.lag * 1000) : 0) };
   }
   leaveGame() { const g = this.game; this.game = null; if (g && this.room?.st === 'match' && g.role === 'driver' && !g.sim?.match.result) { this.send('leave'); this.room = null; this.lines.length = 0; } this.disk.set({ match: 0 }); }
-  tick() { const t = this.now(); if (!this.up && !this.game && t - (this.ticked ?? t) > 5000) this.offAt = t; /* the page slept, on a phone for example: try again now, do not give up at once */ this.ticked = t; if (this.up && this.self && t - (this.pinged || -1e9) > 2500) { this.pinged = t; this.send('ping', { t: Math.round(t), l: this.lag }); } if (this.game?.sim) this.game.sim.hold = !!this.room?.paused || (!this.up && t - this.offAt > 700); if (!this.up && this.offAt != null && this.self && t - this.offAt > (this.closing ? 240000 : 60000)) this.end('The connection to the server was lost.'); }
+  tick() { const t = this.now(); if (!this.up && !this.game && t - (this.ticked ?? t) > 5000) this.offAt = t; /* the page slept, on a phone for example: try again now, do not give up at once */ this.ticked = t; checkLine(this, t); if (this.up && this.self && t - (this.pinged || -1e9) > 2500) ping(this, t); if (this.game?.sim) this.game.sim.hold = !!this.room?.paused || (!this.up && t - this.offAt > 700); if (!this.up && this.offAt != null && this.self && t - this.offAt > (this.closing ? 240000 : 60000)) this.end('The connection to the server was lost.'); }
 }
 const HEAR = {
   /** not logged in: guest = name of the driver this browser had before there were accounts; must = the password came from the admin, choose a new one */
