@@ -216,3 +216,11 @@ test('seat: the host pauses and is gone, the match goes on and the next host has
   a.S.pause(true); await until(() => b.S.room.paused); const dial = a.S.dial; a.S.dial = () => {}; a.S.ws.terminate(); await until(() => b.S.isHost && !b.S.room.paused, 8000, 'pause lifted'); b.S.pause(true); await until(() => r.paused);
   a.S.dial = dial; a.S.dial(); await until(() => r.people.has(srv.hub.people.get(a.S.me)) && a.S.room.host === b.S.me, 8000); assert.equal(a.S.isHost, false); assert.equal(r.paused, true, 'the new host decides'); b.S.pause(false); await until(() => !a.S.room.paused);
 }, { reconnect: 1 }));
+test('looks: the others get known ids in the match, nothing else', () => world(async (srv, enter) => {
+  const a = await enter('Ann'), b = await enter('Ben'); await together(a, b);
+  a.S.send('profile', { look: { plate: 'comb', tip: 'swarm', accent: 'not a look', text: 'rude' } });
+  await until(() => a.S.self.prof.look); assert.deepEqual(a.S.self.prof.look, { plate: 'comb', accent: 'none', trail: 'none', tip: 'swarm' });
+  a.S.send('profile', { robot: a.S.self.prof.robot }); a.S.inLobby('mode', { mode: 'private', format: '1v1' }); await until(() => a.S.lobby.mode === 'private'); await ready(a, b); a.S.inLobby('play'); await until(() => b.S.game);
+  assert.deepEqual(b.S.game.cfg.find(c => c.p === a.S.me).look, { plate: 'comb', accent: 'none', trail: 'none', tip: 'swarm' });
+  assert.equal(b.S.game.cfg.find(c => c.p === b.S.me).look, undefined);
+}));

@@ -22,3 +22,9 @@ An ordinary match and a rematch get the one-more-match screen (`matchResults`), 
 
 ## Tests
 `node --import ./test/loader.mjs --test test/progress.test.mjs` (logic), `test/progress-sim.test.mjs` (real sim). `test/progress-lab.mjs red1,red2,blue1,blue2 level seed` prints what the observer sees in a bot match.
+
+## Looks (src/progress/looks.js, src/ui/looks)
+Number plate style, accent light, trail and TIP effect, chosen on the Looks page (from Robots, or from You / Extras). All free from the start: nothing is locked or counted.
+The choice is stored in this browser under `biobuzz-drive.looks.v1`; a choice from the old save is taken over once.
+Looks never change physics, size or collision, and a plate keeps the ALLIANCE colour and a white number. Trail, TIP effect and accent light are off in the plain picture; trail and TIP effect also when the device asks for less motion.
+On a server, the others in a match see your looks: the browser sends four ids, the server keeps only ids from the list. In rooms without a server, and on one shared device, others do not see them.

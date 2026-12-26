@@ -916,4 +916,11 @@ export default {
   'Comma': 'Dấu phẩy',
   'Period': 'Dấu chấm',
   'Robits StarterBot (mecanum)': 'Robits StarterBot (mecanum)',
+  'Looks': 'Diện mạo',
+  'Random': 'Ngẫu nhiên',
+  'Number plate, accent light, trail and TIP effect for your robot': 'Biển số, đèn viền, vệt chạy và hiệu ứng TIP cho robot của bạn',
+  'Only for show: looks never change how a robot drives.': 'Chỉ để ngắm: diện mạo không làm robot chạy khác đi.',
+  'Your device asks for less motion, so trails and TIP effects stay off.': 'Thiết bị của bạn yêu cầu bớt chuyển động, nên vệt chạy và hiệu ứng TIP luôn tắt.',
+  'Trails and effects are off in the plain picture.': 'Ở chế độ hình đơn giản, vệt chạy và hiệu ứng được tắt.',
+  'the looks you chose for your robot (on a public server, the others in your match see them)': 'diện mạo bạn chọn cho robot (trên máy chủ công khai, người cùng trận cũng thấy)',
 };
