@@ -27,7 +27,7 @@ export function play(app, { over, back }) {
   const S = Store.standing(), m = nextMatch(S), me = mine(app), cfg = cfgOf(m, me), resolve = (id, v) => withVariant(getSpec(id), v), { robots, options } = setup(cfg, app.fieldData, resolve), R = { m, me, cfg, S, id: m.id, ended: false };
   return app.play({ mode: 'match', robots: robots.map(({ start, ...r }) => r), seed: m.seed, options, ranked: R, noRestart: true, leaveLabel: 'Leave the match',
     onReady: p => attach(app, p, R), onEnd: p => over(finish(app, p, R), p), onLeave: () => { if (R.ended || !R.begun) return back(); if (R.over()) return app.resume(); /* played to the end: the result comes in a moment */ askLeave(app, R, back); },
-    stake: () => !R.begun || R.ended || R.over() ? null : `Leaving is a loss: ${cost(R)} points.`, quit: () => { if (R.begun && !R.ended && !R.over()) lose(R); } }); // to a friend's lobby (ui/online/invites.js)
+    stake: () => !R.begun || R.ended || R.over() ? null : `You lose ${cost(R)} points.`, quit: () => { if (R.begun && !R.ended && !R.over()) lose(R); } }); // to a friend's lobby (ui/online/invites.js)
 }
 function attach(app, p, R) {
   const rec = R.rec = p.far ? p.far.record(R.cfg) : new Recorder(p.sim, R.cfg, () => p.manual || p.cmd), start = p.sim.match.start, step = p.step.bind(p), free = Store.hold(R.id); let last = 0, simAt = 0; R.real = R.sim = 0;
