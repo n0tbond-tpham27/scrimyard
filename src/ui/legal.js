@@ -125,6 +125,7 @@ const privacy = () => {
 const NOT_STATED = 'Published for anyone to download. We found no licence text with the files.';
 const USE = {
   vespa: 'Shown with permission from FTC Team 19705 WXYZ, whose published CAD is the original source.', 'wxyz-ri3d': 'Shown with permission from FTC Team 19705 WXYZ, whose published CAD is the original source.',
+  carvoeiros: 'Shown with permission from FTC Team 19194 Carvoeiros Robotech, who sent us their CAD.',
   'swyft-itkan': 'SWYFT’s notice: “provided solely as a design reference and is not intended to be fully copied, built, or used in competition”.',
   'cameron-37081': NOT_STATED, 'gobilda-6wd': NOT_STATED, 'gobilda-mecanum': NOT_STATED, robits: NOT_STATED, 'robits-mecanum': NOT_STATED,
   'everybot-118': 'Rebuilt from the published build manual, not from the original CAD. We found no licence text in the manual.',

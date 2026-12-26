@@ -24,6 +24,7 @@ export const MOTORS = {
   'gobilda-26.9': { freeRPM:223,  stallNm:3.72,  stallA:9.2, freeA:0.25, gear:26.9 },
   'gobilda-50.9': { freeRPM:117,  stallNm:6.7,   stallA:9.2, freeA:0.25, gear:50.9 },
   'am-neverest':  { freeRPM:6000, stallNm:0.062, stallA:11.5, freeA:0.4, gear:1 },
+  'rev-hd-hex':   { freeRPM:6000, stallNm:0.105, stallA:8.5, freeA:0.4, gear:1 },
   'servo-cr':     { freeRPM:90,   stallNm:1.8,   stallA:2.0, freeA:0.2, gear:1, servo:true },
 };
 export const MATCH = { AUTO:30, TRANSITION:8, TELEOP:120, FLOWER_OPEN:60 };
