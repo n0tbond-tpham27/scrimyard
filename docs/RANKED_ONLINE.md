@@ -205,7 +205,7 @@ Log in as in step 8, then `cd /opt/scrimyard/server` and `sudo -u scrimyard env 
 - Page and server compare the number of their **language** (`WIRE`), not of the game. The server plays the match, so a page that is a little older or newer takes part; when the physics differ, the page says that the robot may twitch for some minutes.
 - **Publishing a new version of the site cuts nobody off.** The server looks at the repository every five minutes. When game or server changed, it starts no new matches, lets the running ones end, restarts (some seconds) and the pages connect again and go on searching. A version that does not start is thrown away, and the old one runs on; `journalctl -u scrimyard` says so.
 - Changed the language on purpose? Count `WIRE` up. Pages newer than the server wait for it by themselves, older ones ask for a reload. If the server can still speak the old language, leave `WIRE_MIN`.
-- `src/stamp.py` writes the number of the simulation into the page (`server/simid.mjs`).
+- `tools/publish.mjs` writes the number of the simulation into the page (`server/simid.mjs`).
 
 ## What is kept, and what an adult must do before a public launch
 Kept: random id, chosen name, optional team number, country and part of the world, a hash of the key in the browser, optional passphrase (scrypt), ratings, matches, stick inputs, reports, blocks. Not kept: network addresses, mail, birthdays, chat. Unused drivers go after 400 days (`KEEP_DAYS`), backups after 14 days.
