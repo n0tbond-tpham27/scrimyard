@@ -168,7 +168,7 @@ test('search notice: cancel, mode, a third friend, removed, left: the others rea
   const c = await enter('Cat'); c.S.inLobby('join', { code: a.S.lobby.code }); await hears(a, 'Cat joined, so the search stopped. Choose a mode for 3 players.'); await hears(b, 'Cat joined, so the search stopped. The leader chooses a mode for 3 players.'); a.S.inLobby('kick', { p: c.S.me }); await until(() => a.S.lobby.people.length === 2); await again(a, b);
   a.S.inLobby('kick', { p: b.S.me }); await hears(b, 'The leader removed you from the lobby.'); assert.equal(b.info.length, 1, String(b.info)); assert.equal(b.S.queue, null);
   const code = a.S.lobby.code; b.S.friend('add', { name: 'Ann' }); await until(() => a.S.friends.inn.length); a.S.friend('yes', { p: b.S.me }); await until(() => a.S.friends.list.length); a.S.call('invite', { p: b.S.me }); await until(() => b.S.asked.length); b.S.inLobby('join', { code }); await until(() => a.S.lobby.people.length === 2); await again(a, b);
-  a.S.inLobby('leave'); await hears(b, 'Ann left the lobby, so the search stopped. Press Play again.'); assert.ok(b.S.leads);
+  a.S.inLobby('leave'); await hears(b, 'Ann left the lobby, so the search stopped. Press Play again.'); await until(() => b.S.leads);
 }));
 test('search notice: a friend comes while somebody searches alone', () => world(async (srv, enter) => {
   const a = await enter('Ann'), b = await enter('Bob'); await sized(a, 'any'); a.S.inLobby('play'); await until(() => a.S.queue); b.S.inLobby('join', { code: a.S.lobby.code }); await hears(a, 'Bob joined, so the search stopped. Press Play again when everybody is ready.');
