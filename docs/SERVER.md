@@ -19,7 +19,7 @@ If others cannot connect:
 |---|---|---|
 | PORT, HOST | 8080, 0.0.0.0 | where it listens |
 | DATA_DIR | server/data | database and replays |
-| STORE | auto | `sqlite`, `json` or auto |
+| STORE | auto | `sqlite`, `json` or auto. auto takes SQLite, and the JSON log only on a Node.js without SQLite that has no `scrimyard.db` yet |
 | WORKERS | cores minus 1, on two cores 2 | threads that run matches |
 | MAX_MATCHES | measured, or a careful guess | 2v2 matches at the same time; see `npm run capacity` |
 | MAX_ONLINE | 500 | people connected at the same time |
@@ -105,6 +105,21 @@ Only with `PUBLIC_MULTIPLAYER=1`. A classroom server without it keeps drivers wi
 - **Lobby** (`lib/lobby.js`). Everybody online stands in one lobby of up to four, with a code. The leader picks Ranked, Quick Play or Private; the others press Ready. Any change clears Ready and ends a search. While a found match waits for Accept nothing can change. After the match everybody is back in the same lobby. A lost place is held for 30 s. Lobbies are not stored, so a restart ends them. A private match ends after 20 minutes and a pause after 3, and the last free field is kept for Ranked and Quick Play.
 - **Friends.** Up to 100; only they see who is online. They can join unless the lobby is invite only. Blocking ends the friendship, and the other person is not told.
 - **Tests:** `test/lobby.test.mjs`; `node test/lobby-ui.mjs` plays all of it with four real browsers and leaves screenshots in `/tmp/lobbyui`.
+
+## Backups
+When there are accounts and they cannot be opened, the server does not start: an empty database instead would make every account look gone and every username free to take. It says one sentence that names the file and what to do. On a rented machine `sudo journalctl -u scrimyard -n 50` shows it, and the server keeps trying every few seconds.
+
+The server copies the database once a day to the folder `backups` in the data folder (`server/data/backups`, on a rented machine `/var/lib/scrimyard/backups`) and keeps the newest 14 (`KEEP_BACKUPS`). The daily files are called `scrimyard-DATE.db`, the ones from `npm run admin -- backup` are called `by-hand-DATE.db`. They lie on the same disk as the database, so fetch one now and then.
+
+To put a backup back:
+1. Stop the server (`sudo systemctl stop scrimyard`, or Ctrl+C).
+2. In the data folder, move `scrimyard.db` and, if they are there, `scrimyard.db-wal` and `scrimyard.db-shm` into another folder. Keep them: somebody may still get data out of them.
+3. Copy the newest good backup into the data folder and name it `scrimyard.db`. On a rented machine then run `sudo chown scrimyard:scrimyard /var/lib/scrimyard/scrimyard.db`.
+4. Start the server (`sudo systemctl start scrimyard`, or `npm start`). What happened after the day of the backup is gone.
+
+A backup that ends in `.jsonl` (from an older Node.js) is named `scrimyard.jsonl` in step 3. With Node.js 22.13 or newer the server moves it into a new database when it starts.
+
+The server also does not start when `scrimyard.db` is missing or empty but the folder `backups` holds copies. To start with no accounts on purpose, move the folder `backups` away.
 
 ## Moderation and privacy
 - Many players are minors. Quick phrases are the default, typed chat has to be switched on twice (server and room). Names pass a small word filter, which misses things.

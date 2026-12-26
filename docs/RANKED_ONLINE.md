@@ -173,7 +173,7 @@ Log in as in step 8, then `cd /opt/scrimyard/server` and `sudo -u scrimyard env 
 - **Every few days:** `reports`. Then `show "Name#1234"`: ranks, last matches, whether both sides came from one network. `rename`, `ban`, and after a ban for cheating `refund`, which gives the points back to those who lost.
 - **A parent asks for deletion:** `delete "Name#1234"`.
 - **Ranked night:** `night "Sat 20:00 +07:00 120"`. The game shows it to everybody in their own time.
-- **Backups:** the server writes one a day to `/var/lib/scrimyard/backups` and keeps 14. They lie on the same machine, so fetch one every week, on your computer: `ssh -i THE-KEY.key ubuntu@THE-IP "sudo cat /var/lib/scrimyard/backups/scrimyard-2026-12-26.db" > scrimyard.db`. To put it back: stop the server, copy it to `/var/lib/scrimyard/scrimyard.db`, delete the files ending in `-wal` and `-shm`, start.
+- **Backups:** the server writes one a day to `/var/lib/scrimyard/backups` and keeps 14. They lie on the same machine, so fetch one every week, on your computer: `ssh -i THE-KEY.key ubuntu@THE-IP "sudo cat /var/lib/scrimyard/backups/scrimyard-2026-12-26.db" > scrimyard.db`. To put it back: stop the server, copy it to `/var/lib/scrimyard/scrimyard.db`, delete the files ending in `-wal` and `-shm`, run `sudo chown scrimyard:scrimyard /var/lib/scrimyard/scrimyard.db`, start. Step by step: [Backups](SERVER.md#backups).
 - **Limits against floods:** 60 connections and 120 attempts a minute per address, 500 people in all, messages counted per connection, small messages only, other websites are refused. A real attack on the line is Oracle's to stop; the game itself goes on without the server.
 
 ## Versions
