@@ -144,7 +144,7 @@ export class Pilot {
     if (this.free > 0) { this.escape(); return false; }
     if (!direct) {
       if (!this.route || this.replan <= 0 || dist2(this.routeTo.x, this.routeTo.z, x, z) > 0.08) {
-        this.route = this.nav.path(r, goal, { side: this.side, avoid }); this.routeTo = goal; this.replan = 0.35;
+        this.route = this.nav.path(r, goal, { side: this.side, avoid, over: this.over || 0 }); this.routeTo = goal; this.replan = 0.35;
       }
       while (this.route.length > 1 && dist2(r.pos.x, r.pos.z, this.route[0].x, this.route[0].z) < 0.14) this.route.shift();
     }
@@ -152,7 +152,7 @@ export class Pilot {
     let left = dist2(r.pos.x, r.pos.z, next.x, next.z);
     if (!direct) for (let i = 1; i < this.route.length; i++) left += dist2(this.route[i - 1].x, this.route[i - 1].z, this.route[i].x, this.route[i].z);
     const dx = next.x - r.pos.x, dz = next.z - r.pos.z, L = Math.hypot(dx, dz) || 1, cap = under ? Math.min(1.1, this.vmax * this.speed * speed) : this.vmax * this.speed * speed;
-    let v = through ? cap : Math.min(cap, Math.sqrt(exit * exit + 2 * ACC * Math.max(0, left - 0.4 * tol)), exit + 5 * left);
+    let v = through ? cap : Math.min(cap, Math.sqrt(exit * exit + 2 * (this.acc || ACC) * Math.max(0, left - 0.4 * tol)), exit + 5 * left);
     const near = far < tol;
     if (near) v = this.tank ? 0 : Math.min(v, exit + 2 * far);
     const f = forward(r.yaw), rt = right(r.yaw), w = r.angvel?.y ?? 0;
@@ -170,13 +170,13 @@ export class Pilot {
         this.cmd.turn = turnCmd(err); const ahead = Math.max(0, Math.cos(err)); this.cmd.fwd = dir * v / this.vmax * (ahead * ahead * ahead); /* no ** in the simulation: its last digit differs between browsers */
       }
     } else {
-      const vx = dx / L * v + (ride ? ride.x : 0), slow = !this.side ? 9 : this.exact ? 2.8 * (-this.overLine(r.pos.x, r.yaw) - 0.05) /* below 0: back again */ : Math.max(0, -this.overLine(r.pos.x, r.yaw)) * 4, ux = vx * this.side < -slow ? -slow * this.side : vx, vz = dz / L * v + (ride ? ride.z : 0);   // ride: speed of what it goes for, so that a rolling ball is caught up with and not only followed
+      const vx = dx / L * v + (ride ? ride.x : 0), slow = !this.side ? 9 : this.exact ? 2.8 * (-this.overLine(r.pos.x, r.yaw) + (this.over || 0) - 0.05) /* below 0: back again */ : Math.max(0, -this.overLine(r.pos.x, r.yaw)) * 4, ux = vx * this.side < -slow ? -slow * this.side : vx, vz = dz / L * v + (ride ? ride.z : 0);   // ride: speed of what it goes for, so that a rolling ball is caught up with and not only followed
       this.cmd.fwd = clamp((ux * f.x + vz * f.z) / this.vmax, -1, 1);
       this.cmd.strafe = clamp((ux * rt.x + vz * rt.z) / (0.8 * this.vmax), -1, 1);
       this.cmd.turn = yaw === null ? 0 : turnCmd(yawErr);
       if (v > 0.05) { const m = Math.hypot(this.cmd.fwd, this.cmd.strafe), min = 0.12 + this.K.push * this.still; if (m < min && m > 0) { this.cmd.fwd *= min / m; this.cmd.strafe *= min / m; } }
     }
-    if (this.exact && !this.tank && v > 0.05 && !(this.side && dx * this.side < 0 && this.overLine(r.pos.x, r.yaw) > -0.2)) { const m = Math.hypot(this.cmd.fwd, this.cmd.strafe) || 1; this.cmd.fwd = clamp(this.cmd.fwd * (1 + 0.06 / m), -1, 1); this.cmd.strafe = clamp(this.cmd.strafe * (1 + 0.24 / m), -1, 1); }   // what it takes to move at all: with less, a robot stands a hand's width beside its place and waits (sideways Chilicola needs 0.3 of a full stick, the others 0.2). Not towards the centre line in AUTO
+    if (this.exact && !this.tank && v > 0.05 && !(this.side && dx * this.side < 0 && this.overLine(r.pos.x, r.yaw) > (this.over || 0) - 0.2)) { const m = Math.hypot(this.cmd.fwd, this.cmd.strafe) || 1; this.cmd.fwd = clamp(this.cmd.fwd * (1 + 0.06 / m), -1, 1); this.cmd.strafe = clamp(this.cmd.strafe * (1 + 0.24 / m), -1, 1); }   // what it takes to move at all: with less, a robot stands a hand's width beside its place and waits (sideways Chilicola needs 0.3 of a full stick, the others 0.2). Not towards the centre line in AUTO
     this.watchStuck();
     return near && Math.abs(yawErr) < yawTol && (this.speedNow < 0.25 || through);
   }
@@ -215,7 +215,7 @@ export class Pilot {
     if (!this.accepts.has(isNectar(b) ? 'nectar' : 'pollen')) return false;
     const a = nectarAlliance(b); if (a && a !== this.robot.alliance) return false;
     if (Math.max(Math.abs(b.pos.x), Math.abs(b.pos.z)) > this.half + 0.02) return false;
-    if (this.side && b.pos.x * this.side < 0.1) return false;                            // AUTO: stay on the own side (G402)
+    if (this.side && b.pos.x * this.side < (this.over ? 0.07 : 0.1)) return false;                            // AUTO: stay on the own side (G402)
     for (const f of this.sim.field.flowers) if (within(f.pos.x, f.pos.z, b.pos.x, b.pos.z, 0.085)) return false;                 // against a foot bar it is still reachable from one side
     return true;
   }
@@ -254,7 +254,7 @@ export class Pilot {
   approach(b) {
     const lim = Math.max(this.half - ballR(b) - 0.001, Math.abs(b.pos.x), Math.abs(b.pos.z)), p = { x: clamp(b.pos.x + clamp((b.vx || 0) * 0.3, -0.3, 0.3), -lim, lim), z: clamp(b.pos.z + clamp((b.vz || 0) * 0.3, -0.3, 0.3), -lim, lim) }, r = this.robot;   // where it will be; a wall stops it
     // the whole choice (51 ways to come at it) is made 10 times a second; in between the same way is followed up to where the ball is now
-    const L = this.way; if (L && L.b === b && (L.t -= this.dt) > 0) { const q = this.poseFor(p, L.u[0], L.u[1], 0, L.off); if (this.fits(q) && !(this.side && this.overLine(q.x, q.yaw) > -0.02)) return { ...L, q, pre: this.poseFor(p, L.u[0], L.u[1], this.tank ? 0.30 : 0.17, L.off) }; }
+    const L = this.way; if (L && L.b === b && (L.t -= this.dt) > 0) { const q = this.poseFor(p, L.u[0], L.u[1], 0, L.off); if (this.fits(q) && !(this.side && this.overLine(q.x, q.yaw) > (this.over || 0) - 0.02)) return { ...L, q, pre: this.poseFor(p, L.u[0], L.u[1], this.tank ? 0.30 : 0.17, L.off) }; }
     let best = null; const d00 = dist2(p.x, p.z, r.pos.x, r.pos.z), d0 = Math.atan2(p.z - r.pos.z, p.x - r.pos.x);
     for (let k = -1; k < 16; k++) for (const off of [0, 0.55, -0.55]) {
       const a = k < 0 ? d0 : k * Math.PI / 8, u = [Math.cos(a), Math.sin(a)], q = this.poseFor(p, u[0], u[1], 0, off * this.mouthZ);
@@ -264,7 +264,7 @@ export class Pilot {
       // a tank turns to the pre-pose, then again to the final heading; a mecanum robot turns while it drives
       const turn = this.tank ? 0.3 * (Math.abs(wrap(head - r.yaw)) + Math.abs(wrap(q.yaw - head))) : 0.22 * Math.abs(wrap(q.yaw - r.yaw));
       const c = go + turn + (off ? 0.08 : 0) + (k < 0 ? (this.tank ? -0.4 : -0.1) : 0) + (this.lastA !== undefined && this.target === b ? 0.15 * Math.abs(wrap(a - this.lastA)) : 0);
-      if ((!best || c < best.c) && this.fits(q) && !(this.side && this.overLine(q.x, q.yaw) > -0.02)) best = { c, q, pre, u, a, off: off * this.mouthZ };   // is there room? The dear question last
+      if ((!best || c < best.c) && this.fits(q) && !(this.side && this.overLine(q.x, q.yaw) > (this.over || 0) - 0.02)) best = { c, q, pre, u, a, off: off * this.mouthZ };   // is there room? The dear question last
     }
     this.way = best && { ...best, b, t: 0.1 };
     return best;
