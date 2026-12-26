@@ -20,7 +20,7 @@ Modes start a session with `app.play(cfg)`; `app.play()` without one is an ordin
 | field | meaning |
 |---|---|
 | mode | 'match' or 'practice' |
-| robots | `[{spec, alliance, slot, controller:'player'\|'bot', bot?:{level,style}, plate?}]`, the driver first. When watching, all are bots |
+| robots | `[{spec, alliance, slot, controller:'player'\|'bot', bot?:{level,style}, auto?, plate?}]`, the driver first. `auto`: an AUTOS id for a player's robot; without it `options.playerAuto`, and without that the player's own setting counts. When watching, all are bots |
 | seed, options | passed to createSim (options is merged over the defaults) |
 | watch | nobody drives: input must not write robot.cmd, broadcast camera, `.watching` on the HUD |
 | noReset | the field reset button and key do nothing |
@@ -30,6 +30,9 @@ Modes start a session with `app.play(cfg)`; `app.play()` without one is an ordin
 | onReady(play) | after the scene is built, before the countdown. In practice the mode runs its own countdown |
 | onEnd(play) | returns the element to show instead of the results screen |
 | onLeave() | "Leave the field" in the pause menu. `leaveLabel`: another text for it, `noRestart`: no "Restart match" |
+
+**AUTO.** One setting for all kinds of match, `prefs.setup.auto`, and one control for it, `autoSelect()` in src/ui/autoPick.js: match settings, Climb, leaderboard, events, draft, tournaments, online rooms, the lobby of the server. The default is `drive`: the player drives in AUTO. On one device (COUCH.md) every card has its own. A choice is remembered. Settings from before 26 December 2026 get the new default once (`handsOn` in src/ui/saved.js), because most of them held a routine that the game had put there; `hands: 1` says that it was done.
+`play.driving` is true whenever the player has the robot, `play.routine` is the id of the routine or ''. Whoever writes a mode asks these two and not the phase. An ordinary match counts for the records whoever drove in AUTO; only a skipped AUTO does not.
 
 `play.placed()` tells the renderer that robots or balls were moved, so nothing slides.
 

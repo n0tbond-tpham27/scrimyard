@@ -14,9 +14,9 @@ Even 2v2 matches with a rating and a division. Everything runs in the page and i
 | src/ui/ranked/*.js | screens. `open(app)` and `status()` as in the other modes |
 
 ## Rules
-- **2v2, official balance, fouls on, full match.** The driver's AUTO routine runs; it cannot be skipped or driven. Win, tie or loss counts. A RED CARD is a loss.
+- **2v2, official balance, fouls on, full match.** In AUTO the player drives, or a routine he chose does (`auto` of the line-up, `drive` or a routine). AUTO cannot be skipped. Win, tie or loss counts. A RED CARD is a loss.
 - **The margin does not count.** It would tell more: about 1.6 times as much per match (a yes or no keeps 2/π of what the score difference says). But it would reward running up a score against a beaten opponent, and real qualification matches rank by wins and ranking points.
-- **Allowed for everybody:** auto-aim, FLOWER helper, the intake that stops when full, field centric, all cameras, keyboard, controller, touch. These are what the server's ranked allows too. Real robots have them, and a phone has no fair chance without them. Not allowed: driving AUTO, skipping AUTO, restarting, another HIVE balance.
+- **Allowed for everybody:** auto-aim, FLOWER helper, the intake that stops when full, field centric, all cameras, keyboard, controller, touch. These are what the server's ranked allows too. Real robots have them, and a phone has no fair chance without them. Driving in AUTO is allowed since 26 December 2026; matches from before name a routine and play again with it. Not allowed: skipping AUTO, restarting, another HIVE balance.
 - **Slow devices.** When the simulation cannot keep up, the match runs in slow motion, which is easier. The page measures the speed in TELEOP: below 60 % the match does not count, below 90 % the logbook and the result say so.
 - **One match is offered and stays** until it is played, so nobody can turn matches down for a better one. Going back before AUTO starts costs nothing.
 - **Leaving** is a loss, after a question that names the number. **Pausing** is free: nobody waits.

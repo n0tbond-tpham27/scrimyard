@@ -41,6 +41,7 @@ Tone: simple, friendly, for students of 13 to 18. The player is "bạn". AI driv
 | load (one trip with balls) | lượt bóng |
 | run (one try) | lượt |
 | AUTO routine | chương trình AUTO |
+| "Drive it yourself" (in AUTO) | "Bạn tự lái" |
 | field / floor, TILE | sân / sàn, ô sàn |
 | HIVE balance: official, varied, loose | chuẩn, thay đổi, nhạy |
 | Easy, Medium, Hard | Dễ, Vừa, Khó ("bot mức Vừa") |

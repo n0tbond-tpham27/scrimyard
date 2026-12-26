@@ -34,7 +34,7 @@ export default {
   'How many at once': 'Bao nhiêu người cùng lúc',
   '1 against 1': '1 đấu 1',
   '2 against 2': '2 đấu 2',
-  'AUTO and two minutes, about 3 minutes in all. The robots drive AUTO themselves.': 'AUTO rồi hai phút, tất cả khoảng 3 phút. Trong AUTO các robot tự chạy.',
+  'AUTO and two minutes, about 3 minutes in all.': 'AUTO rồi hai phút, tất cả khoảng 3 phút.',
   'The first side with 3 TIPs wins. Takes about a minute.': 'Bên nào có 3 TIP trước thì thắng. Mất khoảng một phút.',
   'Connect controllers.': 'Hãy nối tay cầm.',
   'On this screen one person at a time can drive. Connect controllers for matches, or choose the drive-off.': 'Trên màn hình này mỗi lần chỉ một người lái được. Hãy nối tay cầm để đấu với nhau, hoặc chọn thi lái lần lượt.',

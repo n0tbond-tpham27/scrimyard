@@ -43,6 +43,7 @@ Commands: `npm test`, `node test/chrome.mjs match | shots | join | void | public
 ## How it works
 - **Authoritative.** Each match is one simulation at 240 steps per second in a worker thread. Browsers send only stick positions, limited in range and rate. Scores, fouls and ratings come from the server.
 - **Versions.** Page and server compare the number of their language (`src/net/wire.js`). A page with another version of the game can take part, because the server plays the match.
+- **AUTO.** Every driver has a choice of his own in the profile (`auto`): `drive`, the default, or a routine. The server keeps none of it: the page sends it with every visit, and what the server does not know counts as `drive`. An AI driver that takes a seat over runs a routine, also in the middle of AUTO. In stored matches from before 26 December 2026 an empty `auto` means `preloads-leave`, as it did then.
 - **Replays.** Seed, robots and every input with its step number. `npm run replay` plays it again and compares the final state, on the same version.
 - **Start.** When every driver has the field up, the server sends the seconds left and all screens count down together. After 45 s it starts without the ones still loading; a ranked match is called off instead and nobody loses points except the one who was missing.
 - **Chilicola v2.** The server gives players a cut version of its data file, the same cut as `src/redact.py`. The file on disk is not cut, but `npm run bundle` writes the cut one.

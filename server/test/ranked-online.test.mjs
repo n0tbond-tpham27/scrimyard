@@ -5,7 +5,7 @@ import { world, crowd } from './crowd.mjs';
 import { move, rankOf, rankName, home, ratingAt, moment, repeatWeight, why, TOP, ELITE, seasonOf, seasonName, seasonStart } from '../../src/ranked/points.js';
 import { parseNight, nextNight, Pulse } from '../lib/pulse.js';
 import { WIRE, WIRE_MIN } from '../../src/net/wire.js';
-const KNOWN = {"WIRE":3,"PROTO":2,"codec":"beedbd7e5b","input":"AAEAAgMyAJxkAAAFAA"};
+const KNOWN = {"WIRE":4,"PROTO":2,"codec":"beedbd7e5b","input":"AAEAAgMyAJxkAAAFAA"};
 const same = (a, b, t) => assert.equal(a, b, t);
 
 test('ladder: eight ranks, progress in per cent, every per cent with a reason', () => {

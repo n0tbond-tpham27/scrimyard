@@ -16,7 +16,7 @@ The analysis (ANALYSIS.md) looks at results. This looks at how the player drives
 | map.js | ways on the FIELD |
 
 Loaded only when opened. One exception: when 24 films have no line yet, the replay hook asks for `rescue()` 3 s after a match, which reads the oldest two in slices, so that no match is lost when its film is deleted.
-Only for the player's own robot, only TELEOP, only matches with a film that has balls.
+Only for the player's own robot, only TELEOP (AUTO has other rules and half the FIELD, and the bots it is compared with run routines there, so it stays out also for people who drive it), only matches with a film that has balls.
 
 ## Measures
 Drive = from one event (pickup, last shot of a load) to the next. "Longer" = shortest way of 0.5 m or more. Drives are left out where an opponent was next to the robot (0.72 m) for a quarter of the time, at a FLOWER, or while the robot was switched off.
