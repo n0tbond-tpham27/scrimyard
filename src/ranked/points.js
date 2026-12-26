@@ -40,6 +40,7 @@ export const repeatWeight = n => n < 3 ? 1 : n < 5 ? .5 : .25;
 const pc = n => `${n > 0 ? '+' : n < 0 ? '\u2212' : ''}${Math.abs(n)} %`;
 /** Why the progress moved as it did, line by line: the parts first, then what changed their sum. x = a change from the server (hub.js, rate) */
 export function why(x) {
+  if (x.away) return ['You were away for more than 30 seconds. That is a loss, and 10 % on top.'];
   if (x.left) return ['You left the match. That is a loss, and 10 % on top.'];
   const out = [], q = x.parts; if (q) {
     out.push(x.score === 1 ? `Win: ${pc(q.result)}` : x.score === 0 ? `Loss: ${pc(q.result)}` : 'Tie: 0 %');

@@ -12,7 +12,7 @@ The public page finds the server through one address in `online.json`. **Empty a
 | src/ui/online/career.js, server/lib/career.js | the Career page and "How ranks work"; its numbers |
 | src/ui/live.js | the entry on the Compete page |
 | src/ui/online/hub.js, search.js, after.js, kit.js, emblem.js | the pages; the search that goes on while you practise, match found, who plays; after the match; cards; emblems |
-| server/lib/hub.js, matchmaker.js, pool.js, pulse.js | people and ratings; queues and waiting times; threads and the limit; busy hours and ranked nights |
+| server/lib/hub.js, matchmaker.js, pool.js, pulse.js, outage.js | people and ratings; queues and waiting times; threads and the limit; busy hours and ranked nights; when the line fails |
 | server/capacity.mjs, share.mjs, bundle.mjs, admin.mjs, deploy/ | measuring a computer; tunnel; folder for a USB stick; looking after it; setup of a rented machine |
 
 ## Rules
@@ -33,10 +33,34 @@ After Fortnite's Ranked, as it is in December 2026. What we read and where we di
 - **Hidden behind it** is a Glicko-2 rating. It finds the opponents and carries over to the next season. 150 rating points are one rank, 1500 is the start of Platinum. Because opponents have about your rating, "opponents above your rank" pulls the rank to where the rating is. Simulated with 60 drivers for ten days, a true strength and a rank correlate 0.98, spread from Bronze to Champion; after two and a half days 0.84, because everybody is still climbing.
 - **Season:** from 1 September to 31 August, like FTC's, named like it: this one is **2026-2027**. It changes by itself. The rating moves a quarter to the middle, everybody starts in Bronze, and the final rank and peak of every season stay on the Career page.
 - **The Career page** (career.js, server/lib/career.js): rank, peak, stats and the robot driven most, for each season and size. Stats are counted from the stored matches.
-- **Leaving** is a loss and 10 % on top, 30 % in all; ranked closes for 1, 5, 15, 30 minutes. A broken connection has 30 s. A partner who was left alone loses half.
+- **Leaving** is a loss and 10 % on top, 30 % in all; ranked closes for 1, 5, 15, 30 minutes. A broken connection has 30 s. A partner who was left alone loses half. Whoever comes back later reads at once that it cost them the match, and gets the result.
+- **Everybody gone at once:** then nobody left. The match does not count: no progress, no rating, no pause from Ranked, and everybody reads why when they are back. The exact rule is in the next section.
 - **The same people again** within a day: a match counts fully three times, then half, from the sixth on a quarter. A small crowd meets often, and that is fine; trading wins should not pay.
 - **Blocking:** no phrases from that driver, and never partners. Still possible as opponents, otherwise blocking would be a way around strong drivers.
 - **Nobody there?** Then the game says so. There are no AI drivers in ranked, neither hidden nor marked, and no match against one gives points: AI drivers have a scale of their own, and points from them would turn the ranking into a list of who has most time. What the wait offers instead: practice or a match against AI drivers of your level, both without any count. A found match interrupts them.
+
+## Everybody gone at once
+In code: server/lib/outage.js, tests: server/test/outage.test.mjs. It is for a line or a server that fails, and nobody may be able to use it alone to get out of a match that goes badly.
+
+1. **At once** means: every driver of the match who had not left before lost the connection within 12 s. (The server asks every 8 s who is still there, so one failure is seen up to 8 s apart.)
+2. **And nobody comes back for 30 s.** Then the match is off. When the first one is back earlier, the match goes on, and the 30 s of the others begin at that moment. When the match ends by its clock before that, its score counts.
+3. **And one driver or one ALLIANCE cannot have done it.** The server compares the networks (addresses):
+
+| who shares a network | the match |
+|---|---|
+| each ALLIANCE has a driver on a network that no opponent uses (1v1: two different networks) | does not count |
+| otherwise, and somebody else stayed connected to the server all the time | the server was fine, so all of them left: 30 % and the pause |
+| otherwise, and people on other networks were cut off in the same moment | does not count |
+| otherwise, and there is nobody else to compare with | does not count, but only once in 24 hours for each driver; after that all of them left |
+
+- *One driver, or one ALLIANCE, pulls the plug:* the others are still there, so it stays leaving.
+- *Two opponents in one school whose Wi-Fi fails:* if others play on, both lose 30 %. That is hard, but the server cannot see who touched the router, and otherwise whoever sits next to it could wipe out every match they are losing.
+- *Two friends do it on purpose:* possible from two networks, and it brings nothing. The winner gives up as much as the loser saves, as if they had not played.
+- *A server in the same Wi-Fi as the players* sees every device as a network of its own. If that Wi-Fi fails, matches do not count.
+
+**The server stands still** (computer asleep, process stuck): time in which it stood still is not counted as time that somebody was away. After 30 s or more every running ranked match is off, and nobody left. A server that *ends* (crash, power cut) forgets the running matches; ranks stay as they were.
+
+The messages for people who are away are kept for a day in memory; a restart forgets them.
 
 ## What we took from Fortnite, and what not
 Read on 25 December 2026. Epic's own pages refused automatic reading, so this rests on guides that quote them: [Unplayed](https://unplayed.gg/blog/fortnite-ranked-ranks), [GameTree](https://gametree.me/blog/fortnite-ranks/), [Dexerto on rank protection](https://www.dexerto.com/fortnite/what-does-rank-protected-mean-in-fortnite-2641055/). Epic publishes which things count, not how much: **the numbers above are ours.**
