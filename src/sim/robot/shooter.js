@@ -11,6 +11,8 @@ export function exitRatio(s) {
   if (!(s.slip > 0)) return s.dual ? 0.85 : 0.47;
   return s.slip >= 0.35 ? s.slip : base * (1 - s.slip);
 }
+/** backspin of the ball, rim speed / flight speed. spec.shooter.backspin gives it directly (0..1); otherwise two wheels: almost none, one wheel + fixed hood: it nearly rolls along the hood */
+export const spinShare = s => s.type === 'catapult' || s.spin === 'none' ? 0 : (s.backspin >= 0 ? s.backspin : s.dual ? 0.12 : 0.8) * (s.spin === 'top' ? -1 : 1);
 const ETA = 0.55;                                        // share of the wheel's lost energy that ends up in the ball, estimate
 const SPIN_E = 1.25;                                     // ball energy incl. rotation / translational energy
 /** real balls vary: per-ball constant mass and diameter errors (manual 9.8: "may vary in size"), estimate +-3 % mass, +-2 % dia */
@@ -79,12 +81,12 @@ export class Shooter {
     this.ready = this.phase === 'ready';
   }
   fire(ball, speed, off = null, scatter = 1) {
-    const rb = this.robot, sim = rb.sim, rng = sim.rng, nect = ball.kind !== 'pollen', side = this.s.spin === 'top' ? -1 : this.s.spin === 'none' ? 0 : 1;
+    const rb = this.robot, sim = rb.sim, rng = sim.rng, nect = ball.kind !== 'pollen';
     // entry offset: how far off-centre the ball meets the wheel -> direction error (estimate: sigma 0.8 deg az, 0.7 deg el; NECTAR is held tighter)
     const dAz = gauss(rng)*0.8*DEG*scatter*(nect ? 0.8 : 1), dEl = gauss(rng)*0.7*DEG*scatter, d = this.dirLocal(dAz, dEl), ex = this.exitLocal();
     if (off) for (let i = 0; i < 3; i++) ex[i] += off[i];
     const w = rb.toWorld(ex), v0 = rb.velAt(w), dw = rot(rb.R, d), rt = rot(rb.R, [-d[2], 0, d[0]]), h = Math.hypot(rt[0], rt[1], rt[2]) || 1;
-    const spin = this.cat ? 3 : this.s.dual ? (side ? 0.12*speed/ball.r : 0) : 0.8*speed/ball.r*side, sp = (spin + gauss(rng)*0.04*speed/ball.r)/h; // backspin axis = robot-right of the shot
+    const spin = this.cat ? 3 : spinShare(this.s)*speed/ball.r, sp = (spin + gauss(rng)*0.04*speed/ball.r)/h; // backspin axis = robot-right of the shot
     sim.balls.release(ball, { pos:{ x:w[0], y:w[1], z:w[2] }, vel:{ x:v0[0]+dw[0]*speed, y:v0[1]+dw[1]*speed, z:v0[2]+dw[2]*speed }, angvel:{ x:rt[0]*sp, y:rt[1]*sp, z:rt[2]*sp }, launched:true });
     ball.launchedBy = rb.index; ball.lastTouched = rb.index; ball.launchTime = sim.time; rb.passThrough(ball, 0.09); this.shots++; this.lastShot = sim.time;
     sim.emit('shot', { robot:rb.index, alliance:rb.alliance, kind:ball.kind, ball:ball.id, speed:+speed.toFixed(2), rpm:Math.round(this.liveRPM), elev:+(this.hood/DEG).toFixed(1) });

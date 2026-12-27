@@ -45,6 +45,7 @@ Run `node --import ./test/loader.mjs test/robot.test.mjs [quick]` for the checks
 
 ## Launcher
 - Exit speed = ratio x wheel surface speed. `exitRatio` wins; else `slip` if >= 0.35 is that ratio; smaller `slip` is a loss on 0.9 (dual) or 0.5 (single + hood).
+- Backspin = share x flight speed / ball radius. `backspin` (0..1) wins; else 0.12 for two wheels, 0.8 for one wheel + fixed hood. A powered roller opposite the wheel takes spin away: (1 - q) / (1 + q) of full rolling, q = its surface speed / that of the wheel. Much backspin makes balls run back out of a CELL that already holds some.
 - Each shot takes ball energy / 0.55 (estimate) out of the wheel, so rpm drops and has to recover. ~50 Hz velocity loop with kS+kF+kP on an encoder with real 28-count quantisation. `ready` is judged on that lagging reading, so it returns roughly 0.15 s or more after a dip, as in team logs (median 0.22 s).
 - Robots with a stopper keep the gate open for the whole volley while wheel and aim are good; balls past the gate are committed. Shots are never closer than `feedInterval`. A windmill/indexer turns only while `shoot` is held and passes one ball at a time.
 - Scatter comes from: rpm error, ball size (+-2 %) and mass (+-3 %), grip (0.9 % at 3 mm squeeze, up to 1.4 % when squeezed less), entry direction (0.8 deg sideways, 0.7 deg up/down), robot position error for auto-aim (2 cm, 0.7 deg slow drift). All estimates, all seeded.

@@ -3,6 +3,7 @@
 import { G, BALL } from '../shared/constants.js';
 import { ballAccel, BALL_PHYS } from './balls.js';
 import { clamp, wrap, DEG, rot } from './robot/mathx.js';
+import { spinShare } from './robot/shooter.js';
 
 const H = 1/60;
 const LOW = 0.04, KEEP = 0.03;            // m, aim below the middle of the opening / margin that must be left (from make-rate runs)
@@ -39,7 +40,7 @@ function speedFor(kind, el, D, dh, spinK, guess) {
   }
   return Math.abs(e0) < 0.02 ? v1 : 0;
 }
-const spinOf = s => s.type === 'catapult' ? 0 : (s.dual ? (s.spin === 'none' ? 0 : 0.12) : 0.8) * (s.spin === 'top' ? -1 : s.spin === 'none' ? 0 : 1);
+const spinOf = spinShare;
 
 /** The CELL opening is a "house" pentagon: find the largest inscribed circle on its centre line -> aim offset above the centre + clear radius. */
 function aperture(op, ux, uy, uz, cx, cy, cz) {
