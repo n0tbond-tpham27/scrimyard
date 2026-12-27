@@ -42,7 +42,7 @@ Plain JavaScript, Three.js for the picture and Rapier for the physics, at a fixe
 This repository holds only robots whose teams said yes. Every robot design belongs to the team or company that made it. Links to their sites and CAD are in the game's Robots page and in [src/ui/teams.js](src/ui/teams.js).
 
 - **VESPA** and **WXYZ Ri3D**: FTC Team 19705 WXYZ, shown with their permission. Original CAD: [wxyz19705.xyz](https://wxyz19705.xyz/seasons/2027-en.html)
-- **Carvoeiros 19194**: FTC Team 19194 SESI SENAI SC Carvoeiros Robotech, Brazil, shown with their permission, from the CAD they sent us
+- **Mandaçaia**: FTC Team 19194 SESI SENAI SC Carvoeiros Robotech, Brazil, shown with their permission, from the CAD they sent us
 - **Chilicola v2**: our own, with a simplified body
 
 The black silhouettes marked "Soon" on the Robots page are robots we are still asking about.

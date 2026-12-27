@@ -1,16 +1,16 @@
 {
  "id": "carvoeiros",
- "name": "Carvoeiros 19194",
+ "name": "Mandaçaia",
  "team": 19194,
  "builder": "FTC 19194 SESI SENAI SC Carvoeiros Robotech",
  "category": "team",
- "blurb": "Carvoeiros Robotech's 2026-27 robot from Criciúma, Brazil: 530 rpm mecanum drive, floating intake with surgical-tubing rollers all the way up, a single wide flywheel on a 320-degree turret, and an arm that folds down as a match loader.",
+ "blurb": "Mandaçaia, the 2026-27 robot of Carvoeiros Robotech from Criciúma, Brazil: 530 rpm mecanum drive, floating intake with surgical-tubing rollers all the way up, a single wide flywheel on a 320-degree turret, and an arm that folds down as a match loader, their 'depolinizador'.",
  "source": {"published": "CAD and notes sent by the team for use in Scrimyard, December 2026"},
  "glb": "assets/robots/carvoeiros.glb",
  "glbLo": "assets/robots/carvoeiros.lo.glb",
- "mass": 12.7,
- "com": [0.0101, 0.1291, 0],
- "inertia": [0.2081, 0.2543, 0.282],
+ "mass": 10.5,
+ "com": [0.0105, 0.1306, 0],
+ "inertia": [0.1674, 0.2038, 0.2372],
  "dims": {"l": 0.434, "w": 0.293, "h": 0.38},
  "colliders": [{"c": [-0.0086, 0.0669, -0.1101], "h": [0.1666, 0.057, 0.0364]},
   {"c": [-0.06, 0.1789, -0.1101], "h": [0.105, 0.055, 0.0364]},
@@ -145,7 +145,7 @@
   "wrapDeg": 37},
  "flower": {
   "extract": true,
-  "how": "Match loader: an arm on a geared servo swings a wedge-shaped tray down in front of the intake until it lies just above the tile. The robot pushes it over the bottom ring of the FLOWER (9 mm high) into the retrieval opening: the wedge gets under the bottom POLLEN, which rolls down its back (16 deg) to the running intake, and the next one drops onto the tray. It needs room to swing down, so a robot that stands right in front of a FLOWER has to back up first. The team did not describe this use; it is read from the CAD.",
+  "how": "Match loader: an arm on a geared servo swings a wedge-shaped tray down in front of the intake until it lies just above the tile. The robot pushes it over the bottom ring of the FLOWER (9 mm high) into the retrieval opening: the wedge gets under the bottom POLLEN, which rolls down its back (16 deg) to the running intake, and the next one drops onto the tray. It needs room to swing down, so a robot that stands right in front of a FLOWER has to back up first. The team calls it the depolinizador.",
   "tip": [0.325, 0.04, 0],
   "reach": 0.06,
   "node": "loader",
@@ -153,7 +153,7 @@
   "arm": {
    "pivot": [0.2099, 0.1596],
    "angle": 2.286,
-   "armS": 0.92,
+   "armS": 0.45,
    "crest": [0.3493, 0.0276],
    "rest": 14,
    "half": 0.139,
@@ -183,7 +183,7 @@
   {"node": "loader", "axis": [0, 0, -1], "source": "flower", "ratio": 2.286, "min": 0, "max": 2.286},
   {"node": "loader_servo", "axis": [0, 0, 1], "source": "flower", "ratio": 6.859, "min": 0, "max": 6.859}],
  "prov": {
-  "mass": "estimate: CAD volumes x densities + catalogue weights of motors, hubs and battery + 12 % for wiring and fasteners; not given by the team",
+  "mass": "estimate, not given by the team: CAD volumes x densities + catalogue weights come to 10.7 kg; 10.5 kg used, like robots of this size, because the team finds the real one quicker",
   "com": "estimate: same model",
   "inertia": "estimate: same model",
   "dims": "cad, with the loader arm folded up (drawn folded down in the CAD: 537 mm long, over the 18 in start size)",
@@ -217,10 +217,10 @@
   "shooter.turret.rateDps": "estimate",
   "shooter.maxRPM": "estimate: 97 % of free speed",
   "shooter.feedInterval": "estimate",
-  "flower.arm": "cad: the arm is bolted to the 45T gear (all seven holes match) and turns about its axis; a 15T gear on the servo drives it, 3:1. Lowered 1 deg less than drawn, so that the tray clears the 9 mm ring of a FLOWER. Folded position chosen: as low as it can lie without sticking out past the front bar. Speed: estimate, REV Smart Robot Servo, 0.14 s for 60 deg without load, through the 3:1 gears",
+  "flower.arm": "cad: the arm is bolted to the 45T gear (all seven holes match) and turns about its axis; a 15T gear on the servo drives it, 3:1. Lowered 1 deg less than drawn, so that the tray clears the 9 mm ring of a FLOWER. Folded position: as low as it can lie without sticking out past the front bar; the same in the video from the team. Speed: down in 0.45 to 0.5 s, frame by frame in that video (up again takes the real one about 0.8 s, one speed is used here)",
   "nodes": "cad"},
  "notes": ["Both sides of the CAD are drawn with the turret turned 20.6 deg and the loader arm down; here the turret looks ahead and the arm is folded up.",
   "The launch angle is fixed: turret and wheel speed are the only things to aim with.",
   "Positive source angle = forward drive / ball inward / launching; axis signs already account for it."],
- "measured": {"speed":2.27,"accel":2.26,"sprint":1.12,"brake":0.76,"strafe":1.55,"turn":527,"half":0.59,"push":66,"range":[1.3,2],"spinup":0.95,"volley":0.23,"shots":4,"load":0.17,"of":"bb21d7943f"}
+ "measured": {"speed":2.37,"accel":2.67,"sprint":1.05,"brake":0.76,"strafe":1.76,"turn":569,"half":0.54,"push":67,"range":[1.3,2],"spinup":0.95,"volley":0.23,"shots":4,"load":0.17,"of":"0fe13a0481"}
 }
