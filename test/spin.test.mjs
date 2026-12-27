@@ -27,9 +27,10 @@ const calm = { fwd: 0, strafe: 0, turn: 0, shoot: false }, W = { ...calm, fwd: 1
 /** A FLOWER helper made of paper: it has a job from the moment on that the button counts, for `s` seconds. */
 const paper = (s = 5) => { const A = { job: null, done: '', me: { spec: {}, held: [] }, near: true }, P = new OnePress(); let left = s; return { A, P, go(t, o = {}) { let f; for (let i = 0; i < Math.round(t * 60); i++) { f = P.step(A, 1 / 60, { down: false, c: calm, on: true, ...o }); if (!f) { A.job = null; A.done = ''; } else if (!A.done && A.near) { A.job = {}; if ((left -= 1 / 60) <= 0) { A.job = null; A.done = 'done'; } } } return f; } }; };
 test('FLOWER: one tap does the whole job, holding it as well', () => { let p = paper(3); p.go(.02, { down: true }); assert.equal(p.go(2.5), true); assert.equal(p.go(1), false); p = paper(3); assert.equal(p.go(5, { down: true }), true); assert.equal(p.go(.1), false); p = paper(3); p.A.near = false; p.go(.1, { down: true }); assert.equal(p.go(.5), false, 'nothing here: it does not wait for a FLOWER to come by'); });
-test('FLOWER: a new push, Shoot or a second press ends it; what was pushed before does not', () => {
-  for (const c of [W, { ...calm, turn: -.8 }, { ...calm, strafe: .5 }, { ...calm, shoot: true }]) { const p = paper(); p.go(.05, { down: true }); assert.equal(p.go(1), true); assert.equal(p.go(.05, { c }), false); assert.equal(p.go(1), false); }
-  let p = paper(); p.go(.5, { c: W }); p.go(.05, { down: true, c: W }); assert.equal(p.go(.4, { c: W }), true, 'still on the key from driving up'); p.go(.2); assert.equal(p.go(.05, { c: W }), false);
+test('FLOWER: a new push or a second press ends it; Shoot and what was pushed before do not', () => {
+  for (const c of [W, { ...calm, turn: -.8 }, { ...calm, strafe: .5 }]) { const p = paper(); p.go(.05, { down: true }); assert.equal(p.go(1), true); assert.equal(p.go(.05, { c }), false); assert.equal(p.go(1), false); }
+  let p = paper(); p.go(.05, { down: true }); assert.equal(p.go(1, { c: { ...calm, shoot: true } }), true, 'it launches while it takes');
+  p = paper(); p.go(.5, { c: W }); p.go(.05, { down: true, c: W }); assert.equal(p.go(.4, { c: W }), true, 'still on the key from driving up'); p.go(.2); assert.equal(p.go(.05, { c: W }), false);
   p = paper(); p.go(.05, { down: true }); p.go(1); p.go(.1, { down: true }); assert.equal(p.go(.5), false); p = paper(); assert.equal(p.go(2, { down: true, c: W }), true, 'held: the sticks only correct'); p = paper(); p.go(.1, { down: true, on: false }); assert.equal(p.go(.1, { on: false }), false, 'helper off: only while held');
 });
 

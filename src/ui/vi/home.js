@@ -414,6 +414,7 @@ export default {
   '{n}° up': '{n}° lên',
   '{n}° down': '{n}° xuống',
   'Filling the FLOWER. Drive away to stop.': 'Đang đặt vào FLOWER. Lái đi chỗ khác để dừng.',
+  'Full: shoot from here. The robot takes the rest by itself.': 'Đầy: bắn ngay tại đây. Robot tự lấy tiếp số bóng còn lại.',
   'Emptying the FLOWER. Drive away to stop.': 'Đang lấy bóng từ FLOWER. Lái đi chỗ khác để dừng.',
   'Press {nectar}: ask for a NECTAR': 'Bấm {nectar}: xin một NECTAR',
   'Tap {nectar}: ask for a NECTAR': 'Chạm {nectar}: xin một NECTAR',

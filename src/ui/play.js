@@ -144,7 +144,7 @@ export class Play {
   /** What the display says about the intake: on, off, full, rev, or null while the robot drives itself. */
   intakeState() { const c = this.cmd || {}, on = this.app.input.toggles.intake; return this.cfg?.watch || !this.driving ? null : c.intake < 0 ? 'rev' : c.intake > 0 ? 'on' : !on ? 'off' : this.full && prefs.stopFull ? 'full' : 'on'; }
   /** At a FLOWER or not at all: what the display says while the robot works by itself. */
-  jobTip() { const A = this.flower; return A?.job && this.press.go && !A.done ? A.place ? 'Filling the FLOWER. Drive away to stop.' : 'Emptying the FLOWER. Drive away to stop.' : ''; }
+  jobTip() { const A = this.flower; return A?.job && this.press.go && !A.done ? A.place ? 'Filling the FLOWER. Drive away to stop.' : A.waits ? 'Full: shoot from here. The robot takes the rest by itself.' : 'Emptying the FLOWER. Drive away to stop.' : ''; }
   /** A NECTAR may be asked for, and nobody has thought of it yet: said twice a match at most, for a few seconds. */
   nectarTip() {
     const m = this.sim.match, N = this.nTip ||= { n: 0, t: 0, was: false }, s = this.me.spec, can = m.phase === 'practice' ? m.elapsed > 25 : m.phase === 'teleop' && m.clock > 25, ok = can && !this.asked && has('nectar', this.app.input, !!this.touch) && (s.intake?.accepts?.includes('nectar') || !!s.path?.nectar) && this.padInfo().nectar;
