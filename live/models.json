@@ -1,4 +1,18 @@
 {
+"b40b4b6731": [
+"live/models/carvoeiros.e89957ca.glb",
+"live/models/carvoeiros.lo.b853795a.glb",
+"live/models/field.95eff62b.glb",
+"live/models/field.fa53c7ee.json",
+"live/models/hailstorm.143237aa.glb",
+"live/models/hailstorm.lo.30ee97b2.glb",
+"live/models/lambdabot.488d46a3.glb",
+"live/models/lambdabot.lo.30538b7c.glb",
+"live/models/vespa.b7a05e44.glb",
+"live/models/vespa.lo.61cde23a.glb",
+"live/models/wxyz-ri3d.f64c95cb.glb",
+"live/models/wxyz-ri3d.lo.de2b740a.glb"
+],
 "d855592592": [
 "live/models/carvoeiros.e89957ca.glb",
 "live/models/carvoeiros.lo.b853795a.glb",
@@ -20,18 +34,6 @@
 "live/models/field.fa53c7ee.json",
 "live/models/hailstorm.143237aa.glb",
 "live/models/hailstorm.lo.30ee97b2.glb",
-"live/models/lambdabot.488d46a3.glb",
-"live/models/lambdabot.lo.30538b7c.glb",
-"live/models/vespa.b7a05e44.glb",
-"live/models/vespa.lo.61cde23a.glb",
-"live/models/wxyz-ri3d.f64c95cb.glb",
-"live/models/wxyz-ri3d.lo.de2b740a.glb"
-],
-"77e359c503": [
-"live/models/carvoeiros.e89957ca.glb",
-"live/models/carvoeiros.lo.b853795a.glb",
-"live/models/field.95eff62b.glb",
-"live/models/field.fa53c7ee.json",
 "live/models/lambdabot.488d46a3.glb",
 "live/models/lambdabot.lo.30538b7c.glb",
 "live/models/vespa.b7a05e44.glb",
