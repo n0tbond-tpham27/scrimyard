@@ -214,10 +214,10 @@ export class Robot {
       if (c.shoot && go && items.length && items[0].s >= this.path.gate - 0.004 && sh.phase === 'ready') { sh.phase = 'throw'; sh.t = 0; }
       if (sh.release) { sh.release = false; const n = Math.min(sh.c.balls, items.length), rows = Math.ceil(sh.c.balls/sh.c.abreast), back = this.path.gate - (rows - 1)*0.071 - (sh.c.abreast > 1 ? 0.11 : 0.012); let k = 1; while (k < n && items[k].s > back) k++; const out = items.splice(0, k).map(i => i.ball); if (out.length) { sh.shootCatapult(out); this.syncHeld(); } }
     } else {
-      const second = sh !== this.shooter; this.feeding2 = second && c.shoot && (this.feeding2 || go && now - sh.lastShot >= 0.3); if (this.feeding2 && now - sh.lastShot < 0.05) this.feeding2 = false;
+      const second = sh !== this.shooter; this.feeding2 = second && c.shoot && (this.feeding2 || go && now - sh.lastShot >= (sh.s.paced ? 0.06 : 0.3)); if (this.feeding2 && now - sh.lastShot < 0.05) this.feeding2 = false;
       if (!this.feeding) this.path.sent = 0;
       if (!c.shoot || !items.length || second) this.feeding = false;
-      else if (this.feeding && this.path.volley) this.feeding = (!aiming || (!!sol && sol.ok && Math.abs(yawErr) < 1.5*sol.yawTol && fast)) && Math.abs(sh.liveRPM - sh.target) < ((sh.s.feedInterval || 0) >= 0.3 || this.steady ? 0.08 : 0.025)*sh.target; // slow feeds have time to recover, and heavy wheels (steady) lose so little per ball that all four score, so their gate never shuts mid-volley; the gate stays open for the volley while wheel and aim are good
+      else if (this.feeding && this.path.volley) this.feeding = (!aiming || (!!sol && sol.ok && Math.abs(yawErr) < 1.5*sol.yawTol && fast)) && Math.abs(sh.liveRPM - sh.target) < ((sh.s.feedInterval || 0) >= 0.3 || sh.s.paced || this.steady ? 0.08 : 0.025)*sh.target; // slow feeds, and those timed to a wheel that is quick to recover (shooter.paced), have time to recover, and heavy wheels (steady) lose so little per ball that all four score, so their gate never shuts mid-volley; the gate stays open for the volley while wheel and aim are good
       else if (!this.feeding && go && now - sh.lastShot >= (sh.s.feedInterval || 0.1) - this.path.feedLead) this.feeding = true;
       const fired = this.path.step(dt, c.intake, this.feeding, bat.v, c.shoot || last);
       if (fired) { for (const it of fired) { sh.shootBall(it.ball); this.path.sent++; if (!this.path.volley) this.feeding = false; } this.syncHeld(); }
