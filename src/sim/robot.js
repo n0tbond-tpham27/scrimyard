@@ -180,7 +180,7 @@ export class Robot {
       const want = wrap(sol.yaw + at.dy*dtAim + this.trimAz - this.yaw - sh.az);
       let t = want; if (sh.free) t = sh.turret + wrap(want - sh.turret); else if (sh.s.turret) { if (t > sh.tMax && t - 2*Math.PI >= sh.tMin) t -= 2*Math.PI; else if (t < sh.tMin && t + 2*Math.PI <= sh.tMax) t += 2*Math.PI; t = clamp(t, sh.tMin, sh.tMax); }
       yawErr = wrap(want - sh.turret); this.chassisErr = sh.s.turret ? wrap(want - t) : want;
-      aim.turret = t; aim.turretFF = at.dy - wr; aim.hood = sol.hood + this.trimEl; aim.rpm = sol.rpm*clamp(1 + at.dn*(dtAim + WHEEL_LAG), 0.92, 1.08); if (sol.ok) this.baseRPM = sol.rpm; else aim.rpm = this.baseRPM || sh.maxRPM*0.6;
+      aim.turret = t; aim.turretFF = at.dy - wr; aim.hood = sol.hood + this.trimEl; aim.rpm = sol.rpm*clamp(1 + at.dn*(dtAim + WHEEL_LAG), 0.92, 1.08); if (sol.ok) this.baseRPM = sol.rpm; else aim.rpm = (this.baseRPM || sh.maxRPM*0.6)*(sh.s.idle && (sol.dist < 1 || sol.reason === 'wrong-side') ? sh.s.idle : 1); /* shooter.idle: too close to the HIVE or behind it there is no shot, so the wheel only idles */
       this.manualHood = aim.hood; this.manualTurret = sh.turret;
     } else {
       this.keyT = c.turret ? this.keyT + dt : 0; this.keyH = c.hood ? this.keyH + dt : 0;

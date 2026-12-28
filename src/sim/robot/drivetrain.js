@@ -19,7 +19,8 @@ const SQ = Math.SQRT1_2, ITER = 7;
 
 export class Drivetrain {
   constructor(spec) {
-    const d = spec.drive; this.type = d.type; this.visc = d.visc ?? FOAM.visc; this.gear = d.gear || 1; this.brake = d.brake !== false;
+    const d = spec.drive; this.type = d.type; this.visc = d.visc ?? FOAM.visc; this.crr = d.crr ?? FOAM.crr; this.roller = d.roller ?? FOAM.roller; this.boost = d.boost || 1; // a robot's file may bring its own losses
+    this.gear = d.gear || 1; this.brake = d.brake !== false;
     this.wheels = d.wheels.map((w, i) => ({ i, spec: w, node: w.node, r: w.r, hw: (w.width || 0.038) / 2, pos: w.pos, kind: w.kind,
       left: w.side ? w.side === 'L' : w.pos[2] < 0, q: w.pos[0] * w.pos[2] < 0 ? 1 : -1,  // ground force of an "X" mecanum: FL/BR push forward-right
       mu: d.mu || { long: 0.95, lat: 0.95 }, k: FOAM.k * clamp((w.width || 0.038) / 0.038, 0.5, 1.6), N: 0, pen: 0, slip: 0, angle: 0, shaft: 0, steer: 0, cs: 1, sn: 0 }));
@@ -29,7 +30,7 @@ export class Drivetrain {
     const mk = (motors, wheels, left) => {
       const m = new Motor(motors[0].model, motors.length);
       const Jw = wheels.reduce((s, w) => s + 0.6 * wheelMass(w) * w.r * w.r, 0);
-      return { m, left, J: Jw + m.J * this.gear * this.gear, w: 0, duty: 0, amps: 0, fr: m.friction * this.gear, stall: m.torqueStall(1) * this.gear * eff, damp: m.damping * this.gear * this.gear, wheels };
+      return { m, left, J: Jw + m.J * this.gear * this.gear, w: 0, duty: 0, amps: 0, fr: m.friction * this.gear, stall: m.torqueStall(1) * this.gear * eff * this.boost, damp: m.damping * this.gear * this.gear * this.boost, wheels };
     };
     if (this.type === 'tank') {
       const idle = w => w.spec.driven === false, sides = [true, false].map(L => this.wheels.filter(w => w.left === L && !idle(w)));
@@ -101,7 +102,7 @@ export class Drivetrain {
         if (mec) {
           const q = k ? -w.q : w.q; ux = (fx + q*lx)*SQ; uz = (fz + q*lz)*SQ; js = -w.r*SQ;
           const sp = Math.abs(sl*SQ + q*sq*SQ);
-          lim = k ? FOAM.roller : w.mu.long * (FOAM.kinetic + (1-FOAM.kinetic)*Math.exp(-sp/0.15));
+          lim = k ? this.roller : w.mu.long * (FOAM.kinetic + (1-FOAM.kinetic)*Math.exp(-sp/0.15));
         } else if (k === 0) { ux = fx; uz = fz; js = -w.r; lim = w.mu.long * (FOAM.kinetic + (1-FOAM.kinetic)*Math.exp(-Math.hypot(sl, w.kind === 'omni' ? 0 : sq)/0.15)); }
         else { ux = lx; uz = lz; js = 0; lim = w.kind === 'omni' ? FOAM.omni : w.mu.lat * (FOAM.kinetic + (1-FOAM.kinetic)*Math.exp(-Math.hypot(sl, sq)/0.15)); }
         o.dx = ux; o.dz = uz; o.js = js; o.max = lim * N * dt;
@@ -117,7 +118,7 @@ export class Drivetrain {
       const on = s.duty !== 0 || this.brake;
       let c = 0; for (const w of s.wheels) c += this.visc * w.N/9.81 * w.r*w.r;
       s.w = (s.w + (on ? dt/s.J * s.stall * s.duty * vbat : 0)) / (1 + dt/s.J * ((on ? s.damp : 0) + c));
-      let load = s.fr; for (const w of s.wheels) load += FOAM.crr * w.N * w.r;
+      let load = s.fr; for (const w of s.wheels) load += this.crr * w.N * w.r;
       s.fmax = load * dt; s.fl = 0;
     }
     // written out twice instead of a function: numbers shared with a closure would be put on the heap one by one
