@@ -3,7 +3,7 @@ import { BALL } from '../../shared/constants.js';
 import { Motor, Shaft } from './motor.js';
 import { clamp, DEG, gauss, hash1, rot } from './mathx.js';
 
-const KP = 2.5;                                           // velocity loop gain, duty per (error / maxRPM)
+const KP = 2.5;                                           // velocity loop gain, duty per (error / maxRPM); shooter.gain multiplies it, for a light wheel straight on the motor, which would otherwise come back slower than in the logs
 /** exit speed / wheel surface speed. spec.shooter.exitRatio (> 0) is used directly; otherwise spec.shooter.slip is read as this ratio when >= 0.35, as a slip fraction when smaller. */
 export function exitRatio(s) {
   if (s.exitRatio > 0) return s.exitRatio;
@@ -67,7 +67,7 @@ export class Shooter {
       const q = 60 / (0.05 * this.shaft.m.cpr * (s.gear || 1)), m = Math.round(this.liveRPM / q) * q; this.meas += 0.35*(m - this.meas);
       const err = this.target - this.meas;
       this.duty = this.target < 10 ? 0 : err > 0.12*this.target ? 1 : // flat out until close, as team spin-up logs show
-        clamp((this.kS + this.target/(this.shaft.freeSpeed*30/Math.PI))*(12/vbat) + err*(KP/this.maxRPM), 0, 1);
+        clamp((this.kS + this.target/(this.shaft.freeSpeed*30/Math.PI))*(12/vbat) + err*(KP*(s.gain || 1)/this.maxRPM), 0, 1);
       // voltage-compensated kS + kF feed-forward, plus kP: tuned so a wheel is back 0.15-0.30 s after a shot, as in the logs of FTC 20245 (median 0.22 s)
     }
     this.shaft.step(dt, this.duty, vbat);

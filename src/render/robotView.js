@@ -47,7 +47,7 @@ export class RobotView {
   get tint() { return new THREE.Color(ALLIANCE_COLOR[this.alliance] || ALLIANCE_COLOR.red); }
   /** Panels that are meshes of their own (not in the one mesh of paint.js) get their colour here. */
   tintSign(root) { root.traverse(o => { if (o.isMesh && o.material.name === 'sign') { o.material = o.material.clone(); o.material.color.copy(this.tint); (this.tinted ||= []).push(o.material); } }); }
-  async load(onProgress, lo = this.lo) {
+  async load(onProgress, lo = this.lo, second = false) {
     const path = robotModelPath(this.spec, lo); if (!path) return false;
     try {
       const gltf = await loadGLB(path, onProgress); if (this.disposed) return false;
@@ -56,7 +56,7 @@ export class RobotView {
       m.traverse(o => { if (o.isMesh) { o.castShadow = this.shadows; o.receiveShadow = !lo; } });
       if (this.simple) bake(m, this.movers(m)); // robots you do not drive: only wheels, turret and other large motions stay separate
       this.freeBox(); this.group.remove(this.model); this.model = m; this.group.add(m); this.bind(); this.tintSign(m); this.onSign(found); this.isBox = false; this.lo = lo; return true;
-    } catch (e) { console.warn('robot model', this.spec.id, e.message); return false; }
+    } catch (e) { const other = robotModelPath(this.spec, !lo); if (!second && other && other !== path && !this.disposed) return this.load(onProgress, !lo, true); /* no connection, say: the other size may be on the device */ console.warn('robot model', this.spec.id, e.message); return false; }
   }
   /** Every part that turns. */
   turning(m) { return new Set([...(this.spec.nodes || []).map(n => n.node), ...(this.spec.drive?.wheels || []).map(w => w.node)].map(n => n && m.getObjectByName(sanitize(n))).filter(Boolean)); }

@@ -37,22 +37,28 @@ function pointAt(seg, s, o) { let g = seg[0]; for (const x of seg) if (s >= x.s0
 
 /** Separate storage channel for NECTAR (size-sorting robots, spec.path.nectar). Loaded by the intake, emptied through a gate: cmd.flower opens it.
  *  With n.shooter the channel ends at a second launcher (robot.shooter2) and NECTAR is launched once the main path is empty.
- *  n.out: the way from the gate over the front edge to where the ball drops free, so it never lands on the bumper. */
+ *  n.out: the way from the gate over the front edge to where the ball drops free, so it never lands on the bumper.
+ *  n.lift (m/s, with n.shooter): n.out is a powered lift from the gate up to that launcher. NECTAR waits at the gate, the FLOWER button leaves it there, and a reversed intake brings it back out of the mouth.
+ *  n.stops: [s, z] for the first, second, ... NECTAR in a wide tray: how far along the way it waits, and how far (m) beside it. */
 export class NectarLane {
-  constructor(robot, n, speed) { this.robot = robot; this.n = n; this.L = segments(n.points).L; this.seg = segments(n.out ? n.points.concat(n.out) : n.points).seg; this.end = this.L + (n.out ? segments([n.points.at(-1), ...n.out]).L : 0); this.items = []; this.speed = Math.min(1.2, speed || 1); this.open = 0; }
+  constructor(robot, n, speed) { this.robot = robot; this.n = n; this.L = segments(n.points).L; this.seg = segments(n.out ? n.points.concat(n.out) : n.points).seg; this.end = this.L + (n.out ? segments([n.points.at(-1), ...n.out]).L : 0); this.items = []; this.speed = Math.min(1.2, speed || 1); this.open = 0; this.stops = n.stops || null; }
   get full() { return this.items.length >= (this.n.capacity || 1); }
   get past() { return this.items.some(x => x.s > this.L + 0.002); }
-  entryFree(b) { const t = this.items.at(-1); return !this.full && (!t || t.s > 2*b.r); }
+  entryFree(b) { const t = this.items.at(-1); return !this.full && (!t || t.s > 2*b.r || !!this.stops && t.s > this.stops[this.items.length - 1][0] - 0.004); }
+  /** the offset it came in with dies away; in a wide tray it settles on its own side */
+  settle(x, dt) { const f = fade(dt), z = this.stops && x.s <= this.L + 0.002 ? this.stops[this.items.indexOf(x)][1] : 0; x.off[0] *= f; x.off[1] *= f; x.off[2] = z + (x.off[2] - z)*f; }
+  /** reversed intake: back out of the mouth, last one first */
+  back(dt, path, vr) { const I = this.items; for (const x of I) if (x.s <= this.L + 0.002) { x.v = -0.6; x.s += x.v*dt; } while (I.length && I.at(-1).s < 0) path.drop(I.pop(), -0.6, vr); }
   at(s, o = [0,0,0]) { return pointAt(this.seg, s, o); }
   take(b, l) { const rb = this.robot, p = pointAt(this.seg, 0, [0,0,0]); rb.sim.balls.capture(b, rb.index); this.items.push({ ball:b, s:0, v:0.3, off:[l[0]-p[0], l[1]-p[1], l[2]-p[2]], roll:0, local:l.slice(), lane:this }); rb.syncHeld(); rb.sim.emit('intake', { robot:rb.index, alliance:rb.alliance, kind:b.kind, ball:b.id }); }
   /** Room for the ball at s, outside the robot? A wall, a FLOWER, a robot or another ball in front stops it on its way over the edge. */
   clear(b, s) { const rb = this.robot, w = rb.toWorld(this.at(s)), S = rb.sim.RAPIER; return !rb.sim.world.intersectionWithShape({ x:w[0], y:w[1], z:w[2] }, { x:0, y:0, z:0, w:1 }, new S.Ball(b.r - 0.008), S.QueryFilterFlags?.EXCLUDE_SENSORS, (4 << 16) | 7, undefined, rb.body); }
   step(dt, power, gate) {
-    if (!this.items.length && this.open === 0 && !gate) return; const past = this.past; if (!this.robot.arm) this.open = clamp(this.open + (gate || past ? dt : -dt)*5, 0, 1); /* a flap that is also the match loader moves in arm.js */ let lim = (gate || !this.n.out) && this.open > 0.8 ? Infinity : this.L; const rb = this.robot; // a ball already on the lowered flap keeps it down
+    if (!this.items.length && this.open === 0 && !gate) return; const past = this.past; if (!this.robot.arm || this.n.lift) this.open = clamp(this.open + (gate || past ? dt : -dt)*5, 0, 1); /* a flap that is also the match loader moves in arm.js */ let lim = (gate || !this.n.out) && this.open > 0.8 ? Infinity : this.L; const rb = this.robot; // a ball already on the lowered flap keeps it down
     for (const x of this.items) {
-      if (x.s > this.L + 0.002) { let g = this.seg[0]; for (const q of this.seg) if (x.s >= q.s0) g = q; x.v = Math.max(0.3, x.v - ROLL*9.81*g.d[1]*dt); const s = Math.min(this.end, x.s + x.v*dt); if (this.clear(x.ball, s)) x.s = s; else x.v = 0; lim = x.s - 2*x.ball.r; const f = fade(dt); for (let i = 0; i < 3; i++) x.off[i] *= f; continue; } // rolls down over the edge by itself
-      const v = this.open > 0.8 ? Math.max(0.5, power*this.speed) : power*this.speed; x.v += clamp(v - x.v, -GRIP*dt, GRIP*dt); x.s = Math.min(lim, Math.max(x.s, 0) + Math.max(0, x.v)*dt); if (x.s === lim) x.v = 0; lim = x.s - 2*x.ball.r;
-      const f = fade(dt); for (let i = 0; i < 3; i++) x.off[i] *= f;
+      if (x.s > this.L + 0.002) { let g = this.seg[0]; for (const q of this.seg) if (x.s >= q.s0) g = q; x.v = this.n.lift || Math.max(0.3, x.v - ROLL*9.81*g.d[1]*dt); const s = Math.min(this.end, x.s + x.v*dt); if (this.n.lift || this.clear(x.ball, s)) x.s = s; else x.v = 0; lim = x.s - 2*x.ball.r; this.settle(x, dt); continue; } // rolls down over the edge by itself
+      const v = this.open > 0.8 ? Math.max(0.5, power*this.speed) : power*this.speed; x.v += clamp(v - x.v, -GRIP*dt, GRIP*dt); x.s = Math.min(lim, Math.max(x.s, 0) + Math.max(0, x.v)*dt); if (x.s === lim) x.v = 0; lim = this.stops ? this.stops[Math.min(this.stops.length, this.items.indexOf(x) + 2) - 1][0] : x.s - 2*x.ball.r;
+      this.settle(x, dt);
     }
     if (this.items.length && this.items[0].s >= this.end + (this.n.out ? -1e-6 : 0.002)) {
       const s2 = rb.shooter2; if (s2 && !rb.active.flower) { s2.shootBall(this.items.shift().ball); rb.syncHeld(); return; }
@@ -203,7 +209,7 @@ export class BallPath {
       this.fireAt = sim.time; (fired ||= []).push(items.shift()); if (this.perBall) this.gateOpen = 0; }
     if (beltCmd < 0) for (let i = items.length-1; i > 0; i--) { const g = this.gap(items[i-1].ball, items[i].ball, items[i].s); if (items[i-1].s < items[i].s + g) items[i-1].s = items[i].s + g; }
     while (items.length && items[items.length-1].s < -0.005) this.drop(items.pop(), Math.min(-0.3, beltCmd < 0 ? vb : 0), vr);
-    if (this.lane) this.lane.step(dt, Math.max(0, power, advance ? 1 : 0), rb.enabled && (rb.active.flower || rb.feeding2));
+    if (this.lane) { const up = this.lane.n.lift; this.lane.step(dt, Math.max(0, power, advance ? 1 : 0), rb.enabled && (rb.active.flower && !up || rb.feeding2)); if (up && beltCmd < 0) this.lane.back(dt, this, vr); }
     if (fired || rb.itemCount !== rb.held.length) rb.syncHeld();
     return fired;
   }

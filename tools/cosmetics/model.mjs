@@ -62,9 +62,12 @@ function balls(spec, G) {
   const P = spec.path?.points || []; for (let i = 1; i < P.length; i++) { const d = Math.hypot(...P[i].map((v, k) => v - P[i - 1][k])), n = Math.ceil(d / .012) || 1; for (let s = 0; s <= n; s++) blob(P[i].map((v, k) => P[i - 1][k] + (v - P[i - 1][k]) * s / n), r); }
   const m = spec.intake.mouth, wide = Math.max(m.h[2], Math.abs(spec.intake.roller.z0), Math.abs(spec.intake.roller.z1)); // all in front of the intake, as wide as the roller
   for (let x = m.c[0]; x <= m.c[0] + .28; x += V) for (let y = .004; y <= Math.max(m.c[1] + m.h[1], r * 2); y += V) for (let z = -wide - .01; z <= wide + .01; z += V) G.set(x, y, z);
-  const sh = spec.shooter, T = sh.turret, piv = T.pivot, seen = new Set(), fly = (a, e, v) => { const c = Math.cos(a), s = Math.sin(a), ex = sh.exit[0] - piv[0], ez = sh.exit[2] - piv[2], from = [piv[0] + c * ex + s * ez, sh.exit[1], piv[2] - s * ex + c * ez], az = a + (sh.azimuthDeg || 0) * DEG;
-    for (let t = 0; t < .5; t += .011 / v) { const h = v * Math.cos(e) * t, p = [from[0] + h * Math.cos(az), from[1] + v * Math.sin(e) * t - 4.9 * t * t, from[2] - h * Math.sin(az)]; if (p[1] > .85 || h > .5) break; const key = p.map(q => Math.round(q / .008)).join(); if (!seen.has(key)) { seen.add(key); blob(p, r + .005); } } };
+  const N2 = spec.path?.nectar; if (N2?.shooter) { const Q = N2.points.concat(N2.out || []); for (let i = 1; i < Q.length; i++) for (let s = 0; s <= 4; s++) blob(Q[i].map((v, k) => Q[i - 1][k] + (v - Q[i - 1][k]) * s / 4), BALL.nectarRed.r); }
+  for (const sh of [spec.shooter, ...(N2?.shooter ? [{ ...spec.shooter, ...N2.shooter, elevDeg: { min: N2.shooter.elevDeg, max: N2.shooter.elevDeg }, ball: BALL.nectarRed.r }] : [])]) { // two launchers, or none of them on a turret
+  const T = sh.turret || { min: 0, max: 0 }, piv = T.pivot || [0, 0, 0], big = sh.ball || r, seen = new Set(), fly = (a, e, v) => { const c = Math.cos(a), s = Math.sin(a), ex = sh.exit[0] - piv[0], ez = sh.exit[2] - piv[2], from = [piv[0] + c * ex + s * ez, sh.exit[1], piv[2] - s * ex + c * ez], az = a + (sh.azimuthDeg || 0) * DEG;
+    for (let t = 0; t < .5; t += .011 / v) { const h = v * Math.cos(e) * t, p = [from[0] + h * Math.cos(az), from[1] + v * Math.sin(e) * t - 4.9 * t * t, from[2] - h * Math.sin(az)]; if (p[1] > .85 || h > .5) break; const key = p.map(q => Math.round(q / .008)).join(); if (!seen.has(key)) { seen.add(key); blob(p, big + .005); } } };
   for (let a = T.min; a <= T.max; a += 4) for (let e = sh.elevDeg.min; ; e = Math.min(sh.elevDeg.max, e + 8)) { for (const v of [3.5, 6, 13]) fly(a * DEG, e * DEG, v); if (e >= sh.elevDeg.max) break; }
+  }
 }
 /** the signs: the CAD's own, or the two a robot without any carries */
 function plates(spec, scene, G) {

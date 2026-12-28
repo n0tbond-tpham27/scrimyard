@@ -59,7 +59,7 @@ export class LoaderArm {
   /** Room in the robot for one more ball, counting those that roll towards the intake */
   get free() { const r = this.robot; return r.held.length + this.out.length < Math.min(4, r.path.p.capacity || 4) && this.out.length < 2; }
   step(dt, want) {
-    const g = this.g, r = this.robot, f = this.near(), lane = r.path.lane, top = lane?.items.length ? g.nectar ?? 1 : 1, stay = !!f && this.at >= this.low, goal = want || stay || lane?.past ? (!stay ? top : lane?.items.length ? Math.max(top, this.at) : 1) : 0;   // low enough to be under the middle ring: it goes on down and stays there until the robot has backed off
+    const g = this.g, r = this.robot, f = this.near(), lane = r.path.lane?.n.lift ? null : r.path.lane, /* one that feeds a launcher has nothing to do with the flap */ top = lane?.items.length ? g.nectar ?? 1 : 1, stay = !!f && this.at >= this.low, goal = want || stay || lane?.past ? (!stay ? top : lane?.items.length ? Math.max(top, this.at) : 1) : 0;   // low enough to be under the middle ring: it goes on down and stays there until the robot has backed off
     const next = goal > this.at ? Math.min(goal, this.at + dt/g.armS) : Math.max(goal, this.at - dt/g.armS); let hit = null;
     if (next !== this.at) { hit = this.hits(next); if (!hit) { this.at = next; this.show(); } }
     if (this.at > 0 && this.at < this.low && r.R[3] > LEAN) { const back = Math.max(0, this.at - dt/g.armS); if (this.touches() && !this.hits(back)) { this.at = back; this.show(); } }   // the robot climbs up on it: the servos cannot hold that, the flap gives way

@@ -47,13 +47,16 @@ test('a full robot: the arm goes down in the open, but never into a FLOWER, and 
   for (const id of ['vespa', 'lambdabot', 'wxyz-ri3d'].filter(get)) { const far = await field(get(id), { d: 1.4, load: 4 }); far.go(.5, { flower: true }); assert.ok(far.r.flowerArm > .9, id); assert.match(flowerWhy(far.A), /Full.*Shoot first/); const w = await field(get(id), { d: .6, load: 4 }); assert.match(flowerPrompt(w.A), /shoot first/); w.go(5, { flower: true, fwd: .4 }); assert.equal(w.f.column().length, 4, id); assert.equal(w.most, 4, id); }
 });
 /** Red robot at a FLOWER from which its HIVE is in reach (at: 3) or not (at: 0), auto-aim on. */
-const PUBLIC = ['lambdabot', 'vespa', 'wxyz-ri3d', 'carvoeiros'].filter(get), aim = { flower: true, autoAim: true, intake: 1 };
+const PUBLIC = ['lambdabot', 'vespa', 'wxyz-ri3d', 'carvoeiros', 'hailstorm'].filter(get), aim = { flower: true, autoAim: true, intake: 1 }, TURRET = PUBLIC.filter(id => get(id).shooter.turret); // the others have to turn the whole robot, which does not go with the nose in a FLOWER
 test('Shoot held at a FLOWER: it launches while it takes, all eight, without leaving', async () => {
-  for (const id of PUBLIC) { const w = await field(get(id), { at: 3, balls: 8 }); let inside = false, far = 0; const t = w.go(14, { ...aim, shoot: true }, () => { const e = w.A.job && w.A.error(w.A.job.q, w.f); if (e) { inside ||= e.out < .03; if (inside && w.f.column().length) far = Math.max(far, e.out); } return w.A.done; }); w.go(1.5, { ...aim, shoot: true });
+  for (const id of TURRET) { const w = await field(get(id), { at: 3, balls: 8 }); let inside = false, far = 0; const t = w.go(14, { ...aim, shoot: true }, () => { const e = w.A.job && w.A.error(w.A.job.q, w.f); if (e) { inside ||= e.out < .03; if (inside && w.f.column().length) far = Math.max(far, e.out); } return w.A.done; }); w.go(1.5, { ...aim, shoot: true });
     assert.equal(w.f.column().length, 0, id); assert.equal(w.r.held.length, 0, id); assert.ok(w.most <= 4, id); assert.ok(far < .06, `${id} backed out ${far}`); assert.ok(t < 10, `${id} ${t}`); }
 });
 test('full, and a shot is possible: it stays in the FLOWER, and goes on by itself after Shoot', async () => {
-  for (const id of PUBLIC) { const w = await field(get(id), { at: 3, balls: 8, load: 1 }); w.go(5, aim); assert.equal(w.r.held.length, 4, id); assert.ok(w.A.job && w.A.waits, id); assert.ok(w.A.error(w.A.job.q, w.f).out < .05, id); const n = w.f.column().length; w.go(12, { ...aim, shoot: true }, () => w.A.done); assert.ok(n >= 4); assert.equal(w.f.column().length, 0, id); assert.ok(w.most <= 4, id); }
+  for (const id of TURRET) { const w = await field(get(id), { at: 3, balls: 8, load: 1 }); w.go(5, aim); assert.equal(w.r.held.length, 4, id); assert.ok(w.A.job && w.A.waits, id); assert.ok(w.A.error(w.A.job.q, w.f).out < .05, id); const n = w.f.column().length; w.go(12, { ...aim, shoot: true }, () => w.A.done); assert.ok(n >= 4); assert.equal(w.f.column().length, 0, id); assert.ok(w.most <= 4, id); }
+});
+test('no turret and the HIVE is behind it: full, out again, and then Shoot turns the robot and empties it', async () => {
+  const w = await field(get('hailstorm'), { at: 3, balls: 8 }); w.go(8, aim, () => w.A.done); assert.equal(w.r.held.length, 4); assert.equal(w.A.done, 'done'); assert.equal(w.f.column().length, 4); w.go(.5); w.go(6, { autoAim: true, shoot: true }, () => !w.r.held.length); assert.equal(w.r.held.length, 0);
 });
 test('full, and no shot from there: it backs out as before, and Shoot does not turn it in the FLOWER', async () => {
   for (const id of PUBLIC) { const w = await field(get(id), { at: 0, balls: 8 }); w.go(8, { ...aim, shoot: true }, () => w.A.done); assert.equal(w.r.held.length, 4, id); assert.equal(w.A.done, 'done', id); w.go(.8, aim); assert.equal(w.r.flowerArm, 0, id); assert.ok(w.most <= 4, id); }

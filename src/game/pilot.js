@@ -124,7 +124,7 @@ export class Pilot {
   /** Let go of NECTAR that must not (G408) or cannot be launched: open the gate of a separate channel, or reverse the intake. */
   purge() {
     const bad = this.robot.held.find(b => !this.shootable(b) && !(this.spec.flower?.score && nectarAlliance(b) === this.robot.alliance)); if (!bad) return;
-    if (this.spec.path?.nectar) { // the way out is over the front: that has to be free, so own NECTAR waits until the robot is not after a ball
+    if (this.spec.path?.nectar && !this.spec.path.nectar.lift) { // the way out is over the front: that has to be free, so own NECTAR waits until the robot is not after a ball
       const urgent = nectarAlliance(bad) !== this.robot.alliance || this.robot.held.length >= 3, busy = this.target && this.cmd.intake > 0; if (busy && !urgent) return;
       this.cmd.flower = true; this.cmd.intake = 0; if (busy) { this.cmd.fwd = -0.45 * this.front; this.cmd.strafe = this.cmd.turn = 0; } // back off, so that it does not land on the ball ahead
     }

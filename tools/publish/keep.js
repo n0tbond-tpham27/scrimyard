@@ -10,8 +10,9 @@
     try { if (sessionStorage.healed) return delete sessionStorage.healed; } catch { return; }
     try {
       const reg = await sw.register('./sw.js', { updateViaCache: 'none' }), w = reg.active || await sw.ready.then(r => r.active);
-      const tell = () => w.postMessage({ up: version, used: performance.getEntriesByType('resource').map(r => r.name.slice(new URL('./', location.href).href.length)).filter(p => /^live\/(models\/|\w+\/vi\.js$)/.test(p)) }); // which models and which language: those are kept as well
-      sw.addEventListener('message', e => { window.__kept = e.data; }); sw.startMessages(); tell(); setTimeout(tell, 90000); document.addEventListener('visibilitychange', () => document.hidden && tell());
+      const light = Object.keys(JSON.parse(document.querySelector('#files').textContent).more || {}).filter(p => /^live\/models\/.*\.lo\./.test(p)); // the small model of every robot: there are more robots than a match has, so without a connection one could be missing (robotView.js takes the small one then)
+      const tell = all => w.postMessage({ up: version, used: [...(all ? light : []), ...performance.getEntriesByType('resource').map(r => r.name.slice(new URL('./', location.href).href.length)).filter(p => /^live\/(models\/|\w+\/vi\.js$)/.test(p))] }); // which models and which language: those are kept as well
+      sw.addEventListener('message', e => { window.__kept = e.data; }); sw.startMessages(); tell(); setTimeout(tell, 90000, true); document.addEventListener('visibilitychange', () => document.hidden && tell(true));
     } catch (e) { console.info('no copy kept:', e.message); }
   };
   wait();
