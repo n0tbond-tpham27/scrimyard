@@ -19,7 +19,7 @@ const SQ = Math.SQRT1_2, ITER = 7;
 
 export class Drivetrain {
   constructor(spec) {
-    const d = spec.drive; this.type = d.type; this.gear = d.gear || 1; this.brake = d.brake !== false;
+    const d = spec.drive; this.type = d.type; this.visc = d.visc ?? FOAM.visc; this.gear = d.gear || 1; this.brake = d.brake !== false;
     this.wheels = d.wheels.map((w, i) => ({ i, spec: w, node: w.node, r: w.r, hw: (w.width || 0.038) / 2, pos: w.pos, kind: w.kind,
       left: w.side ? w.side === 'L' : w.pos[2] < 0, q: w.pos[0] * w.pos[2] < 0 ? 1 : -1,  // ground force of an "X" mecanum: FL/BR push forward-right
       mu: d.mu || { long: 0.95, lat: 0.95 }, k: FOAM.k * clamp((w.width || 0.038) / 0.038, 0.5, 1.6), N: 0, pen: 0, slip: 0, angle: 0, shaft: 0, steer: 0, cs: 1, sn: 0 }));
@@ -115,7 +115,7 @@ export class Drivetrain {
     // motor torque (implicit back-EMF)
     for (const s of this.shafts) {
       const on = s.duty !== 0 || this.brake;
-      let c = 0; for (const w of s.wheels) c += FOAM.visc * w.N/9.81 * w.r*w.r;
+      let c = 0; for (const w of s.wheels) c += this.visc * w.N/9.81 * w.r*w.r;
       s.w = (s.w + (on ? dt/s.J * s.stall * s.duty * vbat : 0)) / (1 + dt/s.J * ((on ? s.damp : 0) + c));
       let load = s.fr; for (const w of s.wheels) load += FOAM.crr * w.N * w.r;
       s.fmax = load * dt; s.fl = 0;

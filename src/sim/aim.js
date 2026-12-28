@@ -135,7 +135,7 @@ export function solveFrom(E, ve, sh, op, kind, hoodNow = null, obs = null) {
 /** Contract API. Uses the current pose, led by the control latency. `path` is only built when opts.path is set. */
 export function solveShot(sim, robot, opts = {}) {
   const hv = sim.field?.hives?.[robot.alliance]; if (!hv) return { ok:false, reason:'no-hive', yaw:robot.yaw, hood:robot.launcher.hood, rpm:0, path:[] };
-  const op = hv.opening(), sh = robot.launcher, kind = opts.kind || robot.launchKind, lead = opts.lead ?? 0.03;
+  const op = hv.opening(), sh = opts.sh || robot.launcher, kind = opts.kind || robot.launchKind, lead = opts.lead ?? 0.03;
   const E = robot.toWorld(sh.exitLocal()), ve = robot.velAt(E, robot._ve2 || (robot._ve2 = [0,0,0]));
   const pe = robot.poseErr || [0,0,0];                                                     // where the robot thinks it is
   E[0] += ve[0]*lead + pe[0]; E[2] += ve[2]*lead + pe[1];
@@ -148,8 +148,8 @@ export function solveShot(sim, robot, opts = {}) {
 }
 
 /** Between two full solutions: the same shot for where the robot is and how fast it moves right now. A tenth of the work, so it runs in every loop of the robot's code while it drives. */
-export function followShot(robot, s) {
-  const k = s.track; if (!k || !s.ok) return false; const sh = robot.launcher, E = robot.toWorld(sh.exitLocal(), robot._E || (robot._E = [0,0,0])), ve = robot.velAt(E, robot._ve2 || (robot._ve2 = [0,0,0])), pe = robot.poseErr || [0,0,0]; if (Math.hypot(ve[0], ve[2]) < 0.04) return false;
+export function followShot(robot, s, sh = robot.launcher) {
+  const k = s.track; if (!k || !s.ok) return false; const E = robot.toWorld(sh.exitLocal(), robot._E || (robot._E = [0,0,0])), ve = robot.velAt(E, robot._ve2 || (robot._ve2 = [0,0,0])), pe = robot.poseErr || [0,0,0]; if (Math.hypot(ve[0], ve[2]) < 0.04) return false;
   E[0] += pe[0]; E[2] += pe[1]; E[1] = k.y; if (!lead(k, E, [ve[0], 0, ve[2]], 2) || Math.abs(k.relEl - clamp(k.relEl, k.lo, k.hi)) > 1.2*DEG) return false;
   s.yaw = k.yaw + pe[2]; s.hood = clamp(k.relEl, k.lo, k.hi); s.speed = k.rel; s.tof = k.tof; s.rpm = Math.min(sh.maxRPM, sh.rpmFor(k.rel, BALL[k.kind].m)); return true;
 }
