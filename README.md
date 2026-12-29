@@ -43,7 +43,7 @@ This repository holds only robots whose teams said yes. Every robot design belon
 
 - **VESPA** and **WXYZ Ri3D**: FTC Team 19705 WXYZ, shown with their permission. Original CAD: [wxyz19705.xyz](https://wxyz19705.xyz/seasons/2027-en.html)
 - **Mandaçaia**: FTC Team 19194 SESI SENAI SC Carvoeiros Robotech, Brazil, shown with their permission, from the CAD they sent us
-- **Hailstorm**: FTC Team 26969 SESI-SENAI Zenith, Brazil, shown with their permission, from the CAD they sent us
+- **Hailstorm**: FTC Team 26969 SESI-SENAI Zenith, Brazil, shown with their permission, from the CAD they sent us. Mecanum wheel model by FTC Team 19194 Carvoeiros Robotech
 - **Chilicola v2**: our own, with a simplified body
 
 The black silhouettes marked "Soon" on the Robots page are robots we are still asking about.
