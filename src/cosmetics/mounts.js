@@ -6,5 +6,6 @@ export const MOUNTS = {
   'vespa': { at: [0.108, 0.304, 0], s: 1.1, lean: [0, 14] },
   'carvoeiros': { at: [0.153, 0.21, 0], s: 1, lean: [0, -22] },
   'hailstorm': { at: [-0.215, 0.3, 0], s: 1, lean: [0, 18], lower: { 'h2-bunny': .008, 'h2-snail': .008 } },
+  'flaming-tacos': { at: [0.128, 0.184, 0], s: 1, lean: [0, -8], lower: { 'h2-bunny': .006 } },
   'wxyz-ri3d': { at: [-0.14, 0.4, 0.09], s: 1, lean: [20, 20], lower: { 'h3-headphones': .055, 'h3-beekeeper': .045 } },
 };

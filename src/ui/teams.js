@@ -12,6 +12,7 @@ export const CREDITS = {
   'wxyz-ri3d': { who: 'FTC Team 19705 WXYZ', ok: '22 December 2026', links: [['Team website', WXYZ], ['Original CAD', WXYZ + 'seasons/2027-en.html'], ['STEP files', WXYZ + 'downloads/2027-ri3d.zip'], ['Onshape', 'https://cad.onshape.com/documents/4247920abb66e691adf15ee0/w/2ab93e2f57ea6fcc18249fd4/e/bf14b7e5bb84765824be77c2']] },
   carvoeiros: { who: 'FTC Team 19194 Carvoeiros Robotech', ok: '27 December 2026', links: [['Instagram', 'https://www.instagram.com/carvoeirosrobotech/'], ['Team page', 'https://ftc-events.firstinspires.org/team/19194']] },
   hailstorm: { who: 'FTC Team 26969 SESI-SENAI Zenith', ok: '28 December 2026', links: [['Team page', 'https://ftc-events.firstinspires.org/team/26969']] },
+  'flaming-tacos': { who: 'FTC Team 11506 Flaming Tacos', ok: '31 December 2026', links: [['Team page', 'https://ftc-events.firstinspires.org/team/11506']] },
   lambdabot: { who: 'FTC Team 36789 Lambda Robotics', links: [['Team website', 'https://lambda-robotics.vercel.app/']] },
 };
 export const creditOf = s => CREDITS[s.id] || { who: s.builder || teamLine(s) || 'the maker', links: /^https:\/\//.test(s.source?.url || '') ? [['Source', s.source.url]] : [] };
