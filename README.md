@@ -45,6 +45,7 @@ This repository holds only robots whose teams said yes. Every robot design belon
 - **Mandaçaia**: FTC Team 19194 SESI SENAI SC Carvoeiros Robotech, Brazil, shown with their permission, from the CAD they sent us
 - **Hailstorm**: FTC Team 26969 SESI-SENAI Zenith, Brazil, shown with their permission, from the CAD they sent us
 - **Flaming Tacos**: FTC Team 11506 Flaming Tacos, Australia, shown with their permission, from the CAD they sent us
+- **Night Light**: FTC Team 26456 Alphire, Brazil, shown with their permission, from the CAD they sent us
 - **Chilicola v2**: our own, with a simplified body
 
 The black silhouettes marked "Soon" on the Robots page are robots we are still asking about.

@@ -7,5 +7,6 @@ export const MOUNTS = {
   'carvoeiros': { at: [0.153, 0.21, 0], s: 1, lean: [0, -22] },
   'hailstorm': { at: [-0.215, 0.3, 0], s: 1, lean: [0, 18], lower: { 'h2-bunny': .008, 'h2-snail': .008 } },
   'flaming-tacos': { at: [0.128, 0.184, 0], s: 1, lean: [0, -8], lower: { 'h2-bunny': .006 } },
+  'night-light': { at: [0.21, 0.18, 0], s: .85, lean: [0, -10], tight: true }, // tight: turret and match loader sweep everything else, so the hat is a little smaller and sits low
   'wxyz-ri3d': { at: [-0.14, 0.4, 0.09], s: 1, lean: [20, 20], lower: { 'h3-headphones': .055, 'h3-beekeeper': .045 } },
 };

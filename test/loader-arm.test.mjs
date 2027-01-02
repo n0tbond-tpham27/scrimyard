@@ -8,7 +8,7 @@ async function at(s, { d = null, x = -.9, z = 1, yaw = 0, balls = 4, more = [], 
   let hop = 0, most = 0; const out = () => (r.pos.x - f.pos.x) * n.x + (r.pos.z - f.pos.z) * n.z, A = new FlowerAssist(sim, r), go = (t, c = {}, { assist = false, stop } = {}) => { let i = 0; for (; i < t / DT && !stop?.(); i++) { if (i % 4 === 0) { const q = { ...newCmd(), ...c }; Object.assign(r.cmd, assist ? A.drive(q, DT * 4) : q); } sim.step(); hop = Math.max(hop, r.pos.y); most = Math.max(most, r.held.length); } return i * DT; };
   go(.25); hop = 0; return { sim, r, f, n, A, go, out, get hop() { return hop; }, get most() { return most; } };
 }
-test('every robot of the public page has one', () => assert.deepEqual(['lambdabot', 'vespa', 'wxyz-ri3d', 'carvoeiros', 'hailstorm', 'flaming-tacos'].filter(id => !S.some(s => s.id === id)), []));
+test('every robot of the public page has one', () => assert.deepEqual(['lambdabot', 'vespa', 'wxyz-ri3d', 'carvoeiros', 'hailstorm', 'flaming-tacos', 'night-light'].filter(id => !S.some(s => s.id === id)), []));
 test('the drawn flap turns about the same axis, by the same angle and at the same moment as the solid one', async () => {
   for (const s of S) { const g = s.flower.arm, n = s.nodes.find(n => n.node === s.flower.node), b = fs.readFileSync(new URL('../' + s.glb, import.meta.url)), J = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12))), p = J.nodes.find(x => x.name === n.node).translation;
     assert.equal(n.source, 'flower'); assert.equal(n.ratio, g.angle); assert.equal(n.max, g.angle); assert.ok(Math.hypot(p[0] - g.pivot[0], p[1] - g.pivot[1]) < .0006, `${s.id} pivot ${p}`);

@@ -13,6 +13,7 @@ export const CREDITS = {
   carvoeiros: { who: 'FTC Team 19194 Carvoeiros Robotech', ok: '27 December 2026', links: [['Instagram', 'https://www.instagram.com/carvoeirosrobotech/'], ['Team page', 'https://ftc-events.firstinspires.org/team/19194']] },
   hailstorm: { who: 'FTC Team 26969 SESI-SENAI Zenith', ok: '28 December 2026', links: [['Team page', 'https://ftc-events.firstinspires.org/team/26969']] },
   'flaming-tacos': { who: 'FTC Team 11506 Flaming Tacos', ok: '31 December 2026', links: [['Team page', 'https://ftc-events.firstinspires.org/team/11506']] },
+  'night-light': { who: 'FTC Team 26456 Alphire', ok: '2 January 2027', links: [['Team page', 'https://ftc-events.firstinspires.org/team/26456'], ['Onshape', 'https://cad.onshape.com/documents/121ace8789d2a0cc8819d748/w/3cf1efc174ccb031b4171bb5/e/8cf3840d80ce6c536ddb61c1']] },
   lambdabot: { who: 'FTC Team 36789 Lambda Robotics', links: [['Team website', 'https://lambda-robotics.vercel.app/']] },
 };
 export const creditOf = s => CREDITS[s.id] || { who: s.builder || teamLine(s) || 'the maker', links: /^https:\/\//.test(s.source?.url || '') ? [['Source', s.source.url]] : [] };

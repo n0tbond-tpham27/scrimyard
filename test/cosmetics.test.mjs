@@ -30,8 +30,8 @@ test('every hat keeps the rules; ids are unique; names in both languages', () =>
   assert.deepEqual(ITEMS.flatMap(i => faults(i, ITEMS).faults.map(f => i.id + ': ' + f)), []);
 });
 
-test('every robot has a place for the hat: high up, aslant, at full size or larger', () => {
-  for (const id of ROBOTS) { const m = MOUNTS[id]; assert.ok(m && m.s >= 1, id); assert.ok(m.lean.some(a => a) && m.lean.every(a => Math.abs(a) <= 25), id); assert.ok(room(m.at, m.s)[1][1] > loadSpec(id).dims.h * .85, id + ' high up'); }
+test('every robot has a place for the hat: high up, aslant, at full size or larger (a little less where a robot has no room: tight)', () => {
+  for (const id of ROBOTS) { const m = MOUNTS[id]; assert.ok(m && m.s >= (m.tight ? .8 : 1), id); assert.ok(m.lean.some(a => a) && m.lean.every(a => Math.abs(a) <= 25), id); assert.ok(room(m.at, m.s)[1][1] > loadSpec(id).dims.h * (m.tight ? .6 : .85), id + ' high up'); }
 });
 
 for (const id of ROBOTS) test(`${id}: every hat rests on the robot, and none is in the way of a moving part, a ball or a plate`, async () => {

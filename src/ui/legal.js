@@ -128,6 +128,7 @@ const USE = {
   carvoeiros: 'Shown with permission from FTC Team 19194 Carvoeiros Robotech, who sent us their CAD.',
   hailstorm: 'Shown with permission from FTC Team 26969 SESI-SENAI Zenith, who sent us their CAD.',
   'flaming-tacos': 'Shown with permission from FTC Team 11506 Flaming Tacos, who sent us their CAD.',
+  'night-light': 'Shown with permission from FTC Team 26456 Alphire, who sent us their CAD.',
   'swyft-itkan': 'SWYFT’s notice: “provided solely as a design reference and is not intended to be fully copied, built, or used in competition”.',
   'cameron-37081': NOT_STATED, 'gobilda-6wd': NOT_STATED, 'gobilda-mecanum': NOT_STATED, robits: NOT_STATED, 'robits-mecanum': NOT_STATED,
   'everybot-118': 'Rebuilt from the published build manual, not from the original CAD. We found no licence text in the manual.',
